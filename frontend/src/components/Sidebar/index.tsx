@@ -2,7 +2,7 @@ import React from 'react';
 import { Nav } from 'react-bootstrap';
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { FaHome, FaFolder, FaUsers, FaBook } from 'react-icons/fa';
+import { FaHome, FaFolder, FaUsers, FaBook, FaTachometerAlt } from 'react-icons/fa';
 import './style.css';
 
 interface SidebarProps {
@@ -27,6 +27,10 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar }) => {
         <Nav.Link as={NavLink} to="/" end onClick={handleNavLinkClick}>
           <FaHome />
           <span>{t('sidebar.home')}</span>
+        </Nav.Link>
+        <Nav.Link as={NavLink} to="/dashboard" onClick={handleNavLinkClick}>
+          <FaTachometerAlt />
+          <span>{t('sidebar.dashboard', 'DashBoard')}</span>
         </Nav.Link>
         <Nav.Link as={NavLink} to="/projetos" onClick={handleNavLinkClick}>
           <FaFolder />

@@ -8,6 +8,7 @@ import ProjectView from './pages/ProjectView';
 import ProjectResults from './pages/ProjectResults';
 import OtherModules from './pages/OtherModules';
 import Dashboard from './pages/Dashboard';
+import ProjectDashboard from './pages/ProjectDashboard';
 import RegisterUser from './pages/RegisterUser';
 import ForgotPassword from './pages/ForgotPassword';
 import Profile from './pages/Profile';
@@ -53,9 +54,14 @@ function App() {
             <OtherModules />
           </ProtectedRoute>
         } />
-        <Route path="projetos/:id/dashboard" element={ 
+        <Route path="dashboard" element={
           <ProtectedRoute>
             <Dashboard />
+          </ProtectedRoute>
+        } />
+        <Route path="projetos/:id/dashboard" element={ 
+          <ProtectedRoute>
+            <ProjectDashboard />
           </ProtectedRoute>
         } />
         <Route path="review/:reviewId" element={

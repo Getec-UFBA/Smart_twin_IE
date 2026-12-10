@@ -2,6 +2,7 @@
   "sidebar": {
     "menu": "Menu",
     "home": "Home",
+    "dashboard": "DashBoard",
     "projects": "Projects",
     "library": "Library",
     "users": "Users",
