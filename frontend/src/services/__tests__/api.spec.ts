@@ -1,30 +1,31 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+const fakeAuth = vi.hoisted(() => ({ currentUser: null as any }));
+vi.mock('../../config/firebase', () => ({ auth: fakeAuth }));
+
 import api from '../api';
 
 describe('Frontend API Service', () => {
   beforeEach(() => {
-    localStorage.clear();
+    fakeAuth.currentUser = null;
   });
 
   it('deve ter baseURL definida para a API', () => {
     expect(api.defaults.baseURL).toBeDefined();
   });
 
-  it('deve anexar o header Authorization se o token existir no localStorage', async () => {
-    localStorage.setItem('@gdp:token', 'jwt-token-123');
+  const runInterceptor = () =>
+    (api.interceptors.request as any).handlers[0].fulfilled({ headers: {} as Record<string, string> });
 
-    const requestHandler = (api.interceptors.request as any).handlers[0].fulfilled;
-    const config = { headers: {} as Record<string, string> };
-    const modifiedConfig = await requestHandler(config);
+  it('deve pedir ao Firebase um token válido a cada requisição', async () => {
+    const getIdToken = vi.fn().mockResolvedValueOnce('token-1').mockResolvedValueOnce('token-renovado');
+    fakeAuth.currentUser = { getIdToken };
 
-    expect(modifiedConfig.headers.Authorization).toBe('Bearer jwt-token-123');
+    expect((await runInterceptor()).headers.Authorization).toBe('Bearer token-1');
+    expect((await runInterceptor()).headers.Authorization).toBe('Bearer token-renovado');
   });
 
-  it('não deve alterar o header Authorization se nenhum token estiver no localStorage', async () => {
-    const requestHandler = (api.interceptors.request as any).handlers[0].fulfilled;
-    const config = { headers: {} as Record<string, string> };
-    const modifiedConfig = await requestHandler(config);
-
-    expect(modifiedConfig.headers.Authorization).toBeUndefined();
+  it('não deve enviar Authorization sem usuário logado', async () => {
+    expect((await runInterceptor()).headers.Authorization).toBeUndefined();
   });
 });

@@ -152,6 +152,7 @@ class ProjectController {
         const warnings: string[] = [];
         const errors: { fileName: string; error: string }[] = [];
         let processedCount = 0;
+        const seenHashes = new Set<string>((inspection?.images || []).map((img: IImage) => img.hash));
 
         // Processa as imagens SEQUENCIALMENTE para não sobrecarregar a IA (Evita 503/502)
         for (const file of files) {
@@ -159,12 +160,10 @@ class ProjectController {
             console.log(`[ProjectController] Processando arquivo: ${file.originalname}`);
 
             // Detecta duplicatas
+            // Compara o conteúdo do arquivo original: drones repetem nomes (DJI_0001.JPG) entre voos
+            const fileHash = await getFileMd5(file.path);
             if (isDirectSave) {
-              const fileHash = await getFileMd5(file.path);
-              const isDuplicate = inspection?.images?.some((img: any) => 
-                img.hash === fileHash || 
-                img.originalName?.toLowerCase() === file.originalname.toLowerCase()
-              );
+              const isDuplicate = seenHashes.has(fileHash);
               if (isDuplicate) {
                 console.log(`[ProjectController] Arquivo duplicado ignorado: ${file.originalname}`);
                 warnings.push(`O arquivo "${file.originalname}" foi ignorado pois já existe nesta inspeção.`);
@@ -181,8 +180,10 @@ class ProjectController {
                 inspectionId,
                 base64Data: processedImageBase64,
                 detections,
-                originalFileName: file.originalname
+                originalFileName: file.originalname,
+                originalHash: fileHash,
               });
+              seenHashes.add(fileHash);
             } else if (reviewDir && reviewId) {
               const imageBuffer = Buffer.from(processedImageBase64, 'base64');
               const imageId = randomUUID();
@@ -190,7 +191,7 @@ class ProjectController {
               const jsonFileName = `${imageId}.json`;
 
               await fs.writeFile(path.join(reviewDir, imageFileName), imageBuffer);
-              await fs.writeFile(path.join(reviewDir, jsonFileName), JSON.stringify({ detections, originalFileName: file.originalname }));
+              await fs.writeFile(path.join(reviewDir, jsonFileName), JSON.stringify({ detections, originalFileName: file.originalname, originalHash: fileHash }));
             }
             processedCount++;
           } catch (error) {
@@ -489,16 +490,11 @@ class ProjectController {
         const tempJsonPath = path.join(reviewDir, `${imageId}.json`);
         
         const jsonContent = await fs.readFile(tempJsonPath, 'utf-8');
-        const { detections, originalFileName } = JSON.parse(jsonContent);
+        const { detections, originalFileName, originalHash: fileHash } = JSON.parse(jsonContent);
 
-        const fileBuffer = await fs.readFile(tempImagePath);
-        const fileHash = crypto.createHash('md5').update(fileBuffer).digest('hex');
-        const fileSize = fileBuffer.length;
+        const fileSize = (await fs.stat(tempImagePath)).size;
 
-        const isDuplicate = inspection?.images?.some(img => 
-          img.hash === fileHash || 
-          img.originalName?.toLowerCase() === originalFileName?.toLowerCase()
-        );
+        const isDuplicate = inspection?.images?.some(img => img.hash === fileHash);
 
         if (isDuplicate) {
           console.log(`[ProjectController] saveReview: ignorando duplicado: ${originalFileName}`);
@@ -651,7 +647,8 @@ class ProjectController {
     const { projectId } = req.params;
     const { inspectionType, inspectionObjective, inspectionDate, inspectionResponsible, isPast } = req.body;
 
-    if (!projectId || !inspectionObjective.trim() || !inspectionDate || !inspectionResponsible.trim()) {
+    const isFilled = (value: unknown) => typeof value === 'string' && value.trim() !== '';
+    if (!projectId || ![inspectionObjective, inspectionDate, inspectionResponsible].every(isFilled)) {
       return res.status(400).json({ error: 'ID do projeto, objetivo, data e responsável pela inspeção são obrigatórios.' });
     }
 

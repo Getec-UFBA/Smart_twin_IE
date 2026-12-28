@@ -17,7 +17,7 @@ import {
   FaEdit, 
   FaIdBadge
 } from 'react-icons/fa';
-import api from '../../services/api';
+import api, { isAxiosError } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../../config/firebase';
@@ -47,6 +47,34 @@ const AdminDashboard: React.FC = () => {
   const [roleFilter, setRoleFilter] = useState<'all' | 'admin' | 'user'>('all');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
+  const [confirmingRole, setConfirmingRole] = useState(false);
+  const [savingRole, setSavingRole] = useState(false);
+  const [roleError, setRoleError] = useState<string | null>(null);
+
+  const closeProfile = () => {
+    setSelectedUser(null);
+    setConfirmingRole(false);
+    setRoleError(null);
+  };
+
+  const handleChangeRole = async () => {
+    if (!selectedUser) return;
+    const { id } = selectedUser;
+    const role = selectedUser.role === 'admin' ? 'user' : 'admin';
+    setSavingRole(true);
+    setRoleError(null);
+    try {
+      await api.patch(`/users/${id}/role`, { role });
+      setUsers(prev => prev.map(u => (u.id === id ? { ...u, role } : u)));
+      setSelectedUser(prev => (prev?.id === id ? { ...prev, role } : prev));
+      setConfirmingRole(false);
+    } catch (err) {
+      const message = isAxiosError(err) ? err.response?.data?.message : undefined;
+      setRoleError(message || t('users.role_error', 'Não foi possível alterar o papel. Tente novamente.'));
+    } finally {
+      setSavingRole(false);
+    }
+  };
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -56,6 +84,7 @@ const AdminDashboard: React.FC = () => {
       const response = await api.get('/users');
       if (Array.isArray(response.data)) {
         setUsers(response.data);
+        setLoading(false);
         return;
       }
     } catch (apiError) {
@@ -409,7 +438,7 @@ const AdminDashboard: React.FC = () => {
       {/* MODAL DETALHADO DE PERFIL */}
       <Modal 
         show={!!selectedUser} 
-        onHide={() => setSelectedUser(null)} 
+        onHide={closeProfile} 
         centered
         className="user-profile-modal"
       >
@@ -486,6 +515,30 @@ const AdminDashboard: React.FC = () => {
                   </p>
                 </div>
               </div>
+
+              {confirmingRole && (
+                <div className="alert alert-warning mt-4 mb-0" role="alertdialog" aria-labelledby="role-confirm-text">
+                  <p id="role-confirm-text" className="mb-3">
+                    {selectedUser.role === 'admin'
+                      ? t('users.demote_confirm', 'Esta pessoa deixará de poder excluir dados e gerenciar usuários.')
+                      : t('users.promote_confirm', 'Esta pessoa poderá excluir projetos e arquivos e gerenciar outros usuários.')}
+                  </p>
+                  <div className="d-flex gap-2">
+                    <Button
+                      size="sm"
+                      variant={selectedUser.role === 'admin' ? 'danger' : 'primary'}
+                      onClick={handleChangeRole}
+                      disabled={savingRole}
+                    >
+                      {savingRole ? t('users.saving', 'Salvando...') : t('users.confirm', 'Confirmar')}
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => setConfirmingRole(false)} disabled={savingRole}>
+                      {t('users.cancel', 'Cancelar')}
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {roleError && <div className="alert alert-danger mt-3 mb-0" role="alert">{roleError}</div>}
             </Modal.Body>
             <Modal.Footer className="border-0 pt-0 px-4 pb-4 d-flex justify-content-between">
               {currentUser?.id === selectedUser.id ? (
@@ -493,16 +546,27 @@ const AdminDashboard: React.FC = () => {
                   variant="primary" 
                   className="d-flex align-items-center gap-2"
                   onClick={() => {
-                    setSelectedUser(null);
+                    closeProfile();
                     navigate('/profile');
                   }}
                 >
                   <FaEdit /> {t('users.edit_my_profile', 'Editar Meu Perfil')}
                 </Button>
+              ) : isAdmin && !confirmingRole ? (
+                <Button
+                  variant={selectedUser.role === 'admin' ? 'outline-danger' : 'primary'}
+                  className="d-flex align-items-center gap-2"
+                  onClick={() => setConfirmingRole(true)}
+                >
+                  <FaUserShield />
+                  {selectedUser.role === 'admin'
+                    ? t('users.demote', 'Remover administrador')
+                    : t('users.promote', 'Tornar administrador')}
+                </Button>
               ) : (
                 <div></div>
               )}
-              <Button variant="secondary" onClick={() => setSelectedUser(null)}>
+              <Button variant="secondary" onClick={closeProfile}>
                 Fechar
               </Button>
             </Modal.Footer>

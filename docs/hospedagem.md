@@ -198,6 +198,8 @@ Essas credenciais são **confidenciais** e nunca devem ser enviadas para o Git:
 | `PYTHON_SERVICE_URL` | URL do microserviço de IA | Saída do comando `gcloud run deploy ai-service` |
 | `AI_SERVICE_TOKEN` | Chave compartilhada entre o backend e a IA (obrigatória no deploy) | `openssl rand -hex 32` |
 
+Se o site for publicado em outro domínio que chame a API diretamente, inclua-o na variável opcional `ALLOWED_ORIGINS` (separados por vírgula). `smart-twins-ie.web.app` e `smart-twins-ie.firebaseapp.com` já são aceitos.
+
 ### 3.3. Google Cloud Secret Manager
 Em produção, as Cloud Functions não lêem o arquivo `.env` físico. O script `deploy_fix.sh` envia essas variáveis para o **Cloud Secret Manager** do Google Cloud:
 * `PROJECT_ID_FB`, `CLIENT_EMAIL_FB`, `PRIVATE_KEY_FB`, `STORAGE_BUCKET_FB`, `JWT_SECRET_FB`, `PYTHON_SERVICE_URL`, `AI_SERVICE_TOKEN`.

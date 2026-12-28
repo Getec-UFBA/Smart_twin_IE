@@ -19,7 +19,7 @@ class UserController {
         email: req.userEmail,
         name,
         company,
-      });
+      }, req.emailVerified === true);
 
       return res.status(201).json(user);
     } catch (error: any) {
@@ -67,6 +67,26 @@ class UserController {
     } catch (error: any) {
       return res.status(400).json({ message: error.message });
     }
+  }
+
+  // Promove ou rebaixa um usuário já cadastrado
+  public async updateRole(req: AuthRequest, res: Response): Promise<Response> {
+    const { id } = req.params;
+    const { role } = req.body || {};
+
+    if (role !== 'admin' && role !== 'user') {
+      return res.status(400).json({ message: 'Papel inválido. Use admin ou user.' });
+    }
+    // Garante que sempre reste ao menos um administrador
+    if (id === req.userId) {
+      return res.status(400).json({ message: 'Você não pode alterar o seu próprio papel.' });
+    }
+
+    const updated = await new UserService().updateRole(id, role);
+    if (!updated) return res.status(404).json({ message: 'Usuário não encontrado.' });
+
+    console.log(`[UserController] ${req.userId} alterou o papel de ${id} para ${role}`);
+    return res.json({ id, role });
   }
 
   public async listAuthorized(req: AuthRequest, res: Response): Promise<Response> {

@@ -33,6 +33,9 @@ Content-Type: application/json
 * **Autenticado (`admin`, `user`):** Exige token valido de qualquer usuario registrado.
 * **Exclusivo Admin (`admin`):** O token precisa pertencer a um usuario com `role: "admin"` no Firestore/Claims. Retorna `403 Forbidden` se for usuario comum.
 
+### Limites de Uso
+Por usuario, por minuto: 60 envios para a IA (`process-images`, `process-ortho`) e 10 relatorios PDF. Acima disso, retorna `429`.
+
 ### Respostas de Erro Padronizadas
 ```json
 {
@@ -64,7 +67,7 @@ Arquivo responsavel: [`backend/src/controllers/UserController.ts`](../backend/sr
 ### 3.1. Finalizar Cadastro de Usuario
 * **Metodo / Rota:** `POST /users`
 * **Permissao:** Autenticado (chamado logo apos o usuario criar a conta no Firebase Auth, com o token dessa conta).
-* **Descricao:** Registra o perfil do usuario no Firestore em `users/{uid}`. Nao exige pre-autorizacao previa (auto-cadastro liberado). Caso o e-mail conste previamente na tabela `authorized_emails`, sua `role` predefinida e aplicada; caso contrario, assume `role: 'user'` por padrao. O `id` e o e-mail vem do token; `id`, `email` e `role` enviados no corpo sao ignorados.
+* **Descricao:** Registra o perfil do usuario no Firestore em `users/{uid}`. Nao exige pre-autorizacao previa (auto-cadastro liberado). Toda conta nova recebe `role: 'user'`. Um papel pre-autorizado em `authorized_emails` so e aplicado se o e-mail da conta estiver verificado; para os demais casos, um admin promove o usuario (item 3.6). O `id` e o e-mail vem do token; `id`, `email` e `role` enviados no corpo sao ignorados.
 * **Corpo da Requisicao:**
   ```json
   {
@@ -120,6 +123,12 @@ Arquivo responsavel: [`backend/src/controllers/UserController.ts`](../backend/sr
 * **Metodo / Rota:** `GET /users/authorized`
 * **Permissao:** Exclusivo Admin.
 * **Descricao:** Retorna a lista de todos os e-mails liberados, pendentes ou ja cadastrados na tabela de controle.
+
+### 3.6. Promover ou Rebaixar um Usuario
+* **Metodo / Rota:** `PATCH /users/:id/role`
+* **Permissao:** Exclusivo Admin. Usado pelo Painel de Usuarios (`/usuarios` > Ver Perfil).
+* **Corpo da Requisicao:** `{ "role": "admin" }` ou `{ "role": "user" }`
+* **Descricao:** A mudanca vale imediatamente. Um admin nao pode alterar o proprio papel (`400`).
 
 ---
 

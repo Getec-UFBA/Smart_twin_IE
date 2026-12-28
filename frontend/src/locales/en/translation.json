@@ -355,7 +355,15 @@
     "table_view": "Table",
     "cards_view": "Cards",
     "new_user": "Register New User",
-    "all_profiles_info": "In this version, all users have access to view community member profiles."
+    "all_profiles_info": "In this version, all users have access to view community member profiles.",
+    "promote": "Make administrator",
+    "demote": "Remove administrator",
+    "promote_confirm": "This person will be able to delete projects and files and manage other users.",
+    "demote_confirm": "This person will no longer be able to delete data or manage users.",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "saving": "Saving...",
+    "role_error": "Could not change the role. Please try again."
   },
   "library": {
     "title": "Library",

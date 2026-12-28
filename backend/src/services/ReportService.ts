@@ -51,13 +51,19 @@ function getClassInfo(className: string): ClassInfo {
   return { code: 'C11', label: className, color: '#95a5a6' };
 }
 
-function escapeHtml(text: string): string {
-  return text
+function escapeHtml(text: unknown): string {
+  return String(text)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
+}
+
+/** Dado cadastral para o laudo: nunca inventa valor quando o campo está vazio. */
+function field(value: unknown, suffix = ''): string {
+  const text = String(value ?? '').trim();
+  return text ? escapeHtml(text) + suffix : 'Não informado';
 }
 
 class ReportService {
@@ -244,7 +250,7 @@ class ReportService {
         const pct = Math.max((count / maxCount) * 80, 4); // escala max 80%
         return `
           <div class="chart-row">
-            <div class="chart-label">${info.label}</div>
+            <div class="chart-label">${escapeHtml(info.label)}</div>
             <div class="chart-bar-wrapper">
               <div class="chart-bar" style="width: ${pct}%; background-color: ${info.color};"></div>
               <span class="chart-value">${count}</span>
@@ -272,7 +278,7 @@ class ReportService {
 
     // Formatação de data em português
     const formatDatePt = (dateStr?: string) => {
-      if (!dateStr) return '05 de agosto de 2022';
+      if (!dateStr) return '';
       try {
         const parts = dateStr.split('-');
         if (parts.length === 3) {
@@ -291,8 +297,8 @@ class ReportService {
 
     const dateFormatted = targetInspection?.inspectionDate
       ? targetInspection.inspectionDate.split('-').reverse().join('').substring(2)
-      : '160526';
-    const shortId = `A${dateFormatted}`;
+      : '';
+    const shortId = dateFormatted && `A${dateFormatted}`;
     const inspectionDateFormatted = formatDatePt(targetInspection?.inspectionDate);
 
     const isFacade = project.type?.toLowerCase().includes('fachada') || 
@@ -315,7 +321,7 @@ class ReportService {
             return `
               <div class="legend-item">
                 <span class="legend-color" style="background-color: ${info.color};"></span>
-                <strong>${info.code}</strong> - ${info.label}
+                <strong>${info.code}</strong> - ${escapeHtml(info.label)}
               </div>
             `;
           }).join('');
@@ -326,7 +332,7 @@ class ReportService {
             return `
               <tr>
                 <td style="font-weight: bold; color: ${info.color};">${info.code}</td>
-                <td>${info.label}</td>
+                <td>${escapeHtml(info.label)}</td>
                 <td style="text-align: right;">${(det.confidence * 100).toFixed(2)}%</td>
               </tr>
             `;
@@ -358,7 +364,7 @@ class ReportService {
                 <h3 class="section-title">Localização das anomalias identificadas</h3>
                 <div class="image-wrapper-outer">
                   <div class="image-with-detections" data-detections="${escapeHtml(JSON.stringify(mappedDetections))}">
-                    <img src="${orthoImgSrc}" alt="Ortomosaico Processado">
+                    <img src="${escapeHtml(orthoImgSrc)}" alt="Ortomosaico Processado">
                   </div>
                 </div>
 
@@ -424,7 +430,7 @@ class ReportService {
             return `
               <div class="legend-item">
                 <span class="legend-color" style="background-color: ${info.color};"></span>
-                <strong>${info.code}</strong> - ${info.label}
+                <strong>${info.code}</strong> - ${escapeHtml(info.label)}
               </div>
             `;
           }).join('');
@@ -434,7 +440,7 @@ class ReportService {
             return `
               <tr>
                 <td style="font-weight: bold; color: ${info.color};">${info.code}</td>
-                <td>${info.label}</td>
+                <td>${escapeHtml(info.label)}</td>
                 <td style="text-align: right;">${(det.confidence * 100).toFixed(2)}%</td>
               </tr>
             `;
@@ -466,7 +472,7 @@ class ReportService {
                 <h3 class="section-title">Localização das anomalias identificadas</h3>
                 <div class="image-wrapper-outer">
                   <div class="image-with-detections" data-detections="${escapeHtml(JSON.stringify(mappedDetections))}">
-                    <img src="${imgSrc}" alt="Imagem de Inspeção">
+                    <img src="${escapeHtml(imgSrc)}" alt="Imagem de Inspeção">
                   </div>
                 </div>
 
@@ -516,7 +522,7 @@ class ReportService {
       <html lang="pt-BR">
       <head>
           <meta charset="UTF-8">
-          <title>Relatório - ${project.name}</title>
+          <title>Relatório - ${field(project.name)}</title>
           <link rel="preconnect" href="https://fonts.googleapis.com">
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
           <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700;800&display=swap" rel="stylesheet">
@@ -800,22 +806,22 @@ class ReportService {
               <div class="page-content">
                   <h3 class="section-title">Informações da inspeção</h3>
                   <div class="info-container">
-                      <div class="info-item"><strong>ID:</strong> ${shortId}</div>
-                      <div class="info-item"><strong>Edificação inspecionada:</strong> ${project.name}</div>
-                      <div class="info-item"><strong>Piloto do drone:</strong> ${targetInspection?.inspectionResponsible || 'Alisson'}</div>
-                      <div class="info-item"><strong>Observador:</strong> Matheus</div>
-                      <div class="info-item"><strong>Responsável pela unidade:</strong> ${project.unitDirector || 'Nome'}</div>
-                      <div class="info-item"><strong>Contato do responsável:</strong> (71) 99999-9999</div>
-                      <div class="info-item"><strong>Solicitante da SUMAI:</strong> ${project.responsible || 'Jadi Ventin'}</div>
+                      <div class="info-item"><strong>ID:</strong> ${field(shortId)}</div>
+                      <div class="info-item"><strong>Edificação inspecionada:</strong> ${field(project.name)}</div>
+                      <div class="info-item"><strong>Piloto do drone:</strong> ${field(targetInspection?.inspectionResponsible)}</div>
+                      <div class="info-item"><strong>Observador:</strong> ${field(undefined)}</div>
+                      <div class="info-item"><strong>Responsável pela unidade:</strong> ${field(project.unitDirector)}</div>
+                      <div class="info-item"><strong>Contato do responsável:</strong> ${field(undefined)}</div>
+                      <div class="info-item"><strong>Solicitante da SUMAI:</strong> ${field(project.responsible)}</div>
                   </div>
 
                   <h3 class="section-title">Informações da edificação</h3>
                   <div class="info-container">
-                      <div class="info-item"><strong>Ano construído:</strong> ${project.buildingYear || 'N/A'}</div>
-                      <div class="info-item"><strong>Área construída:</strong> ${project.builtArea || '1000'} m²</div>
-                      <div class="info-item"><strong>Tipologia de telhado:</strong> ${project.roofTypology || 'Fibrocimento'}</div>
-                      <div class="info-item"><strong>Data da inspeção:</strong> ${inspectionDateFormatted}</div>
-                      <div class="info-item"><strong>Endereço:</strong> ${project.address || 'Av. Min. Antônio Carlos – Bairro, Cidade.'}</div>
+                      <div class="info-item"><strong>Ano construído:</strong> ${field(project.buildingYear)}</div>
+                      <div class="info-item"><strong>Área construída:</strong> ${field(project.builtArea, ' m²')}</div>
+                      <div class="info-item"><strong>Tipologia de telhado:</strong> ${field(project.roofTypology)}</div>
+                      <div class="info-item"><strong>Data da inspeção:</strong> ${field(inspectionDateFormatted)}</div>
+                      <div class="info-item"><strong>Endereço:</strong> ${field(project.address)}</div>
                   </div>
 
                   <h3 class="section-title">Resultados da inspeção</h3>

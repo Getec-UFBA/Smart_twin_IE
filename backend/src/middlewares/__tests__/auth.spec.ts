@@ -48,11 +48,14 @@ describe('Auth Middleware (authenticateToken & authorizeRole)', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it('deve autenticar com sucesso e extrair a role dos claims do token', async () => {
+  it('deve autenticar com sucesso e usar a role do token se não houver perfil no Firestore', async () => {
     req.headers = { authorization: 'Bearer valid-admin-token' };
     vi.mocked(auth.verifyIdToken).mockResolvedValueOnce({
       uid: 'user-admin-123',
       role: 'admin',
+    } as any);
+    vi.mocked(db.collection).mockReturnValueOnce({
+      doc: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValueOnce({ exists: false }) }),
     } as any);
 
     await authenticateToken(req as AuthRequest, res as Response, next);

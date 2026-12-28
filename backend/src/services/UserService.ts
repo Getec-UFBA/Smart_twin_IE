@@ -15,18 +15,20 @@ class UserService {
     return doc.exists;
   }
 
-  public async registerUser(newUser: Omit<IUser, 'role'>): Promise<IUser> {
+  public async registerUser(newUser: Omit<IUser, 'role'>, emailVerified: boolean): Promise<IUser> {
     const cleanEmail = newUser.email.toLowerCase().trim();
     const existingUser = await this.userRepository.findById(newUser.id);
     
-    // O cadastro é aberto, mas o papel só vem do que um admin já definiu
+    // Quem se cadastra é 'user'. Um papel pré-autorizado só vale com e-mail verificado;
+    // sem isso, um admin precisa promover a conta depois (POST /users/authorize).
+    // Um papel já definido prevalece: rebaixar alguém não pode ser desfeito refazendo o cadastro.
     let finalRole: 'admin' | 'user' = existingUser?.role || 'user';
 
     try {
       const authDoc = await db.collection('authorized_emails').doc(cleanEmail).get();
-      if (authDoc.exists) {
+      if (authDoc.exists && emailVerified) {
         const authData = authDoc.data();
-        if (authData?.role) {
+        if (!existingUser?.role && authData?.role) {
           finalRole = authData.role;
         }
         await authDoc.ref.update({ 
@@ -115,6 +117,24 @@ class UserService {
     }
 
     return null;
+  }
+
+  /** Retorna false se a conta não existir. */
+  public async updateRole(id: string, role: 'admin' | 'user'): Promise<boolean> {
+    let authUser;
+    try {
+      authUser = await firebaseAuth.getUser(id);
+    } catch (error: any) {
+      if (error?.code === 'auth/user-not-found') return false;
+      throw error;
+    }
+
+    await firebaseAuth.setCustomUserClaims(id, { ...authUser.customClaims, role });
+    await db.collection('users').doc(id).set({
+      role,
+      ...(authUser.email ? { email: authUser.email.toLowerCase() } : {}),
+    }, { merge: true });
+    return true;
   }
 
   public async authorizeEmail(email: string, role: 'admin' | 'user' = 'user'): Promise<void> {

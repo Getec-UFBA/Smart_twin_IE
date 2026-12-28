@@ -7,11 +7,13 @@ const fake = vi.hoisted(() => ({
   docs: {} as Record<string, any>,
   claims: {} as Record<string, any>,
   deletedFiles: [] as string[],
+  verified: new Set<string>(),
+  failReads: false,
 }));
 
 vi.mock('../../config/firebase', () => {
   const doc = (path: string) => ({
-    get: async () => ({
+    get: async () => (fake.failReads && path.startsWith('projects/') ? Promise.reject(new Error('Firestore fora do ar')) : {
       exists: path in fake.docs,
       id: path.split('/')[1],
       data: () => fake.docs[path],
@@ -26,7 +28,11 @@ vi.mock('../../config/firebase', () => {
     db: { collection: (name: string) => ({ doc: (id: string) => doc(`${name}/${id}`), get: async () => ({ size: 0, docs: [] }) }) },
     auth: {
       // O token de teste é o próprio uid; a role vem do documento do usuário.
-      verifyIdToken: async (uid: string) => ({ uid, email: `${uid}@exemplo.com` }),
+      verifyIdToken: async (uid: string) => ({ uid, email: `${uid}@exemplo.com`, email_verified: fake.verified.has(uid) }),
+      getUser: async (uid: string) => {
+        if (!(`users/${uid}` in fake.docs)) throw Object.assign(new Error('nao existe'), { code: 'auth/user-not-found' });
+        return { uid, email: `${uid}@exemplo.com`, customClaims: {} };
+      },
       setCustomUserClaims: async (uid: string, claims: any) => { fake.claims[uid] = claims; },
     },
     storage: {
@@ -67,6 +73,7 @@ beforeEach(() => {
   for (const key of Object.keys(fake.docs)) delete fake.docs[key];
   for (const key of Object.keys(fake.claims)) delete fake.claims[key];
   fake.deletedFiles.length = 0;
+  fake.verified.clear();
   fake.docs['users/chefe'] = { email: 'chefe@exemplo.com', role: 'admin' };
   fake.docs['users/membro'] = { email: 'membro@exemplo.com', role: 'user' };
   fake.docs['projects/p1'] = { name: 'Prédio', userId: 'chefe', inspections: [{ id: 'i1', images: [] }], cadFiles: [{ id: 'c1' }] };
@@ -86,11 +93,79 @@ describe('Cadastro (POST /users)', () => {
     expect(fake.docs['users/chefe'].email).toBe('chefe@exemplo.com');
   });
 
-  it('aplica o papel pré-autorizado e não rebaixa quem já é admin', async () => {
-    fake.docs['authorized_emails/novo@exemplo.com'] = { role: 'admin' };
+  it('papel pré-autorizado só vale com e-mail verificado', async () => {
+    for (const uid of ['novo', 'comprovado']) fake.docs[`authorized_emails/${uid}@exemplo.com`] = { role: 'admin' };
+    fake.verified.add('comprovado');
+    await call('GET', '/projects', 'novo');
     await call('POST', '/users', 'novo', { name: 'Novo' });
+    await call('POST', '/users', 'comprovado', { name: 'Comprovado' });
+    expect(fake.claims).toEqual({ novo: { role: 'user' }, comprovado: { role: 'admin' } });
+  });
+
+  it('refazer o cadastro não muda um papel já definido', async () => {
+    fake.docs['authorized_emails/membro@exemplo.com'] = { role: 'admin' };
+    fake.verified.add('membro');
+    await call('POST', '/users', 'membro', { name: 'Membro' });
     await call('POST', '/users', 'chefe', { name: 'Chefe' });
-    expect(fake.claims).toEqual({ novo: { role: 'admin' }, chefe: { role: 'admin' } });
+    expect(fake.claims).toEqual({ membro: { role: 'user' }, chefe: { role: 'admin' } });
+  });
+});
+
+describe('Promoção de usuários (PATCH /users/:id/role)', () => {
+  it('admin promove e rebaixa, com efeito imediato', async () => {
+    expect((await call('PATCH', '/users/membro/role', 'chefe', { role: 'admin' })).status).toBe(200);
+    expect(fake.claims.membro).toEqual({ role: 'admin' });
+    expect((await call('GET', '/users/authorized', 'membro')).status).toBe(200);
+
+    expect((await call('PATCH', '/users/membro/role', 'chefe', { role: 'user' })).status).toBe(200);
+    expect((await call('GET', '/users/authorized', 'membro')).status).toBe(403);
+  });
+
+  it('membro não promove ninguém e admin não altera o próprio papel', async () => {
+    expect((await call('PATCH', '/users/membro/role', 'membro', { role: 'admin' })).status).toBe(403);
+    expect((await call('PATCH', '/users/chefe/role', 'chefe', { role: 'user' })).status).toBe(400);
+    expect(fake.docs['users/membro'].role).toBe('user');
+    expect(fake.docs['users/chefe'].role).toBe('admin');
+  });
+
+  it('recusa papel inválido e conta inexistente', async () => {
+    expect((await call('PATCH', '/users/membro/role', 'chefe', { role: 'dono' })).status).toBe(400);
+    expect((await call('PATCH', '/users/ninguem/role', 'chefe', { role: 'admin' })).status).toBe(404);
+    expect(fake.docs['users/ninguem']).toBeUndefined();
+  });
+});
+
+describe('Entradas maliciosas ou incompletas', () => {
+  it.each(['..%2F..%2Fsrc', '..%2Fuploads', '..%2F', 'abc'])('recusa reviewId fora do formato: %s', async (id) => {
+    const target = { projectId: 'p1', inspectionId: 'i1' };
+    const results = await Promise.all([
+      call('GET', `/projects/review/${id}`, 'membro'),
+      call('GET', `/projects/review/${id}/images/${id}`, 'membro'),
+      call('POST', `/projects/review/${id}/save`, 'membro', target),
+    ]);
+    for (const res of results) expect([400, 404]).toContain(res.status);
+  });
+
+  it('inspeção incompleta responde 400', async () => {
+    expect((await call('POST', '/projects/p1/inspections', 'membro', {})).status).toBe(400);
+  });
+
+  it('erro inesperado em handler async vira resposta 500, sem derrubar o servidor', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    fake.failReads = true;
+    expect((await call('GET', '/projects/p1', 'chefe')).status).toBe(500);
+    fake.failReads = false;
+    log.mockRestore();
+    expect((await call('GET', '/projects/p1', 'chefe')).status).toBe(200);
+  });
+
+  it('limita relatórios por usuário', async () => {
+    const statuses: number[] = [];
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (let i = 0; i < 11; i++) statuses.push((await call('GET', '/projects/nao-existe/report/pdf/inspections/i1', 'membro')).status);
+    log.mockRestore();
+    expect(statuses.slice(0, 10)).not.toContain(429);
+    expect(statuses[10]).toBe(429);
   });
 });
 

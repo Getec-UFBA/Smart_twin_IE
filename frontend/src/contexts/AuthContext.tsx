@@ -48,9 +48,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           const claimRole = tokenResult.claims.role as 'admin' | 'user' | undefined;
           setToken(idToken);
           
-          // Configura o token no Axios IMEDIATAMENTE
-          api.defaults.headers.Authorization = `Bearer ${idToken}`;
-          
           let loadedUser: IUser | null = null;
 
           // 1. Tenta buscar o perfil completo via Backend API (/profile/me com Admin SDK)
@@ -75,11 +72,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             }
           }
 
-          // 3. Aplica o usuário com a role identificada (prioriza claim do token se houver)
+          // 3. Aplica o usuário com a role identificada
           if (loadedUser) {
-            if (claimRole && loadedUser.role !== claimRole) {
-              loadedUser.role = claimRole;
-            }
+            // O papel do perfil é o mesmo que a API usa; o do token pode estar desatualizado
+            loadedUser.role = loadedUser.role || claimRole || 'user';
             setUser(loadedUser);
             localStorage.setItem('@gdp:user', JSON.stringify(loadedUser));
           } else {
@@ -98,7 +94,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       } else {
         setUser(null);
         setToken(null);
-        delete api.defaults.headers.Authorization;
         localStorage.clear(); // Limpa dados locais
       }
       setLoading(false);
@@ -115,14 +110,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const claimRole = tokenResult.claims.role as 'admin' | 'user' | undefined;
     
     setToken(idToken);
-    api.defaults.headers.Authorization = `Bearer ${idToken}`;
 
     // Imediatamente tenta carregar os dados do usuário para evitar atraso de estado na navegação
     try {
       const profileRes = await api.get('/profile/me');
       if (profileRes.data) {
         const userData = profileRes.data as IUser;
-        if (claimRole) userData.role = claimRole;
+        userData.role = userData.role || claimRole || 'user';
         setUser(userData);
         localStorage.setItem('@gdp:user', JSON.stringify(userData));
         return;
@@ -132,7 +126,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const userDoc = await getDoc(doc(db, 'users', userCredential.user.uid));
       if (userDoc.exists()) {
         const userData = { id: userCredential.user.uid, ...userDoc.data() } as IUser;
-        if (claimRole) userData.role = claimRole;
+        userData.role = userData.role || claimRole || 'user';
         setUser(userData);
         localStorage.setItem('@gdp:user', JSON.stringify(userData));
       }

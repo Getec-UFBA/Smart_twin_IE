@@ -52,6 +52,7 @@ export interface ISaveReviewedImageRequest {
   base64Data: string;
   detections: IDetection[];
   originalFileName: string;
+  originalHash: string; // MD5 do arquivo enviado, antes das marcações da IA
 }
 
 class ProjectService {
@@ -367,6 +368,7 @@ class ProjectService {
     base64Data,
     detections,
     originalFileName,
+    originalHash,
   }: ISaveReviewedImageRequest): Promise<IImage> {
     const project = await this.projectRepository.findById(projectId);
     if (!project) {
@@ -381,7 +383,6 @@ class ProjectService {
     const imageBuffer = Buffer.from(base64Data, 'base64');
     const fileExtension = path.extname(originalFileName);
     const newFileName = `${uuidv4()}${fileExtension}`;
-    const hash = crypto.createHash('md5').update(imageBuffer).digest('hex');
     const size = imageBuffer.length;
   
     const storagePath = `projects/${projectId}/inspections/${inspectionId}/images/${newFileName}`;
@@ -398,7 +399,7 @@ class ProjectService {
       url: publicUrl,
       detections,
       originalName: originalFileName,
-      hash,
+      hash: originalHash,
       size,
     };
   

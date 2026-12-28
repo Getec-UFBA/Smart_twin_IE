@@ -355,7 +355,15 @@
     "table_view": "Tabela",
     "cards_view": "Cards",
     "new_user": "Cadastrar Novo Usuário",
-    "all_profiles_info": "Nesta versão, todos os usuários têm acesso para consultar os perfis da comunidade."
+    "all_profiles_info": "Nesta versão, todos os usuários têm acesso para consultar os perfis da comunidade.",
+    "promote": "Tornar administrador",
+    "demote": "Remover administrador",
+    "promote_confirm": "Esta pessoa poderá excluir projetos e arquivos e gerenciar outros usuários.",
+    "demote_confirm": "Esta pessoa deixará de poder excluir dados e gerenciar usuários.",
+    "confirm": "Confirmar",
+    "cancel": "Cancelar",
+    "saving": "Salvando...",
+    "role_error": "Não foi possível alterar o papel. Tente novamente."
   },
   "library": {
     "title": "Biblioteca",

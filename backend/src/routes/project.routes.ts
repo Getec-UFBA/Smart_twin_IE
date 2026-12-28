@@ -1,10 +1,12 @@
-import { Router } from 'express';
+import { asyncRouter } from './asyncRouter';
 import multer from 'multer';
+import { validate as isUuid } from 'uuid';
 import uploadConfig from '../config/upload';
 import ProjectController from '../controllers/ProjectController';
+import { aiLimiter, reportLimiter } from '../middlewares/rateLimit';
 import { authenticateToken, authenticateAiCallback, authorizeRole } from '../middlewares/auth';
 
-const projectRouter = Router();
+const projectRouter = asyncRouter();
 const upload = multer({ 
   storage: uploadConfig.storage(uploadConfig.tempDirectory),
   limits: {
@@ -22,6 +24,13 @@ projectRouter.post('/ortho-status', authenticateAiCallback, projectController.ha
 // Membros criam e editam; somente administradores excluem.
 projectRouter.use(authenticateToken);
 
+// Os IDs viram nomes de pasta e arquivo no servidor: só aceita UUID
+for (const param of ['reviewId', 'imageId']) {
+  projectRouter.param(param, (_req, res, next, value) =>
+    isUuid(value) ? next() : res.status(400).json({ error: 'Identificador inválido.' })
+  );
+}
+
 projectRouter.get('/', projectController.index);
 projectRouter.get('/:id', projectController.show);
 projectRouter.put('/:id', authorizeRole(['admin', 'user']), projectController.update);
@@ -30,12 +39,14 @@ projectRouter.delete('/:id', authorizeRole(['admin']), projectController.delete)
 // Route to start the image processing (Busboy manual parsing)
 projectRouter.post(
   '/process-images',
+  aiLimiter,
   projectController.processImagesForResults
 );
 
 // Route to process a single orthomosaic (Busboy manual parsing)
 projectRouter.post(
   '/process-ortho',
+  aiLimiter,
   projectController.processOrthoForResults
 );
 
@@ -115,6 +126,7 @@ projectRouter.patch(
 // New route for generating PDF inspection report
 projectRouter.get(
   '/:projectId/report/pdf/inspections/:inspectionId',
+  reportLimiter,
   projectController.generateInspectionPdfReport
 );
 

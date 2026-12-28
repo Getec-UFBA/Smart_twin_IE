@@ -1,10 +1,10 @@
-import { Router } from 'express';
+import { asyncRouter } from './asyncRouter';
 import multer from 'multer';
 import uploadConfig from '../config/upload';
 import ProfileController from '../controllers/ProfileController';
 import { authenticateToken } from '../middlewares/auth';
 
-const profileRouter = Router();
+const profileRouter = asyncRouter();
 const uploadAvatar = multer({ storage: uploadConfig.storage(uploadConfig.avatarsDirectory) });
 const profileController = new ProfileController();
 

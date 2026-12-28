@@ -1,12 +1,25 @@
 import { onRequest } from 'firebase-functions/v2/https';
-import express from 'express';
+import express, { ErrorRequestHandler } from 'express';
 import cors from 'cors';
 import routes from './routes';
 import path from 'path';
 
 const app = express();
 
-app.use(cors());
+app.disable('x-powered-by');
+
+// Em produção o site e a API têm a mesma origem; outros domínios entram em ALLOWED_ORIGINS (separados por vírgula).
+const allowedOrigins = [
+  'https://smart-twins-ie.web.app',
+  'https://smart-twins-ie.firebaseapp.com',
+  ...(process.env.ALLOWED_ORIGINS || '').split(',').map(origin => origin.trim()).filter(Boolean),
+  ...(process.env.K_SERVICE ? [] : ['http://localhost:5173', 'http://127.0.0.1:5173']),
+];
+app.use(cors({ origin: allowedOrigins }));
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  next();
+});
 
 // LOG DE REQUISIÇÕES
 app.use((req, res, next) => {
@@ -37,6 +50,15 @@ app.use('/api', routes);
 app.use((req, res) => {
   res.status(404).json({ error: `Rota ${req.method} ${req.path} não encontrada.` });
 });
+
+// Último recurso: registra o erro e responde sem expor detalhes internos
+const handleError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (res.headersSent) return next(error);
+  const status = error?.status >= 400 && error?.status < 500 ? error.status : 500;
+  if (status === 500) console.error('[API] Erro não tratado:', error);
+  res.status(status).json({ error: status === 500 ? 'Erro interno do servidor.' : 'Requisição inválida.' });
+};
+app.use(handleError);
 
 // --- CONFIGURAÇÃO DE DEPLOY (FIREBASE FUNCTIONS V2) ---
 export const api = onRequest({

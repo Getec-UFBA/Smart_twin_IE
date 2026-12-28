@@ -5,6 +5,7 @@ import { isValidCallbackToken } from '../config/serviceAuth';
 export interface AuthRequest extends Request {
   userId?: string;
   userEmail?: string;
+  emailVerified?: boolean;
   userRole?: 'admin' | 'user';
 }
 
@@ -18,20 +19,19 @@ export const authenticateToken = async (req: AuthRequest, res: Response, next: N
     const decodedToken = await auth.verifyIdToken(token);
     req.userId = decodedToken.uid;
     req.userEmail = decodedToken.email;
+    req.emailVerified = decodedToken.email_verified === true;
     
-    // 1. Verifica se a role já veio nos custom claims do token
-    let role = (decodedToken as any).role as 'admin' | 'user' | undefined;
-    
-    // 2. Se não estiver no token, busca no Firestore collection 'users'
+    // 1. O Firestore é a fonte da verdade: promoções e rebaixamentos valem na hora
+    const userDoc = await db.collection('users').doc(decodedToken.uid).get();
+    let role: 'admin' | 'user' | undefined = userDoc.exists ? userDoc.data()?.role : undefined;
+
+    // 2. Sem papel no Firestore, usa o do token (que pode estar até 1 hora desatualizado)
     if (!role) {
-      const userDoc = await db.collection('users').doc(decodedToken.uid).get();
-      if (userDoc.exists) {
-        role = userDoc.data()?.role;
-      }
+      role = (decodedToken as any).role;
     }
 
-    // 3. Fallback: se ainda não achou, checa em 'authorized_emails' pelo email do token
-    if (!role && decodedToken.email) {
+    // 3. Fallback: 'authorized_emails', só se a posse do e-mail foi comprovada
+    if (!role && decodedToken.email && req.emailVerified) {
       const authEmailDoc = await db.collection('authorized_emails').doc(decodedToken.email.toLowerCase().trim()).get();
       if (authEmailDoc.exists) {
         role = authEmailDoc.data()?.role;
