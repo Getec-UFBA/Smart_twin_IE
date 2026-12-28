@@ -3,17 +3,22 @@ import { Container, Row, Col, Image, Card } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
+import UserHome from './UserHome';
 import './style.css';
 import logoSite from '../../assets/images/logo_site (1).png';
 import { 
   FaRobot, FaMapMarkedAlt, FaCube, FaChartLine, 
-  FaArrowRight, FaLock 
+  FaLock 
 } from 'react-icons/fa';
 
 const Home: React.FC = () => {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const navigate = useNavigate();
+
+  // Evita mostrar a apresentação por um instante a quem já entrou
+  if (loading) return null;
+  if (user) return <UserHome name={user.name} />;
 
   return (
     <div className="home-container">
@@ -82,14 +87,14 @@ const Home: React.FC = () => {
         <div className="access-section">
           <div className="access-banner">
             <div className="access-content">
-              <h3>{user ? t('home.cta_welcome_user', { name: user.name || 'Usuário' }) : t('home.cta_welcome_guest')}</h3>
-              <p>{user ? t('home.cta_desc_user') : t('home.cta_desc_guest')}</p>
+              <h3>{t('home.cta_welcome_guest')}</h3>
+              <p>{t('home.cta_desc_guest')}</p>
             </div>
             <button 
               className="btn-cta"
-              onClick={() => navigate(user ? '/projetos' : '/login')}
+              onClick={() => navigate('/login')}
             >
-              {user ? <><FaArrowRight className="me-2" /> {t('home.cta_button_user')}</> : <><FaLock className="me-2" /> {t('home.cta_button_guest')}</>}
+              <FaLock className="me-2" /> {t('home.cta_button_guest')}
             </button>
           </div>
         </div>
