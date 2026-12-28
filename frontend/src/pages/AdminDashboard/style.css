@@ -1,5 +1,5 @@
 .users-dashboard-container {
-  padding: 32px;
+  padding: 0 12px;
   max-width: 1200px;
   margin: 0 auto;
 }
@@ -21,7 +21,7 @@
 
 .new-user-btn {
   font-weight: 600;
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 10px 20px;
 }
 
@@ -36,7 +36,7 @@
 .stat-card {
   background: var(--bs-card-bg);
   border: 1px solid var(--bs-border-color);
-  border-radius: 16px;
+  border-radius: var(--radius);
   padding: 18px 20px;
   display: flex;
   align-items: center;
@@ -53,7 +53,7 @@
 .stat-icon-wrapper {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -61,8 +61,8 @@
 }
 
 .stat-icon-wrapper.total {
-  background: rgba(13, 110, 253, 0.12);
-  color: #0d6efd;
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--brand);
 }
 
 .stat-icon-wrapper.admins {
@@ -72,7 +72,7 @@
 
 .stat-icon-wrapper.members {
   background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
+  color: var(--brand);
 }
 
 .stat-label {
@@ -93,9 +93,9 @@
 
 /* BANNER DE INFORMAÇÃO */
 .access-info-banner {
-  background: rgba(13, 110, 253, 0.06);
-  border: 1px solid rgba(13, 110, 253, 0.2);
-  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.06);
+  border: 1px solid rgba(16, 185, 129, 0.2);
+  border-radius: var(--radius);
   padding: 12px 18px;
   margin-bottom: 24px;
   display: flex;
@@ -106,7 +106,7 @@
 }
 
 .access-info-banner .info-icon {
-  color: #0d6efd;
+  color: var(--brand);
   font-size: 1.2rem;
   flex-shrink: 0;
 }
@@ -115,7 +115,7 @@
 .users-toolbar-card {
   background: var(--bs-card-bg);
   border: 1px solid var(--bs-border-color);
-  border-radius: 16px;
+  border-radius: var(--radius);
   padding: 16px;
   margin-bottom: 24px;
   display: flex;
@@ -143,7 +143,7 @@
 .search-box input {
   width: 100%;
   padding: 10px 38px 10px 40px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--bs-border-color);
   background: var(--bs-tertiary-bg);
   color: var(--bs-body-color);
@@ -153,8 +153,8 @@
 
 .search-box input:focus {
   outline: none;
-  border-color: #0d6efd;
-  box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
 }
 
 .clear-search-btn {
@@ -188,7 +188,7 @@
   border: 1px solid var(--bs-border-color);
   color: var(--bs-secondary-color);
   padding: 6px 14px;
-  border-radius: 20px;
+  border-radius: var(--radius);
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
@@ -196,20 +196,20 @@
 }
 
 .filter-chip:hover {
-  background: rgba(13, 110, 253, 0.08);
-  color: #0d6efd;
+  background: rgba(16, 185, 129, 0.08);
+  color: var(--brand);
 }
 
 .filter-chip.active {
-  background: #0d6efd;
-  border-color: #0d6efd;
+  background: var(--brand-solid);
+  border-color: var(--brand);
   color: #ffffff;
 }
 
 .view-mode-toggle {
   display: flex;
   border: 1px solid var(--bs-border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 
@@ -229,7 +229,7 @@
 
 .view-btn.active {
   background: var(--bs-tertiary-bg);
-  color: #0d6efd;
+  color: var(--brand);
   font-weight: bold;
 }
 
@@ -243,7 +243,7 @@
 .user-profile-card {
   background: var(--bs-card-bg);
   border: 1px solid var(--bs-border-color);
-  border-radius: 18px;
+  border-radius: var(--radius);
   overflow: hidden;
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
   transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
@@ -256,7 +256,7 @@
 .user-profile-card:hover {
   transform: translateY(-4px);
   box-shadow: 0 10px 20px -3px rgba(0, 0, 0, 0.1);
-  border-color: rgba(13, 110, 253, 0.4);
+  border-color: rgba(16, 185, 129, 0.4);
 }
 
 .user-profile-card.is-self {
@@ -265,11 +265,11 @@
 
 .card-top-accent {
   height: 6px;
-  background: linear-gradient(90deg, #0d6efd, #00b4d8);
+  background: var(--brand-solid);
 }
 
 .user-profile-card.is-self .card-top-accent {
-  background: linear-gradient(90deg, #10b981, #059669);
+  background: linear-gradient(90deg, var(--brand), var(--brand-strong));
 }
 
 .user-card-body {
@@ -298,19 +298,19 @@
   width: 58px;
   height: 58px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #0d6efd, #0077b6);
+  background: var(--brand-solid);
   color: white;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 1.4rem;
   font-weight: 700;
-  box-shadow: 0 2px 8px rgba(13, 110, 253, 0.3);
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
 }
 
 .role-badge {
   padding: 4px 10px;
-  border-radius: 20px;
+  border-radius: var(--radius);
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -325,7 +325,7 @@
 
 .role-badge.user {
   background-color: rgba(16, 185, 129, 0.12);
-  color: #059669;
+  color: var(--brand-strong);
   border: 1px solid rgba(16, 185, 129, 0.25);
 }
 
@@ -341,7 +341,7 @@
 
 .self-badge {
   font-size: 0.75rem;
-  color: #10b981;
+  color: var(--brand);
   font-weight: 600;
 }
 
@@ -384,7 +384,7 @@
   font-style: italic;
   background: var(--bs-tertiary-bg);
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .user-card-footer {
@@ -393,14 +393,14 @@
 
 .view-profile-btn {
   font-weight: 600;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 
 /* TABELA DE USUÁRIOS */
 .users-table-card {
   background: var(--bs-card-bg);
   border: 1px solid var(--bs-border-color);
-  border-radius: 16px;
+  border-radius: var(--radius);
   overflow: hidden;
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
 }
@@ -448,7 +448,7 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #0d6efd, #0077b6);
+  background: var(--brand-solid);
   color: white;
   display: flex;
   align-items: center;
@@ -461,7 +461,7 @@
 .user-profile-modal .modal-content {
   background: var(--bs-card-bg);
   border: 1px solid var(--bs-border-color);
-  border-radius: 20px;
+  border-radius: var(--radius);
   color: var(--bs-body-color);
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
 }
@@ -482,22 +482,22 @@
   height: 90px;
   border-radius: 50%;
   object-fit: cover;
-  border: 3px solid #0d6efd;
-  box-shadow: 0 4px 12px rgba(13, 110, 253, 0.25);
+  border: 3px solid var(--brand);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
 }
 
 .modal-avatar-placeholder {
   width: 90px;
   height: 90px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #0d6efd, #0077b6);
+  background: var(--brand-solid);
   color: white;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 2.2rem;
   font-weight: 700;
-  box-shadow: 0 4px 12px rgba(13, 110, 253, 0.25);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
 }
 
 .modal-user-name {
@@ -518,11 +518,11 @@
   gap: 12px;
   background: var(--bs-tertiary-bg);
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 
 .detail-icon {
-  color: #0d6efd;
+  color: var(--brand);
   font-size: 1.1rem;
   margin-top: 3px;
 }
@@ -546,7 +546,7 @@
 .detail-bio-box {
   background: var(--bs-tertiary-bg);
   padding: 14px;
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 
 .bio-text {
@@ -571,7 +571,7 @@
   padding: 60px 20px;
   background: var(--bs-card-bg);
   border: 1px dashed var(--bs-border-color);
-  border-radius: 16px;
+  border-radius: var(--radius);
 }
 
 .empty-icon {
@@ -608,4 +608,8 @@
   .role-filters {
     justify-content: flex-start;
   }
+}
+
+body.dark .role-badge.user {
+  color: var(--brand);
 }

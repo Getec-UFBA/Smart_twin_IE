@@ -1,3 +1,35 @@
+/*
+ * Padrões do site: mude cores e tamanhos aqui, não nas páginas.
+ *   --brand        texto, ícones e bordas verdes
+ *   --brand-solid  fundo verde com texto branco
+ *   .app-skin      todas as páginas, menos a do projeto (ProjectView), que tem visual próprio
+ */
+:root {
+  --header-height: 64px;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --shadow-hover: 0 8px 20px rgba(15, 23, 42, 0.1);
+}
+
+body.light {
+  --brand: #198754;
+  --brand-solid: #198754;
+  --brand-strong: #157347;
+  --page-bg: #f6f8f9;
+}
+
+body.dark {
+  --brand: #34d399;
+  --brand-solid: #198754;
+  --brand-strong: #157347;
+  --page-bg: #15181b;
+}
+
+body {
+  background-color: var(--page-bg);
+}
+
 body.light {
   --bs-primary: #198754; /* Verde */
   --bs-secondary: #6c757d; /* Cinza */
@@ -93,4 +125,86 @@ body.dark .list-group-item {
   background-color: #198754 !important;
   border-color: #198754 !important;
   color: #fff !important;
+}
+
+/* VISUAL PADRÃO DAS PÁGINAS */
+.app-skin {
+  --bs-primary-rgb: 25, 135, 84;
+  --primary-green: var(--brand-solid);
+  --primary-hover: var(--brand-strong);
+  --bg-main: var(--page-bg);
+  --card-bg: var(--bs-card-bg);
+  --text-main: var(--bs-body-color);
+  --text-muted: var(--bs-secondary-color);
+  --border-color: var(--bs-border-color);
+  --card-shadow: var(--shadow);
+  --card-shadow-hover: var(--shadow-hover);
+}
+
+.app-skin h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.app-skin .page-lead {
+  max-width: 70ch;
+  margin: 6px 0 0;
+  color: var(--bs-secondary-color);
+}
+
+.app-skin :is(a, button):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+body.dark .app-skin .btn-outline-primary:not(:hover) {
+  color: var(--brand) !important;
+  border-color: var(--brand) !important;
+}
+
+/* Blocos cinza enquanto os dados carregam */
+.skeleton {
+  border-radius: var(--radius);
+  background: var(--bs-border-color);
+  animation: skeleton-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes skeleton-pulse {
+  from { opacity: 0.35; }
+  to { opacity: 0.75; }
+}
+
+/* De onde veio a inspeção: analisada pela IA ou só guardada */
+.origin-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--bs-border-color);
+  background: var(--bs-card-bg);
+  color: var(--bs-secondary-color);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.origin-tag.ai {
+  border-color: transparent;
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--brand);
+}
+
+body.light .origin-tag.ai {
+  background: #dff3e9;
+  color: #146c43;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

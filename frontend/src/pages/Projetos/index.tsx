@@ -18,6 +18,7 @@ const Projetos: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [allProjects, setAllProjects] = useState<IProject[]>([]);
+  const [loadingProjects, setLoadingProjects] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState<IProject | null>(null);
@@ -53,6 +54,8 @@ const Projetos: React.FC = () => {
         setAllProjects(response.data);
       } catch (err) {
         console.error("Erro ao buscar projetos:", err);
+      } finally {
+        setLoadingProjects(false);
       }
     };
     fetchProjects();
@@ -193,12 +196,12 @@ const Projetos: React.FC = () => {
   };
 
   return (
-    <div className="projects-container pt-5">
+    <div className="projects-container">
       <Container>
-        <div className="d-flex justify-content-between align-items-end mb-5">
+        <div className="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
           <div>
             <h1 className="page-header-title mb-0">{t('projects.title')}</h1>
-            <p className="text-muted mt-2 mb-0">{t('projects.subtitle')}</p>
+            <p className="page-lead">{t('projects.subtitle')}</p>
           </div>
           {user && (
             <Button className="btn-primary d-flex align-items-center gap-2" onClick={() => setShowCreateModal(true)}>
@@ -226,24 +229,30 @@ const Projetos: React.FC = () => {
             <Col lg={7}>
               <div className="filter-pills justify-content-lg-end">
                 <span className="small fw-bold text-muted me-2 align-self-center">{t('projects.filter_by')}</span>
-                <div 
+                <button
+                  type="button"
+                  aria-pressed={selectedModules.maintenance}
                   className={`filter-pill ${selectedModules.maintenance ? 'active' : ''}`}
                   onClick={() => toggleModuleFilter('maintenance')}
                 >
                   <FaTools className="me-2" /> {t('projects.maintenance')}
-                </div>
-                <div 
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={selectedModules.progress}
                   className={`filter-pill ${selectedModules.progress ? 'active' : ''}`}
                   onClick={() => toggleModuleFilter('progress')}
                 >
                   <FaChartLine className="me-2" /> {t('projects.progress')}
-                </div>
-                <div 
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={selectedModules.security}
                   className={`filter-pill ${selectedModules.security ? 'active' : ''}`}
                   onClick={() => toggleModuleFilter('security')}
                 >
                   <FaShieldAlt className="me-2" /> {t('projects.security')}
-                </div>
+                </button>
               </div>
             </Col>
           </Row>
@@ -251,7 +260,9 @@ const Projetos: React.FC = () => {
 
         {/* LISTA DE PROJETOS */}
         <Row className="g-4">
-          {filteredProjects.length > 0 ? filteredProjects.map(project => (
+          {loadingProjects ? [1, 2, 3].map(n => (
+            <Col lg={4} md={6} key={n}><div className="skeleton" style={{ height: 340 }} /></Col>
+          )) : filteredProjects.length > 0 ? filteredProjects.map(project => (
             <Col lg={4} md={6} key={project.id}>
               <Card className="project-card">
                 <div className="project-card-img-wrapper">

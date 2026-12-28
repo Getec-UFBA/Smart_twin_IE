@@ -1,6 +1,5 @@
 .biblioteca-container {
-  padding-top: 32px;
-  padding-bottom: 60px;
+  padding: 0;
 }
 
 .biblioteca-header h1 {
@@ -18,7 +17,7 @@
 .bib-stat-card {
   background: var(--bs-card-bg);
   border: 1px solid var(--bs-border-color);
-  border-radius: 16px;
+  border-radius: var(--radius);
   padding: 18px 20px;
   display: flex;
   align-items: center;
@@ -29,7 +28,7 @@
 .bib-stat-icon {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -38,17 +37,17 @@
 
 .bib-stat-icon.projects {
   background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
+  color: var(--brand);
 }
 
 .bib-stat-icon.inspections {
   background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
+  color: var(--brand);
 }
 
 .bib-stat-icon.photos {
   background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
+  color: var(--brand);
 }
 
 .bib-stat-label {
@@ -71,7 +70,7 @@
 .bib-info-banner {
   background: rgba(16, 185, 129, 0.08);
   border: 1px solid rgba(16, 185, 129, 0.25);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 12px 18px;
   display: flex;
   align-items: center;
@@ -81,7 +80,7 @@
 }
 
 .bib-info-banner .info-icon {
-  color: #10b981;
+  color: var(--brand);
   font-size: 1.2rem;
   flex-shrink: 0;
 }
@@ -90,7 +89,7 @@
 .bib-search-card {
   background: var(--bs-card-bg);
   border: 1px solid var(--bs-border-color);
-  border-radius: 16px;
+  border-radius: var(--radius);
   padding: 16px;
 }
 
@@ -104,13 +103,13 @@
   left: 14px;
   top: 50%;
   transform: translateY(-50%);
-  color: #10b981;
+  color: var(--brand);
 }
 
 .search-input-wrapper input {
   width: 100%;
   padding: 10px 16px 10px 40px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--bs-border-color);
   background: var(--bs-tertiary-bg);
   color: var(--bs-body-color);
@@ -118,12 +117,12 @@
 
 .search-input-wrapper input:focus {
   outline: none;
-  border-color: #10b981;
+  border-color: var(--brand);
   box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
 }
 
 .bib-type-select {
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   padding: 10px 16px;
 }
 
@@ -131,7 +130,7 @@
 .bib-project-card {
   background: var(--bs-card-bg);
   border: 1px solid var(--bs-border-color);
-  border-radius: 18px;
+  border-radius: var(--radius);
   overflow: hidden;
   transition: transform 0.2s, box-shadow 0.2s;
   cursor: pointer;
@@ -166,7 +165,7 @@
   background: rgba(0, 0, 0, 0.7) !important;
   backdrop-filter: blur(4px);
   font-weight: 600;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 6px 12px;
 }
 
@@ -192,7 +191,7 @@
 
 .meta-icon {
   font-size: 0.85rem;
-  color: #10b981;
+  color: var(--brand);
   flex-shrink: 0;
 }
 
@@ -212,7 +211,7 @@
   background: var(--bs-tertiary-bg);
   border: 1px solid var(--bs-border-color);
   padding: 4px 10px;
-  border-radius: 20px;
+  border-radius: var(--radius);
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--bs-body-color);
@@ -227,32 +226,32 @@
 
 .bib-empty-state .empty-icon {
   font-size: 3.5rem;
-  color: #10b981;
+  color: var(--brand);
   margin-bottom: 16px;
   opacity: 0.6;
 }
 
 /* BOTOES VERDE GETEC */
 .biblioteca-container .btn-primary {
-  background-color: #10b981;
-  border-color: #10b981;
+  background-color: var(--brand-solid);
+  border-color: var(--brand);
 }
 
 .biblioteca-container .btn-primary:hover,
 .biblioteca-container .btn-primary:focus {
-  background-color: #059669;
-  border-color: #059669;
+  background-color: var(--brand-strong);
+  border-color: var(--brand-strong);
 }
 
 .biblioteca-container .btn-outline-primary {
-  color: #10b981;
-  border-color: #10b981;
+  color: var(--brand);
+  border-color: var(--brand);
 }
 
 .biblioteca-container .btn-outline-primary:hover,
 .biblioteca-container .btn-outline-primary:focus {
-  background-color: #10b981;
-  border-color: #10b981;
+  background-color: var(--brand-solid);
+  border-color: var(--brand);
   color: #ffffff;
 }
 

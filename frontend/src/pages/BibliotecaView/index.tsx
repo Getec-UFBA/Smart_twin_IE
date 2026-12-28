@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Container, Button, Modal, Form, Badge, ProgressBar, Row, Col } from 'react-bootstrap';
 import { 
@@ -23,7 +23,9 @@ import {
   FaMapMarkedAlt, 
   FaFileAlt,
   FaInfoCircle,
-  FaEdit
+  FaEdit,
+  FaRobot,
+  FaArchive
 } from 'react-icons/fa';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -39,6 +41,14 @@ const generateId = () => Date.now().toString(36) + Math.random().toString(36).su
 const alertFailedUploads = (failed: string[], total: number) => {
   if (failed.length === 0) return;
   alert(`${failed.length} de ${total} arquivo(s) não foram salvos:\n- ${failed.join('\n- ')}\n\nEnvie-os novamente.`);
+};
+
+// isPast: criada na Biblioteca, só guardada. As demais vêm de Projetos com IA e aparecem aqui só para consulta.
+const OriginTag: React.FC<{ isPast?: boolean }> = ({ isPast }) => {
+  const { t } = useTranslation();
+  return isPast
+    ? <span className="origin-tag"><FaArchive aria-hidden="true" /> {t('library.tag_archive')}</span>
+    : <span className="origin-tag ai"><FaRobot aria-hidden="true" /> {t('library.tag_ai')}</span>;
 };
 
 type ActiveTabType = 'inspections' | 'cad' | 'bim' | 'photogrammetry' | 'extra';
@@ -716,7 +726,7 @@ const BibliotecaView: React.FC = () => {
   if (loading) {
     return (
       <Container className="pt-5 text-center">
-        <div className="spinner-border" style={{ color: '#10b981' }} role="status"></div>
+        <div className="spinner-border" style={{ color: 'var(--brand)' }} role="status"></div>
         <p className="mt-2 text-muted">Carregando edificação...</p>
       </Container>
     );
@@ -725,7 +735,7 @@ const BibliotecaView: React.FC = () => {
   if (!project) {
     return (
       <Container className="pt-5 text-center">
-        <h4>Edificação não encontrada na biblioteca.</h4>
+        <h4>Edificação não encontrada na Biblioteca.</h4>
         <Button variant="primary" className="mt-3" onClick={() => navigate('/biblioteca')}>
           <FaArrowLeft className="me-2" /> Voltar à Biblioteca
         </Button>
@@ -738,18 +748,16 @@ const BibliotecaView: React.FC = () => {
       <Container fluid className="px-lg-5">
         {/* TOPO: EDIFICAÇÃO X */}
         <div className="bib-view-top-bar mb-4">
-          <Button 
-            variant="outline-secondary" 
-            className="d-inline-flex align-items-center gap-2 back-btn"
-            onClick={() => navigate('/biblioteca')}
-          >
-            <FaArrowLeft /> {t('library.back_to_projects', 'Voltar aos Projetos da Biblioteca')}
-          </Button>
+          <nav className="bib-breadcrumb" aria-label="Você está em">
+            <Link to="/biblioteca">{t('sidebar.library')}</Link>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page">{project.name}</span>
+          </nav>
 
           <div className="project-quick-info mt-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
             <div>
               <div className="d-flex align-items-center gap-2 flex-wrap">
-                <FaFolder className="fs-3" style={{ color: '#10b981' }} />
+                <FaFolder className="fs-3" style={{ color: 'var(--brand)' }} />
                 <h2 className="mb-0 fw-bold">{project.name}</h2>
                 <Badge bg="primary" className="ms-2">{project.type}</Badge>
                 {project.buildingAcronym && (
@@ -806,7 +814,7 @@ const BibliotecaView: React.FC = () => {
               className={`pillar-btn ${activeTab === 'inspections' ? 'active' : ''}`}
               onClick={() => setActiveTab('inspections')}
             >
-              <div className="pillar-icon"><FaCalendarAlt style={{ color: '#10b981' }} /></div>
+              <div className="pillar-icon"><FaCalendarAlt style={{ color: 'var(--brand)' }} /></div>
               <div className="pillar-text">
                 <span className="pillar-title">Inspeções</span>
                 <span className="pillar-sub">(separadas por data)</span>
@@ -821,7 +829,7 @@ const BibliotecaView: React.FC = () => {
               className={`pillar-btn ${activeTab === 'cad' ? 'active' : ''}`}
               onClick={() => setActiveTab('cad')}
             >
-              <div className="pillar-icon"><FaDraftingCompass style={{ color: '#10b981' }} /></div>
+              <div className="pillar-icon"><FaDraftingCompass style={{ color: 'var(--brand)' }} /></div>
               <div className="pillar-text">
                 <span className="pillar-title">Projetos CAD</span>
                 <span className="pillar-sub">Plantas e Desenhos</span>
@@ -836,7 +844,7 @@ const BibliotecaView: React.FC = () => {
               className={`pillar-btn ${activeTab === 'bim' ? 'active' : ''}`}
               onClick={() => setActiveTab('bim')}
             >
-              <div className="pillar-icon"><FaCube style={{ color: '#10b981' }} /></div>
+              <div className="pillar-icon"><FaCube style={{ color: 'var(--brand)' }} /></div>
               <div className="pillar-text">
                 <span className="pillar-title">Projetos BIM</span>
                 <span className="pillar-sub">Modelos Digitais</span>
@@ -851,7 +859,7 @@ const BibliotecaView: React.FC = () => {
               className={`pillar-btn ${activeTab === 'photogrammetry' ? 'active' : ''}`}
               onClick={() => setActiveTab('photogrammetry')}
             >
-              <div className="pillar-icon"><FaMapMarkedAlt style={{ color: '#10b981' }} /></div>
+              <div className="pillar-icon"><FaMapMarkedAlt style={{ color: 'var(--brand)' }} /></div>
               <div className="pillar-text">
                 <span className="pillar-title">Produtos fotogramétricos</span>
                 <span className="pillar-sub">(separados por data)</span>
@@ -866,7 +874,7 @@ const BibliotecaView: React.FC = () => {
               className={`pillar-btn ${activeTab === 'extra' ? 'active' : ''}`}
               onClick={() => setActiveTab('extra')}
             >
-              <div className="pillar-icon"><FaFileAlt style={{ color: '#10b981' }} /></div>
+              <div className="pillar-icon"><FaFileAlt style={{ color: 'var(--brand)' }} /></div>
               <div className="pillar-text">
                 <span className="pillar-title">Documentos extra</span>
                 <span className="pillar-sub">Laudos, Relatórios e Anexos</span>
@@ -887,7 +895,7 @@ const BibliotecaView: React.FC = () => {
             <div className="past-inspections-selector-card mb-4">
               <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                 <span className="fw-bold text-uppercase small text-muted">
-                  <FaCalendarAlt className="me-2" style={{ color: '#10b981' }} />
+                  <FaCalendarAlt className="me-2" style={{ color: 'var(--brand)' }} />
                   Inspeções da Edificação ({inspectionsList.length})
                 </span>
                 <Button variant="primary" size="sm" onClick={() => setShowCreateInspModal(true)}>
@@ -919,6 +927,7 @@ const BibliotecaView: React.FC = () => {
                             <span>&bull;</span>
                             <span>{insp.images?.length || 0} fotos</span>
                           </div>
+                          <OriginTag isPast={insp.isPast} />
                         </div>
                       </button>
                     );
@@ -938,15 +947,7 @@ const BibliotecaView: React.FC = () => {
                       <span><strong>Tipo:</strong> {activeInspection.inspectionType}</span>
                       <span><strong>Responsável:</strong> {activeInspection.inspectionResponsible}</span>
                       <span><strong>Total de Fotos:</strong> {activeInspection.images?.length || 0}</span>
-                      {activeInspection.isPast ? (
-                        <Badge bg="success" className="bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">
-                          Inspeção da Biblioteca
-                        </Badge>
-                      ) : (
-                        <Badge bg="success" className="bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">
-                          Sincronizada do Projeto
-                        </Badge>
-                      )}
+                      <OriginTag isPast={activeInspection.isPast} />
                     </div>
                   </div>
                   <div className="d-flex align-items-center gap-2">
@@ -1011,10 +1012,11 @@ const BibliotecaView: React.FC = () => {
                       </div>
                     ) : (
                       <div className="upload-idle-box">
-                        <FaCloudUploadAlt className="upload-cloud-icon" style={{ color: '#10b981' }} />
+                        <FaCloudUploadAlt className="upload-cloud-icon" style={{ color: 'var(--brand)' }} />
                         <h4>Arraste e solte fotos da inspeção aqui</h4>
                         <p className="text-muted mb-3">
-                          ou clique para selecionar fotos do seu computador (suporta múltiplas imagens)
+                          ou clique para escolher no computador.{' '}
+                          <strong>{t('library.upload_notice')}</strong>
                         </p>
                         <Button variant="primary" size="sm" className="px-4">
                           <FaCloudUploadAlt className="me-2" /> Upload de Imagens
@@ -1024,15 +1026,20 @@ const BibliotecaView: React.FC = () => {
                   </div>
                 ) : (
                   <div className="project-inspection-readonly-banner mb-4 p-3 rounded-3 d-flex align-items-center gap-3">
-                    <FaInfoCircle className="fs-3 flex-shrink-0" style={{ color: '#10b981' }} />
+                    <FaInfoCircle className="fs-3 flex-shrink-0" style={{ color: 'var(--brand)' }} />
                     <div className="small">
                       <div className="fw-bold" style={{ color: 'var(--bs-body-color)' }}>
-                        Inspeção sincronizada da aba de Projetos
+                        {t('library.ai_notice_title')}
                       </div>
                       <div className="text-muted">
-                        Esta inspeção foi criada diretamente no projeto. O upload e gerenciamento de novas fotos devem ser realizados na aba de Projetos.
+                        {t('library.ai_notice_text')}
                       </div>
                     </div>
+                    {!project.onlyLibrary && (
+                      <Button variant="outline-primary" size="sm" className="ms-auto flex-shrink-0" onClick={() => navigate(`/projetos/${project.id}`)}>
+                        {t('library.open_in_projects')}
+                      </Button>
+                    )}
                   </div>
                 )}
 
@@ -1040,7 +1047,7 @@ const BibliotecaView: React.FC = () => {
                 {activeInspection.images && activeInspection.images.length > 0 && (
                   <div className="bib-gallery-controls mt-4 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div className="search-image-box">
-                      <FaSearch className="search-icon" style={{ color: '#10b981' }} />
+                      <FaSearch className="search-icon" style={{ color: 'var(--brand)' }} />
                       <input 
                         type="text" 
                         placeholder="Buscar fotos por nome..."
@@ -1053,13 +1060,13 @@ const BibliotecaView: React.FC = () => {
                         className={`btn-mode ${photoViewMode === 'grid' ? 'active' : ''}`}
                         onClick={() => setPhotoViewMode('grid')}
                       >
-                        <FaThLarge style={{ color: photoViewMode === 'grid' ? '#10b981' : undefined }} />
+                        <FaThLarge style={{ color: photoViewMode === 'grid' ? 'var(--brand)' : undefined }} />
                       </button>
                       <button 
                         className={`btn-mode ${photoViewMode === 'list' ? 'active' : ''}`}
                         onClick={() => setPhotoViewMode('list')}
                       >
-                        <FaList style={{ color: photoViewMode === 'list' ? '#10b981' : undefined }} />
+                        <FaList style={{ color: photoViewMode === 'list' ? 'var(--brand)' : undefined }} />
                       </button>
                     </div>
                   </div>
@@ -1067,7 +1074,7 @@ const BibliotecaView: React.FC = () => {
 
                 {activeInspection.images && activeInspection.images.length === 0 ? (
                   <div className="text-center py-5 text-muted">
-                    <FaFileImage className="fs-1 mb-2" style={{ color: '#10b981', opacity: 0.5 }} />
+                    <FaFileImage className="fs-1 mb-2" style={{ color: 'var(--brand)', opacity: 0.5 }} />
                     <p>Nenhuma foto adicionada nesta inspeção ainda.</p>
                   </div>
                 ) : photoViewMode === 'grid' ? (
@@ -1077,7 +1084,7 @@ const BibliotecaView: React.FC = () => {
                         <div className="card-image-box" onClick={() => setLightboxIndex(idx)}>
                           <img src={img.url} alt={img.originalName || 'Foto'} loading="lazy" />
                           <div className="card-image-overlay">
-                            <button className="overlay-btn view"><FaExpand style={{ color: '#10b981' }} /></button>
+                            <button className="overlay-btn view"><FaExpand style={{ color: 'var(--brand)' }} /></button>
                           </div>
                         </div>
                         <div className="card-details-box">
@@ -1085,7 +1092,7 @@ const BibliotecaView: React.FC = () => {
                           {img.size && <span className="card-filesize text-muted">{formatFileSize(img.size)}</span>}
                           <div className="card-actions-bar mt-2 d-flex justify-content-between">
                             <Button variant="outline-secondary" size="sm" onClick={() => handleDownloadFile(img.url, img.originalName)}>
-                              <FaDownload style={{ color: '#10b981' }} />
+                              <FaDownload style={{ color: 'var(--brand)' }} />
                             </Button>
                             {isAdmin && activeInspection.isPast && (
                               <Button variant="outline-danger" size="sm" onClick={() => setImageToDelete(img)}>
@@ -1120,10 +1127,10 @@ const BibliotecaView: React.FC = () => {
                             <td className="text-muted">{formatFileSize(img.size) || '---'}</td>
                             <td className="text-end">
                               <Button variant="outline-primary" size="sm" className="me-2" onClick={() => setLightboxIndex(idx)}>
-                                <FaExpand style={{ color: '#10b981' }} />
+                                <FaExpand style={{ color: 'var(--brand)' }} />
                               </Button>
                               <Button variant="outline-secondary" size="sm" className="me-2" onClick={() => handleDownloadFile(img.url, img.originalName)}>
-                                <FaDownload style={{ color: '#10b981' }} />
+                                <FaDownload style={{ color: 'var(--brand)' }} />
                               </Button>
                               {isAdmin && activeInspection.isPast && (
                                 <Button variant="outline-danger" size="sm" onClick={() => setImageToDelete(img)}>
@@ -1160,7 +1167,7 @@ const BibliotecaView: React.FC = () => {
 
               {!project.cadFiles || project.cadFiles.length === 0 ? (
                 <div className="text-center py-5 border rounded-4 bg-light">
-                  <FaDraftingCompass className="fs-1 mb-3" style={{ color: '#10b981', opacity: 0.7 }} />
+                  <FaDraftingCompass className="fs-1 mb-3" style={{ color: 'var(--brand)', opacity: 0.7 }} />
                   <h4>Nenhum arquivo CAD cadastrado</h4>
                   <p className="text-muted mb-3">Armazene desenhos técnicos, cortes, plantas baixas e detalhamentos.</p>
                   <Button variant="outline-primary" onClick={() => setShowCadModal(true)}>
@@ -1187,7 +1194,7 @@ const BibliotecaView: React.FC = () => {
                             <Badge bg="success" className="px-2 py-1">{file.format || 'CAD'}</Badge>
                           </td>
                           <td className="fw-semibold">
-                            <FaDraftingCompass className="me-2" style={{ color: '#10b981' }} /> {file.name}
+                            <FaDraftingCompass className="me-2" style={{ color: 'var(--brand)' }} /> {file.name}
                           </td>
                           <td>
                             <Badge bg="info" className="bg-opacity-10 text-info border border-info border-opacity-25">
@@ -1203,7 +1210,7 @@ const BibliotecaView: React.FC = () => {
                               className="me-2"
                               onClick={() => handleDownloadFile(file.url, file.name)}
                             >
-                              <FaDownload className="me-1" style={{ color: '#10b981' }} /> Baixar
+                              <FaDownload className="me-1" style={{ color: 'var(--brand)' }} /> Baixar
                             </Button>
                             {isAdmin && (
                               <Button 
@@ -1243,7 +1250,7 @@ const BibliotecaView: React.FC = () => {
 
               {!allBimFiles || allBimFiles.length === 0 ? (
                 <div className="text-center py-5 border rounded-4 bg-light">
-                  <FaCube className="fs-1 mb-3" style={{ color: '#10b981', opacity: 0.7 }} />
+                  <FaCube className="fs-1 mb-3" style={{ color: 'var(--brand)', opacity: 0.7 }} />
                   <h4>Nenhum modelo BIM cadastrado</h4>
                   <p className="text-muted mb-3">Armazene arquivos .IFC, .RVT ou vincule modelos digitais 3D.</p>
                   <Button variant="outline-primary" onClick={() => setShowBimModal(true)}>
@@ -1269,7 +1276,7 @@ const BibliotecaView: React.FC = () => {
                             <Badge bg="primary" className="px-2 py-1">{file.format || 'BIM'}</Badge>
                           </td>
                           <td className="fw-semibold">
-                            <FaCube className="me-2" style={{ color: '#10b981' }} /> {file.name}
+                            <FaCube className="me-2" style={{ color: 'var(--brand)' }} /> {file.name}
                           </td>
                           <td className="text-muted">{formatFileSize(file.size) || '---'}</td>
                           <td className="text-muted">{file.uploadedAt}</td>
@@ -1280,7 +1287,7 @@ const BibliotecaView: React.FC = () => {
                               className="me-2"
                               onClick={() => handleDownloadFile(file.url, file.name)}
                             >
-                              <FaDownload className="me-1" style={{ color: '#10b981' }} /> Baixar
+                              <FaDownload className="me-1" style={{ color: 'var(--brand)' }} /> Baixar
                             </Button>
                             {isAdmin && file.id !== 'main-bim-model' && (
                               <Button 
@@ -1311,7 +1318,7 @@ const BibliotecaView: React.FC = () => {
             <div className="past-inspections-selector-card mb-4">
               <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                 <span className="fw-bold text-uppercase small text-muted">
-                  <FaMapMarkedAlt className="me-2" style={{ color: '#10b981' }} />
+                  <FaMapMarkedAlt className="me-2" style={{ color: 'var(--brand)' }} />
                   Levantamentos Fotogramétricos ({allPhotogrammetryBatches.length})
                 </span>
                 <Button variant="primary" size="sm" onClick={() => setShowCreateBatchModal(true)}>
@@ -1408,7 +1415,7 @@ const BibliotecaView: React.FC = () => {
 
                 {!activeBatch.files || activeBatch.files.length === 0 ? (
                   <div className="text-center py-5 border rounded-4 bg-light">
-                    <FaMapMarkedAlt className="fs-1 mb-3" style={{ color: '#10b981', opacity: 0.7 }} />
+                    <FaMapMarkedAlt className="fs-1 mb-3" style={{ color: 'var(--brand)', opacity: 0.7 }} />
                     <h4>Nenhum produto cadastrado neste levantamento</h4>
                     <p className="text-muted mb-3">
                       Faça o upload de ortomosaicos (.tif, .geotiff, .jpg), nuvens de pontos (.las, .laz) ou modelos 3D.
@@ -1438,7 +1445,7 @@ const BibliotecaView: React.FC = () => {
                               <Badge bg="secondary" className="px-2 py-1">{file.format || 'FOTO'}</Badge>
                             </td>
                             <td className="fw-semibold">
-                              <FaFileAlt className="me-2" style={{ color: '#10b981' }} /> {file.name}
+                              <FaFileAlt className="me-2" style={{ color: 'var(--brand)' }} /> {file.name}
                             </td>
                             <td className="text-muted">{formatFileSize(file.size) || '---'}</td>
                             <td className="text-muted">{file.uploadedAt}</td>
@@ -1449,7 +1456,7 @@ const BibliotecaView: React.FC = () => {
                                 className="me-2"
                                 onClick={() => handleDownloadFile(file.url, file.name)}
                               >
-                                <FaDownload className="me-1" style={{ color: '#10b981' }} /> Baixar
+                                <FaDownload className="me-1" style={{ color: 'var(--brand)' }} /> Baixar
                               </Button>
                               {isAdmin && !activeBatch.id.startsWith('ortho-') && (
                                 <Button 
@@ -1490,7 +1497,7 @@ const BibliotecaView: React.FC = () => {
 
               {!project.extraFiles || project.extraFiles.length === 0 ? (
                 <div className="text-center py-5 border rounded-4 bg-light">
-                  <FaFileAlt className="fs-1 mb-3" style={{ color: '#10b981', opacity: 0.7 }} />
+                  <FaFileAlt className="fs-1 mb-3" style={{ color: 'var(--brand)', opacity: 0.7 }} />
                   <h4>Nenhum documento extra cadastrado</h4>
                   <p className="text-muted mb-3">Armazene arquivos complementares, laudos, relatórios externos e memoriais descritivos.</p>
                   <Button variant="outline-primary" onClick={() => setShowExtraModal(true)}>
@@ -1517,7 +1524,7 @@ const BibliotecaView: React.FC = () => {
                             <Badge bg="success" className="px-2 py-1">{file.format || 'DOC'}</Badge>
                           </td>
                           <td className="fw-semibold">
-                            <FaFileAlt className="me-2" style={{ color: '#10b981' }} /> {file.name}
+                            <FaFileAlt className="me-2" style={{ color: 'var(--brand)' }} /> {file.name}
                           </td>
                           <td>
                             <Badge bg="info" className="bg-opacity-10 text-info border border-info border-opacity-25">
@@ -1533,7 +1540,7 @@ const BibliotecaView: React.FC = () => {
                               className="me-2"
                               onClick={() => handleDownloadFile(file.url, file.name)}
                             >
-                              <FaDownload className="me-1" style={{ color: '#10b981' }} /> Baixar
+                              <FaDownload className="me-1" style={{ color: 'var(--brand)' }} /> Baixar
                             </Button>
                             {isAdmin && (
                               <Button 
@@ -1564,7 +1571,7 @@ const BibliotecaView: React.FC = () => {
           <Form onSubmit={handleCreateInspection}>
             <Modal.Header closeButton>
               <Modal.Title className="fw-bold">
-                <FaCalendarAlt className="me-2" style={{ color: '#10b981' }} /> Nova Inspeção
+                <FaCalendarAlt className="me-2" style={{ color: 'var(--brand)' }} /> Nova Inspeção
               </Modal.Title>
             </Modal.Header>
             <Modal.Body>
@@ -1626,7 +1633,7 @@ const BibliotecaView: React.FC = () => {
         <Modal show={showCadModal} onHide={() => setShowCadModal(false)} centered>
           <Modal.Header closeButton>
             <Modal.Title className="fw-bold">
-              <FaDraftingCompass className="me-2" style={{ color: '#10b981' }} /> Adicionar Arquivo CAD
+              <FaDraftingCompass className="me-2" style={{ color: 'var(--brand)' }} /> Adicionar Arquivo CAD
             </Modal.Title>
           </Modal.Header>
           <Modal.Body>
@@ -1652,8 +1659,8 @@ const BibliotecaView: React.FC = () => {
               />
             </Form.Group>
             {uploadingCad && (
-              <div className="text-center py-2" style={{ color: '#10b981' }}>
-                <div className="spinner-border spinner-border-sm me-2" style={{ color: '#10b981' }}></div>
+              <div className="text-center py-2" style={{ color: 'var(--brand)' }}>
+                <div className="spinner-border spinner-border-sm me-2" style={{ color: 'var(--brand)' }}></div>
                 Fazendo upload do projeto CAD...
               </div>
             )}
@@ -1667,7 +1674,7 @@ const BibliotecaView: React.FC = () => {
         <Modal show={showBimModal} onHide={() => setShowBimModal(false)} centered>
           <Modal.Header closeButton>
             <Modal.Title className="fw-bold">
-              <FaCube className="me-2" style={{ color: '#10b981' }} /> Adicionar Modelo BIM
+              <FaCube className="me-2" style={{ color: 'var(--brand)' }} /> Adicionar Modelo BIM
             </Modal.Title>
           </Modal.Header>
           <Modal.Body>
@@ -1681,8 +1688,8 @@ const BibliotecaView: React.FC = () => {
               />
             </Form.Group>
             {uploadingBim && (
-              <div className="text-center py-2" style={{ color: '#10b981' }}>
-                <div className="spinner-border spinner-border-sm me-2" style={{ color: '#10b981' }}></div>
+              <div className="text-center py-2" style={{ color: 'var(--brand)' }}>
+                <div className="spinner-border spinner-border-sm me-2" style={{ color: 'var(--brand)' }}></div>
                 Fazendo upload do modelo BIM...
               </div>
             )}
@@ -1696,7 +1703,7 @@ const BibliotecaView: React.FC = () => {
         <Modal show={showExtraModal} onHide={() => setShowExtraModal(false)} centered>
           <Modal.Header closeButton>
             <Modal.Title className="fw-bold">
-              <FaFileAlt className="me-2" style={{ color: '#10b981' }} /> Adicionar Documento Extra
+              <FaFileAlt className="me-2" style={{ color: 'var(--brand)' }} /> Adicionar Documento Extra
             </Modal.Title>
           </Modal.Header>
           <Modal.Body>
@@ -1723,8 +1730,8 @@ const BibliotecaView: React.FC = () => {
               />
             </Form.Group>
             {uploadingExtra && (
-              <div className="text-center py-2" style={{ color: '#10b981' }}>
-                <div className="spinner-border spinner-border-sm me-2" style={{ color: '#10b981' }}></div>
+              <div className="text-center py-2" style={{ color: 'var(--brand)' }}>
+                <div className="spinner-border spinner-border-sm me-2" style={{ color: 'var(--brand)' }}></div>
                 Fazendo upload do documento...
               </div>
             )}
@@ -1739,7 +1746,7 @@ const BibliotecaView: React.FC = () => {
           <Form onSubmit={handleCreateBatch}>
             <Modal.Header closeButton>
               <Modal.Title className="fw-bold">
-                <FaMapMarkedAlt className="me-2" style={{ color: '#10b981' }} /> Novo Levantamento Fotogramétrico
+                <FaMapMarkedAlt className="me-2" style={{ color: 'var(--brand)' }} /> Novo Levantamento Fotogramétrico
               </Modal.Title>
             </Modal.Header>
             <Modal.Body>
@@ -1868,7 +1875,7 @@ const BibliotecaView: React.FC = () => {
           <Form onSubmit={handleSaveInspection}>
             <Modal.Header closeButton>
               <Modal.Title className="fw-bold d-flex align-items-center gap-2">
-                <FaEdit style={{ color: '#10b981' }} /> Editar Informações da Inspeção
+                <FaEdit style={{ color: 'var(--brand)' }} /> Editar Informações da Inspeção
               </Modal.Title>
             </Modal.Header>
             <Modal.Body>
@@ -1928,7 +1935,7 @@ const BibliotecaView: React.FC = () => {
                 variant="primary" 
                 type="submit" 
                 disabled={savingInsp}
-                style={{ backgroundColor: '#10b981', borderColor: '#10b981' }}
+                style={{ backgroundColor: 'var(--brand-solid)', borderColor: 'var(--brand-solid)' }}
               >
                 {savingInsp ? 'Salvando...' : 'Salvar Alterações'}
               </Button>
@@ -1941,7 +1948,7 @@ const BibliotecaView: React.FC = () => {
           <Form onSubmit={handleSaveBatch}>
             <Modal.Header closeButton>
               <Modal.Title className="fw-bold d-flex align-items-center gap-2">
-                <FaEdit style={{ color: '#10b981' }} /> Editar Levantamento Fotogramétrico
+                <FaEdit style={{ color: 'var(--brand)' }} /> Editar Levantamento Fotogramétrico
               </Modal.Title>
             </Modal.Header>
             <Modal.Body>
@@ -1995,7 +2002,7 @@ const BibliotecaView: React.FC = () => {
                 variant="primary" 
                 type="submit" 
                 disabled={savingBatch}
-                style={{ backgroundColor: '#10b981', borderColor: '#10b981' }}
+                style={{ backgroundColor: 'var(--brand-solid)', borderColor: 'var(--brand-solid)' }}
               >
                 {savingBatch ? 'Salvando...' : 'Salvar Alterações'}
               </Button>
@@ -2013,7 +2020,7 @@ const BibliotecaView: React.FC = () => {
                 </span>
                 <div className="d-flex gap-2">
                   <button className="lightbox-btn" onClick={() => handleDownloadFile(filteredPhotos[lightboxIndex].url, filteredPhotos[lightboxIndex].originalName)}>
-                    <FaDownload style={{ color: '#10b981' }} />
+                    <FaDownload style={{ color: 'var(--brand)' }} />
                   </button>
                   {isAdmin && activeInspection?.isPast && (
                     <button className="lightbox-btn delete" onClick={() => setImageToDelete(filteredPhotos[lightboxIndex])}>

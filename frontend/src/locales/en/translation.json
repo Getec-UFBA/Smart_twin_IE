@@ -2,7 +2,7 @@
   "sidebar": {
     "menu": "Menu",
     "home": "Home",
-    "projects": "Projects",
+    "projects": "AI Projects",
     "library": "Library",
     "users": "Users",
     "administration": "Users",
@@ -15,7 +15,10 @@
     "logout": "Sign out",
     "admin": "Administrator",
     "user": "User",
-    "login": "Login"
+    "login": "Login",
+    "account": "My account",
+    "language": "Language",
+    "dark_mode": "Dark theme"
   },
   "login": {
     "welcome": "Welcome",
@@ -242,8 +245,8 @@
     "error_unknown": "Unknown error while resetting password."
   },
   "projects": {
-    "title": "My Projects",
-    "subtitle": "Manage and track the progress of your works and maintenance.",
+    "title": "AI Projects",
+    "subtitle": "Photos and orthomosaics uploaded here are analyzed by AI, which detects anomalies for maintenance and reports.",
     "new_project": "New Project",
     "search_placeholder": "Search project or responsible...",
     "filter_by": "FILTER BY:",
@@ -385,7 +388,7 @@
   },
   "library": {
     "title": "Library",
-    "subtitle": "Repository of images and technical documents for inspections and structures",
+    "subtitle": "Photos, drawings, models and documents of each building, stored for reference.",
     "inspections": "Inspections",
     "new_inspection": "New Inspection",
     "select_project": "Select Project / Structure",
@@ -399,11 +402,11 @@
     "no_inspections": "No inspections registered for this structure.",
     "create_first_inspection": "Create First Inspection",
     "no_images_in_inspection": "No images added to this inspection yet.",
-    "back_to_projects": "Back to Library Structures",
+    "back_to_projects": "Back to Library",
     "open_project": "Open Structure",
     "total_photos": "Total Photos",
     "total_inspections": "Total Inspections",
-    "search_projects": "Search structures in the library...",
+    "search_projects": "Search buildings in the library...",
     "search_images": "Search images by name...",
     "delete_image_confirm": "Are you sure you want to delete this photo from the library?",
     "delete_inspection_confirm": "Are you sure you want to delete this inspection and its images?",
@@ -413,6 +416,13 @@
     "objective": "Objective / Title",
     "type": "Inspection Type",
     "download_image": "Download Photo",
-    "banner_info": "In this tab there is no AI detection or action plan. Use it to store and browse images, CAD/BIM projects, and photogrammetry surveys."
+    "banner_info": "What you upload here is only stored, not analyzed. To detect anomalies, upload the photos in AI Projects; they show up here automatically.",
+    "new_building": "New building",
+    "tag_ai": "With AI",
+    "tag_archive": "Stored only",
+    "ai_notice_title": "Inspection from AI Projects",
+    "ai_notice_text": "Shown here for reference only. To upload more photos or see the anomalies, open the project.",
+    "open_in_projects": "Open project",
+    "upload_notice": "Photos will only be stored, without AI analysis."
   }
 }

@@ -1,6 +1,5 @@
 .home-container {
   padding-bottom: 100px;
-  background-color: var(--bs-body-bg);
   /* Fundo sutil remetendo a grid de engenharia */
   background-image: 
     radial-gradient(circle at 2px 2px, var(--bs-border-color) 1px, transparent 0);
@@ -28,16 +27,17 @@
   100% { transform: translateY(0px); }
 }
 
-.platform-title {
+.app-skin .platform-title {
   color: var(--bs-body-color);
   font-weight: 900;
-  font-size: 6.5rem !important;
+  font-size: clamp(2.2rem, 5.5vw, 4rem);
   letter-spacing: -0.04em;
   line-height: 0.9;
+  white-space: nowrap;
 }
 
 .platform-title .text-green {
-  color: #10b981;
+  color: var(--brand);
 }
 
 .subtitle-home {
@@ -59,7 +59,7 @@
 /* Functionality Cards Premium */
 .functionality-card {
   background: var(--bs-card-bg);
-  border-radius: 24px !important;
+  border-radius: var(--radius) !important;
   border: 1px solid var(--bs-border-color) !important;
   padding: 24px;
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
@@ -70,25 +70,25 @@
 .functionality-card:hover {
   transform: translateY(-12px);
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
-  border-color: #10b981 !important;
+  border-color: var(--brand) !important;
 }
 
 .icon-box-premium {
   width: 64px;
   height: 64px;
   background: rgba(16, 185, 129, 0.1);
-  border-radius: 16px;
+  border-radius: var(--radius);
   display: flex;
   align-items: center;
   justify-content: center;
   margin-bottom: 24px;
-  color: #10b981;
+  color: var(--brand);
   font-size: 1.75rem;
   transition: all 0.3s;
 }
 
 .functionality-card:hover .icon-box-premium {
-  background: #10b981;
+  background: var(--brand-solid);
   color: white;
   transform: rotate(-5deg) scale(1.1);
 }
@@ -99,8 +99,8 @@
 }
 
 .access-banner {
-  background: #10b981; /* Verde no modo claro por padrão */
-  border-radius: 32px;
+  background: var(--brand-solid); /* Verde no modo claro por padrão */
+  border-radius: var(--radius);
   padding: 48px;
   color: white;
   display: flex;
@@ -119,7 +119,7 @@
 
 /* Botão CTA Principal */
 .btn-cta {
-  background-color: #10b981;
+  background-color: var(--brand-solid);
   color: white;
   border: none;
   padding: 16px 48px;
@@ -136,7 +136,7 @@
 }
 
 .btn-cta:hover {
-  background-color: #059669;
+  background-color: var(--brand-strong);
   transform: translateY(-2px) scale(1.02);
   box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.4);
 }
@@ -144,12 +144,12 @@
 /* Ajustes dinâmicos para o banner */
 .access-banner .btn-cta {
   background-color: white;
-  color: #10b981;
+  color: var(--brand);
 }
 
 .access-banner .btn-cta:hover {
   background-color: #f8fafc;
-  color: #059669;
+  color: var(--brand-strong);
   box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
 }
 
@@ -164,19 +164,19 @@ body.dark .access-banner .access-content p {
 }
 
 body.dark .access-banner .btn-cta {
-  background-color: #10b981;
+  background-color: var(--brand-solid);
   color: white;
 }
 
 body.dark .access-banner .btn-cta:hover {
-  background-color: #059669;
+  background-color: var(--brand-strong);
 }
 
 /* Institutional Section */
 .about-getec-section {
   background: var(--bs-card-bg);
   border: 1px solid var(--bs-border-color);
-  border-radius: 32px;
+  border-radius: var(--radius);
   padding: 60px;
 }
 
@@ -184,7 +184,7 @@ body.dark .access-banner .btn-cta:hover {
   display: inline-block;
   padding: 8px 20px;
   background: rgba(16, 185, 129, 0.1);
-  color: #10b981;
+  color: var(--brand);
   border-radius: 999px;
   font-weight: 700;
   font-size: 0.85rem;
@@ -196,7 +196,7 @@ body.dark .access-banner .btn-cta:hover {
   .subtitle-home { font-size: 1.75rem !important; }
   .hero-section { padding: 48px 0; margin-bottom: 40px !important; }
   .access-banner { flex-direction: column; text-align: center; padding: 36px 24px; gap: 24px; }
-  .about-getec-section { padding: 36px 24px; border-radius: 24px; }
+  .about-getec-section { padding: 36px 24px; border-radius: var(--radius); }
   .btn-cta { width: 100%; }
 }
 
@@ -205,7 +205,7 @@ body.dark .access-banner .btn-cta:hover {
   .subtitle-home { font-size: 1.2rem !important; margin-top: 10px; }
   .section-title { font-size: 1.75rem; margin-bottom: 32px; }
   .home-logo { max-width: 200px; }
-  .access-banner { padding: 28px 16px; border-radius: 20px; }
-  .about-getec-section { padding: 24px 16px; border-radius: 20px; }
+  .access-banner { padding: 28px 16px; border-radius: var(--radius); }
+  .about-getec-section { padding: 24px 16px; border-radius: var(--radius); }
 }
 

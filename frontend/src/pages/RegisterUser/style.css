@@ -9,7 +9,7 @@
 .register-user-box {
   background: var(--bs-card-bg);
   padding: 40px;
-  border-radius: 24px;
+  border-radius: var(--radius);
   box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
   width: 100%;
   max-width: 460px;
@@ -55,7 +55,7 @@
 .input-icon {
   position: absolute;
   left: 16px;
-  color: #10b981;
+  color: var(--brand);
   font-size: 1.1rem;
 }
 
@@ -64,7 +64,7 @@
   width: 100%;
   padding: 12px 16px 12px 48px;
   border: 1px solid var(--bs-border-color);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background-color: var(--bs-body-bg);
   color: var(--bs-body-color);
   font-size: 1rem;
@@ -74,7 +74,7 @@
 .input-group-custom input:focus,
 .input-group-custom select:focus {
   outline: none;
-  border-color: #10b981;
+  border-color: var(--brand);
   box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.1);
 }
 
@@ -82,8 +82,8 @@
   width: 100%;
   padding: 14px;
   border: none;
-  border-radius: 12px;
-  background-color: #10b981;
+  border-radius: var(--radius);
+  background-color: var(--brand-solid);
   color: white;
   font-weight: 700;
   font-size: 1rem;
@@ -97,7 +97,7 @@
 }
 
 .register-button:hover {
-  background-color: #059669;
+  background-color: var(--brand-strong);
   transform: translateY(-1px);
   box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.3);
 }
@@ -108,7 +108,7 @@
 
 .status-alert {
   padding: 12px 16px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   margin-bottom: 24px;
   font-size: 0.9rem;
   font-weight: 500;
@@ -124,7 +124,7 @@
 
 .status-alert.success {
   background-color: rgba(16, 185, 129, 0.1);
-  color: #059669;
+  color: var(--brand-strong);
   border: 1px solid rgba(16, 185, 129, 0.2);
 }
 

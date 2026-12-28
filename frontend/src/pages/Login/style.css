@@ -3,14 +3,13 @@
   justify-content: center;
   align-items: center;
   min-height: calc(100vh - 120px);
-  background-color: var(--bs-body-bg);
   padding: 20px;
 }
 
 .login-box {
   background: var(--bs-card-bg);
   padding: 48px;
-  border-radius: 28px;
+  border-radius: var(--radius);
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
   width: 100%;
   max-width: 440px;
@@ -70,7 +69,7 @@
 .input-icon {
   position: absolute;
   left: 16px;
-  color: #10b981;
+  color: var(--brand);
   font-size: 1.1rem;
 }
 
@@ -78,7 +77,7 @@
   width: 100%;
   padding: 14px 16px 14px 48px;
   border: 1px solid var(--bs-border-color);
-  border-radius: 14px;
+  border-radius: var(--radius);
   background-color: var(--bs-body-bg);
   color: var(--bs-body-color);
   font-size: 1rem;
@@ -87,7 +86,7 @@
 
 .input-group-custom input:focus {
   outline: none;
-  border-color: #10b981;
+  border-color: var(--brand);
   box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.1);
 }
 
@@ -95,8 +94,8 @@
   width: 100%;
   padding: 14px;
   border: none;
-  border-radius: 14px;
-  background-color: #10b981;
+  border-radius: var(--radius);
+  background-color: var(--brand-solid);
   color: white;
   font-weight: 700;
   font-size: 1.05rem;
@@ -110,7 +109,7 @@
 }
 
 .login-button:hover {
-  background-color: #059669;
+  background-color: var(--brand-strong);
   transform: translateY(-1px);
   box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.3);
 }
@@ -121,7 +120,7 @@
 
 .error-message {
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background-color: rgba(220, 53, 69, 0.1);
   color: #dc3545;
   border: 1px solid rgba(220, 53, 69, 0.2);
@@ -145,14 +144,14 @@
 }
 
 .login-footer-links a {
-  color: #10b981;
+  color: var(--brand);
   text-decoration: none;
   font-weight: 600;
   transition: color 0.2s;
 }
 
 .login-footer-links a:hover {
-  color: #059669;
+  color: var(--brand-strong);
   text-decoration: underline;
 }
 
@@ -168,7 +167,7 @@
 
   .login-box {
     padding: 28px 20px;
-    border-radius: 20px;
+    border-radius: var(--radius);
   }
 
   .login-logo-header {

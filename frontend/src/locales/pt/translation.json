@@ -1,8 +1,8 @@
 {
   "sidebar": {
     "menu": "Menu",
-    "home": "Home",
-    "projects": "Projetos",
+    "home": "Início",
+    "projects": "Projetos com IA",
     "library": "Biblioteca",
     "users": "Usuários",
     "administration": "Usuários",
@@ -15,7 +15,10 @@
     "logout": "Sair da conta",
     "admin": "Administrador",
     "user": "Usuário",
-    "login": "Login"
+    "login": "Login",
+    "account": "Minha conta",
+    "language": "Idioma",
+    "dark_mode": "Tema escuro"
   },
   "login": {
     "welcome": "Bem-vindo",
@@ -242,8 +245,8 @@
     "error_unknown": "Erro desconhecido ao redefinir a senha."
   },
   "projects": {
-    "title": "Meus Projetos",
-    "subtitle": "Gerencie e acompanhe o progresso de suas obras e manutenções.",
+    "title": "Projetos com IA",
+    "subtitle": "As fotos e os ortomosaicos enviados aqui são analisados pela IA, que detecta anomalias para manutenção e laudo.",
     "new_project": "Novo Projeto",
     "search_placeholder": "Buscar projeto ou responsável...",
     "filter_by": "FILTRAR POR:",
@@ -385,7 +388,7 @@
   },
   "library": {
     "title": "Biblioteca",
-    "subtitle": "Repositório de imagens e documentos para inspeções e edificações",
+    "subtitle": "Fotos, plantas, modelos e documentos de cada edificação, guardados para consulta.",
     "inspections": "Inspeções",
     "new_inspection": "Nova Inspeção",
     "select_project": "Selecione o Projeto / Edificação",
@@ -399,7 +402,7 @@
     "no_inspections": "Nenhuma inspeção registrada para esta edificação.",
     "create_first_inspection": "Criar Primeira Inspeção",
     "no_images_in_inspection": "Nenhuma imagem adicionada nesta inspeção ainda.",
-    "back_to_projects": "Voltar às Edificações da Biblioteca",
+    "back_to_projects": "Voltar à Biblioteca",
     "open_project": "Abrir Edificação",
     "total_photos": "Total de Fotos",
     "total_inspections": "Total de Inspeções",
@@ -413,6 +416,13 @@
     "objective": "Objetivo / Título",
     "type": "Tipo de Inspeção",
     "download_image": "Baixar Foto",
-    "banner_info": "Nesta aba não há detecção com IA ou plano de ação. Utilize para armazenar e consultar imagens, projetos CAD/BIM e levantamentos fotogramétricos."
+    "banner_info": "O que você envia aqui é apenas guardado, sem análise. Para detectar anomalias, envie as fotos em Projetos com IA; elas aparecem aqui automaticamente.",
+    "new_building": "Nova edificação",
+    "tag_ai": "Com IA",
+    "tag_archive": "Só arquivo",
+    "ai_notice_title": "Inspeção de Projetos com IA",
+    "ai_notice_text": "Aqui ela aparece só para consulta. Para enviar mais fotos ou ver as anomalias, abra o projeto.",
+    "open_in_projects": "Abrir projeto",
+    "upload_notice": "As fotos serão apenas guardadas, sem análise da IA."
   }
 }

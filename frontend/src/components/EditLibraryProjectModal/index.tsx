@@ -145,7 +145,7 @@ const EditLibraryProjectModal: React.FC<EditLibraryProjectModalProps> = ({
       <Form onSubmit={handleSubmit}>
         <Modal.Header closeButton>
           <Modal.Title className="fw-bold d-flex align-items-center gap-2">
-            <FaEdit style={{ color: '#10b981' }} /> Editar Informações da Edificação
+            <FaEdit style={{ color: 'var(--brand)' }} /> Editar Informações da Edificação
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>
@@ -259,7 +259,7 @@ const EditLibraryProjectModal: React.FC<EditLibraryProjectModalProps> = ({
 
           {/* SEÇÃO DE SISTEMAS (FACHADA, TELHADO E COBERTURA) */}
           <div className="border-top pt-3 mt-2 mb-2">
-            <h6 className="fw-bold mb-3 d-flex align-items-center gap-2" style={{ color: '#10b981' }}>
+            <h6 className="fw-bold mb-3 d-flex align-items-center gap-2" style={{ color: 'var(--brand)' }}>
               Sistemas Construtivos
             </h6>
             <Row>
@@ -383,7 +383,7 @@ const EditLibraryProjectModal: React.FC<EditLibraryProjectModalProps> = ({
             variant="primary" 
             type="submit" 
             disabled={submitting}
-            style={{ backgroundColor: '#10b981', borderColor: '#10b981' }}
+            style={{ backgroundColor: 'var(--brand-solid)', borderColor: 'var(--brand-solid)' }}
           >
             {submitting ? (
               <>

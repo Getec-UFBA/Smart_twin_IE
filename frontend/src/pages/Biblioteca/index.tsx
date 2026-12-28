@@ -208,10 +208,9 @@ const Biblioteca: React.FC = () => {
           <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
             <div>
               <div className="d-flex align-items-center gap-2">
-                <FaBook className="fs-2" style={{ color: '#10b981' }} />
-                <h1 className="mb-0 fw-bold">{t('library.title', 'Biblioteca')}</h1>
+                <h1 className="mb-0">{t('library.title', 'Biblioteca')}</h1>
               </div>
-              <p className="text-muted mt-1 mb-0">
+              <p className="page-lead">
                 {t('library.subtitle', 'Repositório de imagens e documentos para inspeções e edificações')}
               </p>
             </div>
@@ -221,7 +220,7 @@ const Biblioteca: React.FC = () => {
               className="d-flex align-items-center gap-2"
               onClick={() => setShowCreateModal(true)}
             >
-              <FaPlus /> Novo Projeto na Biblioteca
+              <FaPlus /> {t('library.new_building')}
             </Button>
           </div>
         </div>
@@ -229,15 +228,15 @@ const Biblioteca: React.FC = () => {
         {/* STATS CARDS */}
         <div className="biblioteca-stats-grid mb-4">
           <div className="bib-stat-card">
-            <div className="bib-stat-icon projects"><FaFolder style={{ color: '#10b981' }} /></div>
+            <div className="bib-stat-icon projects"><FaFolder style={{ color: 'var(--brand)' }} /></div>
             <div>
-              <span className="bib-stat-label">Total de Projetos</span>
+              <span className="bib-stat-label">Edificações</span>
               <h3 className="bib-stat-val">{stats.totalProjects}</h3>
             </div>
           </div>
 
           <div className="bib-stat-card">
-            <div className="bib-stat-icon inspections"><FaCalendarAlt style={{ color: '#10b981' }} /></div>
+            <div className="bib-stat-icon inspections"><FaCalendarAlt style={{ color: 'var(--brand)' }} /></div>
             <div>
               <span className="bib-stat-label">Total de Inspeções</span>
               <h3 className="bib-stat-val">{stats.totalInspections}</h3>
@@ -245,7 +244,7 @@ const Biblioteca: React.FC = () => {
           </div>
 
           <div className="bib-stat-card">
-            <div className="bib-stat-icon photos"><FaImages style={{ color: '#10b981' }} /></div>
+            <div className="bib-stat-icon photos"><FaImages style={{ color: 'var(--brand)' }} /></div>
             <div>
               <span className="bib-stat-label">Total de Fotos</span>
               <h3 className="bib-stat-val">{stats.totalPhotos}</h3>
@@ -255,7 +254,7 @@ const Biblioteca: React.FC = () => {
 
         {/* BANNER INFORMATIVO */}
         <div className="bib-info-banner mb-4">
-          <FaInfoCircle className="info-icon" style={{ color: '#10b981' }} />
+          <FaInfoCircle className="info-icon" style={{ color: 'var(--brand)' }} />
           <span>
             {t('library.banner_info', 'Nesta aba não há detecção com IA ou plano de ação. Utilize para armazenar e consultar imagens, projetos CAD/BIM e levantamentos fotogramétricos.')}
           </span>
@@ -266,7 +265,7 @@ const Biblioteca: React.FC = () => {
           <Row className="g-3 align-items-center">
             <Col lg={7}>
               <div className="search-input-wrapper">
-                <FaSearch className="search-icon" style={{ color: '#10b981' }} />
+                <FaSearch className="search-icon" style={{ color: 'var(--brand)' }} />
                 <input 
                   type="text" 
                   placeholder={t('library.search_projects', 'Buscar projetos na biblioteca por nome, endereço ou responsável...')}
@@ -296,13 +295,13 @@ const Biblioteca: React.FC = () => {
         {loading ? (
           <div className="bib-loading">
             <div className="spinner-border text-success" role="status"></div>
-            <p>Carregando projetos da biblioteca...</p>
+            <p>Carregando a biblioteca...</p>
           </div>
         ) : filteredProjects.length === 0 ? (
           <div className="bib-empty-state">
-            <FaBook className="empty-icon" style={{ color: '#10b981' }} />
-            <h4>Nenhum projeto encontrado</h4>
-            <p className="text-muted">Crie um novo projeto ou ajuste os termos da busca.</p>
+            <FaBook className="empty-icon" style={{ color: 'var(--brand)' }} />
+            <h4>Nenhuma edificação encontrada</h4>
+            <p className="text-muted">Cadastre uma edificação ou ajuste os termos da busca.</p>
           </div>
         ) : (
           <Row className="g-4">
@@ -337,11 +336,11 @@ const Biblioteca: React.FC = () => {
                         
                         <div className="bib-project-meta mb-3">
                           <div className="meta-row">
-                            <FaMapMarkerAlt className="meta-icon" style={{ color: '#10b981' }} />
+                            <FaMapMarkerAlt className="meta-icon" style={{ color: 'var(--brand)' }} />
                             <span className="truncate">{project.address || 'Endereço não informado'}</span>
                           </div>
                           <div className="meta-row">
-                            <FaUser className="meta-icon" style={{ color: '#10b981' }} />
+                            <FaUser className="meta-icon" style={{ color: 'var(--brand)' }} />
                             <span className="truncate">{project.responsible || 'Responsável'}</span>
                           </div>
                           {project.unitDirector && (
@@ -381,10 +380,10 @@ const Biblioteca: React.FC = () => {
                       <div>
                         <div className="bib-card-counters mb-3">
                           <span className="bib-counter-pill">
-                            <FaFolder className="me-1" style={{ color: '#10b981' }} /> {allInspections.length} {allInspections.length === 1 ? 'Inspeção' : 'Inspeções'}
+                            <FaFolder className="me-1" style={{ color: 'var(--brand)' }} /> {allInspections.length} {allInspections.length === 1 ? 'Inspeção' : 'Inspeções'}
                           </span>
                           <span className="bib-counter-pill">
-                            <FaImages className="me-1" style={{ color: '#10b981' }} /> {allPhotosCount} {allPhotosCount === 1 ? 'Foto' : 'Fotos'}
+                            <FaImages className="me-1" style={{ color: 'var(--brand)' }} /> {allPhotosCount} {allPhotosCount === 1 ? 'Foto' : 'Fotos'}
                           </span>
                         </div>
 
@@ -440,7 +439,7 @@ const Biblioteca: React.FC = () => {
           <Form onSubmit={handleCreateProject}>
             <Modal.Header closeButton>
               <Modal.Title className="fw-bold">
-                <FaFolder className="me-2" style={{ color: '#10b981' }} /> Criar Projeto para Biblioteca
+                <FaFolder className="me-2" style={{ color: 'var(--brand)' }} /> {t('library.new_building')}
               </Modal.Title>
             </Modal.Header>
             <Modal.Body>
@@ -556,7 +555,7 @@ const Biblioteca: React.FC = () => {
 
               {/* SEÇÃO DE SISTEMAS (FACHADA, TELHADO E COBERTURA) */}
               <div className="border-top pt-3 mt-2 mb-2">
-                <h6 className="fw-bold mb-3 d-flex align-items-center gap-2" style={{ color: '#10b981' }}>
+                <h6 className="fw-bold mb-3 d-flex align-items-center gap-2" style={{ color: 'var(--brand)' }}>
                   Sistemas
                 </h6>
                 <Row>
