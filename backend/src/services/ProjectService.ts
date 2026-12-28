@@ -408,9 +408,7 @@ class ProjectService {
   }
 
   public async delete({ projectId, userRole: _userRole }: { projectId: string; userRole?: 'admin' | 'user' }): Promise<void> {
-    // Nessa branch sem controle de acesso: qualquer usuário autenticado pode excluir
-
-
+    // A permissão (somente admin) é verificada na rota
     const project = await this.projectRepository.findById(projectId);
 
     if (!project) {

@@ -273,18 +273,15 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Regra de usuarios: Qualquer usuario autenticado pode ler perfis para exibicao de colaboradores.
-    // Porem, apenas o proprio dono do perfil pode editar seus dados pessoais.
+
+    // O navegador só lê o próprio perfil (usado no login se a API estiver fora do ar).
     match /users/{userId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      allow get: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Regra geral para projetos, inspecoes e colecoes do sistema:
-    // Permite leitura e escrita apenas para usuarios devidamente logados com token valido.
+    // Todo o resto passa pela API, que usa o Admin SDK e não depende destas regras.
     match /{document=**} {
-      allow read, write: if request.auth != null;
+      allow read, write: if false;
     }
   }
 }

@@ -43,7 +43,7 @@ export const api = onRequest({
   timeoutSeconds: 540,
   memory: '2GiB',
   region: 'southamerica-east1',
-  secrets: ['PROJECT_ID_FB', 'CLIENT_EMAIL_FB', 'PRIVATE_KEY_FB', 'STORAGE_BUCKET_FB', 'JWT_SECRET_FB', 'PYTHON_SERVICE_URL']
+  secrets: ['PROJECT_ID_FB', 'CLIENT_EMAIL_FB', 'PRIVATE_KEY_FB', 'STORAGE_BUCKET_FB', 'JWT_SECRET_FB', 'PYTHON_SERVICE_URL', 'AI_SERVICE_TOKEN']
 }, app);
 
 // --- MODO DE DESENVOLVIMENTO LOCAL ---

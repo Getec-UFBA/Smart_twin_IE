@@ -21,6 +21,13 @@ import ReportService from '../services/ReportService';
 import { IDetection, IImage } from '../models/IProject';
 import uploadConfig from '../config/upload';
 import busboy from 'busboy';
+import { createCallbackToken } from '../config/serviceAuth';
+
+// Campos cadastrais editáveis. Inspeções e arquivos têm rotas próprias, com permissões próprias.
+const EDITABLE_PROJECT_FIELDS = [
+  'name', 'address', 'type', 'responsible', 'buildingYear', 'builtArea', 'facadeTypology',
+  'roofTypology', 'buildingAcronym', 'unitDirector', 'coverImageUrl', 'modules',
+] as const;
 
 function isFutureDate(dateStr: string): boolean {
   try {
@@ -313,7 +320,7 @@ class ProjectController {
           const callbackUrl = `${protocol}://${host}${hasApiPrefix ? '/api' : ''}/projects/ortho-callback`;
 
           // Dispara para a IA sem dar 'await' no ciclo de resposta do Express
-          imageProcessingService.processOrtho(uploadedFile.path, projectId, inspectionId, callbackUrl)
+          imageProcessingService.processOrtho(uploadedFile.path, projectId, inspectionId, callbackUrl, createCallbackToken(projectId, inspectionId))
             .then(() => {
               console.log(`[ProjectController] IA confirmou recebimento do projeto ${projectId}`);
             })
@@ -601,8 +608,10 @@ class ProjectController {
 
   public async update(req: AuthRequest, res: Response): Promise<Response> {
     const { id } = req.params;
-    const data = req.body;
-    delete data.userId;
+    const body = req.body || {};
+    const data = Object.fromEntries(
+      EDITABLE_PROJECT_FIELDS.filter(field => body[field] !== undefined).map(field => [field, body[field]])
+    );
 
     const projectService = new ProjectService();
 

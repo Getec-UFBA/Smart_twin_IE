@@ -3,17 +3,22 @@ import UserService from '../services/UserService';
 import { AuthRequest } from '../middlewares/auth';
 
 class UserController {
-  public async create(req: Request, res: Response): Promise<Response> {
-    const { id, email, name, company, role } = req.body;
+  public async create(req: AuthRequest, res: Response): Promise<Response> {
+    const { name, company } = req.body;
+
+    if (!req.userId || !req.userEmail) {
+      return res.status(400).json({ message: 'A conta autenticada não possui um e-mail.' });
+    }
+
     const userService = new UserService();
 
     try {
       const user = await userService.registerUser({
-        id, // UID vindo do Firebase Auth no Frontend
-        email,
+        // Identidade sempre do token verificado, nunca do corpo da requisição
+        id: req.userId,
+        email: req.userEmail,
         name,
         company,
-        role: role || 'user',
       });
 
       return res.status(201).json(user);
@@ -51,6 +56,9 @@ class UserController {
   // Método para o Admin autorizar um novo e-mail
   public async authorize(req: AuthRequest, res: Response): Promise<Response> {
     const { email, role } = req.body;
+    if (typeof email !== 'string' || !email.trim() || (role !== undefined && role !== 'admin' && role !== 'user')) {
+      return res.status(400).json({ message: 'Informe um e-mail e um papel válido (admin ou user).' });
+    }
     const userService = new UserService();
 
     try {

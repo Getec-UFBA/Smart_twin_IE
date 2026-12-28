@@ -63,16 +63,13 @@ Arquivo responsavel: [`backend/src/controllers/UserController.ts`](../backend/sr
 
 ### 3.1. Finalizar Cadastro de Usuario
 * **Metodo / Rota:** `POST /users`
-* **Permissao:** Publico (chamado logo apos o usuario criar a conta no Firebase Auth).
-* **Descricao:** Registra o perfil do usuario no Firestore em `users/{uid}`. Nao exige pre-autorizacao previa (auto-cadastro liberado). Caso o e-mail conste previamente na tabela `authorized_emails`, sua `role` predefinida e aplicada; caso contrario, assume `role: 'user'` por padrao.
+* **Permissao:** Autenticado (chamado logo apos o usuario criar a conta no Firebase Auth, com o token dessa conta).
+* **Descricao:** Registra o perfil do usuario no Firestore em `users/{uid}`. Nao exige pre-autorizacao previa (auto-cadastro liberado). Caso o e-mail conste previamente na tabela `authorized_emails`, sua `role` predefinida e aplicada; caso contrario, assume `role: 'user'` por padrao. O `id` e o e-mail vem do token; `id`, `email` e `role` enviados no corpo sao ignorados.
 * **Corpo da Requisicao:**
   ```json
   {
-    "id": "cM65TfRPhJN8LjGSbtxI6bdgFPj1",
-    "email": "engenheiro@empresa.com",
     "name": "Nome Completo",
-    "company": "Nome da Empresa",
-    "role": "user"
+    "company": "Nome da Empresa"
   }
   ```
 * **Resposta de Sucesso (201 Created):** Retorna o objeto do usuario salvo.
@@ -103,7 +100,7 @@ Arquivo responsavel: [`backend/src/controllers/UserController.ts`](../backend/sr
 
 ### 3.4. Autorizar Novo E-mail (Pre-cadastro e Promocao)
 * **Metodo / Rota:** `POST /users/authorize`
-* **Permissao:** Autenticado / Admin.
+* **Permissao:** Exclusivo Admin.
 * **Descricao:** Grava a permissao na colecao `authorized_emails`. Se o usuario ja existir, atualiza imediatamente seu papel no Firestore e nas Custom Claims do Firebase Auth.
 * **Corpo da Requisicao:**
   ```json
@@ -121,7 +118,7 @@ Arquivo responsavel: [`backend/src/controllers/UserController.ts`](../backend/sr
 
 ### 3.5. Listar E-mails Autorizados
 * **Metodo / Rota:** `GET /users/authorized`
-* **Permissao:** Autenticado.
+* **Permissao:** Exclusivo Admin.
 * **Descricao:** Retorna a lista de todos os e-mails liberados, pendentes ou ja cadastrados na tabela de controle.
 
 ---
@@ -179,6 +176,8 @@ Arquivo responsavel: [`backend/src/controllers/AuthController.ts`](../backend/sr
 
 Arquivo responsavel: [`backend/src/controllers/ProjectController.ts`](../backend/src/controllers/ProjectController.ts)
 
+> **Regra geral:** membros (`user`) criam e editam; todas as rotas `DELETE` sao exclusivas de `admin`. `PUT /projects/:id` altera apenas dados cadastrais: `inspections`, arquivos e `userId` enviados no corpo sao ignorados.
+
 ### 6.1. Listar Projetos
 * **Metodo / Rota:** `GET /projects`
 * **Permissao:** Autenticado.
@@ -186,7 +185,7 @@ Arquivo responsavel: [`backend/src/controllers/ProjectController.ts`](../backend
 
 ### 6.2. Criar Novo Projeto / Edificacao
 * **Metodo / Rota:** `POST /projects`
-* **Permissao:** Exclusivo Admin.
+* **Permissao:** Autenticado.
 * **Corpo da Requisicao:**
   ```json
   {
@@ -219,7 +218,7 @@ Arquivo responsavel: [`backend/src/controllers/ProjectController.ts`](../backend
 
 ### 6.4. Criar Inspecao em um Projeto
 * **Metodo / Rota:** `POST /projects/:projectId/inspections`
-* **Permissao:** Exclusivo Admin.
+* **Permissao:** Autenticado.
 * **Corpo da Requisicao:**
   ```json
   {
@@ -324,6 +323,7 @@ Modulo responsavel: [`backend/src/controllers/ProjectController.ts`](../backend/
 Arquivo responsavel: [`ai-service/main.py`](../ai-service/main.py)
 
 ### 8.1. Inferencia Rapida em Imagem Unica
+* **Autenticacao (todas as rotas da IA):** cabecalho `X-Service-Token` com o valor de `AI_SERVICE_TOKEN`. Sem ele, retorna `401`.
 * **Metodo / Rota:** `POST /process-image/`
 * **Tipo:** `multipart/form-data` (campo `file`).
 * **Resposta:**
@@ -347,6 +347,7 @@ Arquivo responsavel: [`ai-service/main.py`](../ai-service/main.py)
   * `projectId`: Identificador do projeto.
   * `inspectionId`: Identificador da inspecao.
   * `callbackUrl`: URL do backend para receber o webhook ao concluir (`https://.../api/projects/ortho-callback`).
+  * `callbackToken`: Assinatura temporaria gerada pelo backend, devolvida pela IA no cabecalho `X-Callback-Token`.
 * **Resposta Imediata (202 Accepted):**
   ```json
   {

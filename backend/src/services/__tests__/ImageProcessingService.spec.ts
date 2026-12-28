@@ -23,11 +23,19 @@ describe('ImageProcessingService', () => {
 
       expect(axios.get).toHaveBeenCalledWith(
         expect.stringContaining('/outputs/test.jpg'),
-        { responseType: 'arraybuffer' }
+        expect.objectContaining({ responseType: 'arraybuffer', maxRedirects: 0 })
       );
       expect(result).toBeInstanceOf(Buffer);
       expect(result.toString()).toBe('mock-image-content');
     });
+
+    it.each(['@evil.example/x.tif', '//evil.example/outputs/x.tif', 'https://evil.example/outputs/x', '/outputs/../generate-pdf'])(
+      'não deve acessar endereço fora de /outputs/ do ai-service: %s',
+      async (url) => {
+        await expect(service.downloadFile(url)).rejects.toThrow();
+        expect(axios.get).not.toHaveBeenCalled();
+      }
+    );
 
     it('deve lançar erro amigável se a requisição ao ai-service falhar', async () => {
       vi.mocked(axios.get).mockRejectedValueOnce(new Error('Connection refused'));

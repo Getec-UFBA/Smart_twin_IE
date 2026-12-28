@@ -37,6 +37,7 @@ interface UserProfile {
 const AdminDashboard: React.FC = () => {
   const { t } = useTranslation();
   const { user: currentUser } = useAuth();
+  const isAdmin = currentUser?.role === 'admin';
   const navigate = useNavigate();
 
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -142,14 +143,16 @@ const AdminDashboard: React.FC = () => {
           </div>
 
           <div className="d-flex align-items-center gap-2">
-            <Button 
-              variant="primary" 
-              className="d-flex align-items-center gap-2 new-user-btn"
-              onClick={() => navigate('/register-user')}
-            >
-              <FaUserPlus />
-              <span>{t('users.new_user', 'Cadastrar Novo Usuário')}</span>
-            </Button>
+            {isAdmin && (
+              <Button 
+                variant="primary" 
+                className="d-flex align-items-center gap-2 new-user-btn"
+                onClick={() => navigate('/register-user')}
+              >
+                <FaUserPlus />
+                <span>{t('users.new_user', 'Cadastrar Novo Usuário')}</span>
+              </Button>
+            )}
           </div>
         </div>
       </header>

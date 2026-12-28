@@ -4,15 +4,15 @@ import { authenticateToken, authorizeRole } from '../middlewares/auth';
 
 const userRoutes = Router();
 
-// Rota pública para finalizar o cadastro (chamada pelo frontend após o Firebase Auth)
-userRoutes.post('/', UserController.create);
+// Finaliza o cadastro da própria conta (chamada pelo frontend após criar o usuário no Firebase Auth)
+userRoutes.post('/', authenticateToken, UserController.create);
 
 // Listar todos os usuários (todos os membros podem ver o perfil de todos)
 userRoutes.get('/', authenticateToken, UserController.index);
 
-// Rotas de pré-cadastro (compatibilidade, liberadas para qualquer usuário autenticado)
-userRoutes.post('/authorize', authenticateToken, UserController.authorize);
-userRoutes.get('/authorized', authenticateToken, UserController.listAuthorized);
+// Gestão de acesso: exclusiva de administradores
+userRoutes.post('/authorize', authenticateToken, authorizeRole(['admin']), UserController.authorize);
+userRoutes.get('/authorized', authenticateToken, authorizeRole(['admin']), UserController.listAuthorized);
 
 // Perfil de usuário por ID
 userRoutes.get('/:id', authenticateToken, UserController.show);

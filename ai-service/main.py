@@ -12,6 +12,7 @@ import uuid
 import httpx
 import asyncio
 from ortho_processor import OrthoProcessor
+from service_auth import ServiceTokenMiddleware
 
 try:
     from playwright.async_api import async_playwright
@@ -20,6 +21,7 @@ except ImportError:
     PLAYWRIGHT_AVAILABLE = False
 
 app = FastAPI()
+app.add_middleware(ServiceTokenMiddleware)
 
 # --- caminhos ---
 script_dir = os.path.dirname(os.path.realpath(__file__))
@@ -36,7 +38,10 @@ model_last = YOLO(LAST_MODEL_PATH)
 model = model_best
 ortho_processor = OrthoProcessor(BEST_MODEL_PATH)
 
-async def send_status_ping(callback_url: str, project_id: str, inspection_id: str, status: str):
+def callback_headers(callback_token: str = None):
+    return {"X-Callback-Token": callback_token} if callback_token else {}
+
+async def send_status_ping(callback_url: str, project_id: str, inspection_id: str, status: str, callback_token: str = None):
     """
     Envia um ping de status para o backend para que o usuário veja o progresso.
     """
@@ -49,36 +54,36 @@ async def send_status_ping(callback_url: str, project_id: str, inspection_id: st
                 "projectId": project_id,
                 "inspectionId": inspection_id,
                 "status": status
-            }, timeout=5.0)
+            }, headers=callback_headers(callback_token), timeout=5.0)
     except Exception as e:
         print(f"[IA] Falha ao enviar ping de status: {e}")
 
-async def run_ortho_processing_task(temp_in: str, request_id: str, original_filename: str, project_id: str, inspection_id: str, callback_url: str):
+async def run_ortho_processing_task(temp_in: str, request_id: str, original_filename: str, project_id: str, inspection_id: str, callback_url: str, callback_token: str = None):
     try:
         print(f"[IA] Início do processamento para o projeto {project_id}")
-        await send_status_ping(callback_url, project_id, inspection_id, "Iniciando análise global...")
+        await send_status_ping(callback_url, project_id, inspection_id, "Iniciando análise global...", callback_token)
         
         # 1. Processamento e Detecção (Com varredura global integrada)
         # Passamos uma função de callback para o processador reportar progresso
         async def on_progress(msg):
-            await send_status_ping(callback_url, project_id, inspection_id, msg)
+            await send_status_ping(callback_url, project_id, inspection_id, msg, callback_token)
 
         detections = await ortho_processor.process_ortho_async(temp_in, on_progress)
         
         # 2. Geração de Arquivo Anotado
-        await send_status_ping(callback_url, project_id, inspection_id, "Gerando GeoTIFF com marcações...")
+        await send_status_ping(callback_url, project_id, inspection_id, "Gerando GeoTIFF com marcações...", callback_token)
         annotated_filename = f"annotated_{request_id}_{original_filename}"
         annotated_path = os.path.join(outputs_dir, annotated_filename)
         ortho_processor.save_annotated_ortho(temp_in, annotated_path, detections)
         
         # 3. Geração de Pré-visualização
-        await send_status_ping(callback_url, project_id, inspection_id, "Criando imagem de preview...")
+        await send_status_ping(callback_url, project_id, inspection_id, "Criando imagem de preview...", callback_token)
         preview_filename = f"preview_{request_id}.jpg"
         preview_path = os.path.join(outputs_dir, preview_filename)
         ortho_processor.generate_preview(temp_in, preview_path, detections)
         
         print(f"[IA] Processamento concluído. Enviando callback final.")
-        await send_status_ping(callback_url, project_id, inspection_id, "Finalizando e salvando no Storage...")
+        await send_status_ping(callback_url, project_id, inspection_id, "Finalizando e salvando no Storage...", callback_token)
 
         # 4. Enviar resultado final
         if callback_url:
@@ -93,7 +98,7 @@ async def run_ortho_processing_task(temp_in: str, request_id: str, original_file
             async with httpx.AsyncClient() as client:
                 for i in range(3):
                     try:
-                        resp = await client.post(callback_url, json=payload, timeout=60.0)
+                        resp = await client.post(callback_url, json=payload, headers=callback_headers(callback_token), timeout=60.0)
                         print(f"[IA] Callback enviado. Status: {resp.status_code}")
                         break
                     except Exception as e:
@@ -101,7 +106,7 @@ async def run_ortho_processing_task(temp_in: str, request_id: str, original_file
                         await asyncio.sleep(5)
     except Exception as e:
         print(f"[IA] Erro crítico: {e}")
-        await send_status_ping(callback_url, project_id, inspection_id, f"ERRO: {str(e)}")
+        await send_status_ping(callback_url, project_id, inspection_id, f"ERRO: {str(e)}", callback_token)
     finally:
         if os.path.exists(temp_in):
             os.remove(temp_in)
@@ -131,14 +136,15 @@ async def process_ortho(
     file: UploadFile = File(...),
     projectId: str = Form(...),
     inspectionId: str = Form(...),
-    callbackUrl: str = Form(None)
+    callbackUrl: str = Form(None),
+    callbackToken: str = Form(None)
 ):
     request_id = str(uuid.uuid4())
     temp_in = os.path.join(script_dir, f"temp_in_{request_id}_{file.filename}")
     with open(temp_in, "wb") as buffer:
         buffer.write(await file.read())
     
-    background_tasks.add_task(run_ortho_processing_task, temp_in, request_id, file.filename, projectId, inspectionId, callbackUrl)
+    background_tasks.add_task(run_ortho_processing_task, temp_in, request_id, file.filename, projectId, inspectionId, callbackUrl, callbackToken)
     return JSONResponse(status_code=202, content={"message": "Processamento iniciado."})
 
 @app.get("/switch-model/{model_name}")

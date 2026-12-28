@@ -15,11 +15,12 @@ class UserService {
     return doc.exists;
   }
 
-  public async registerUser(userData: IUser): Promise<IUser> {
-    const cleanEmail = userData.email.toLowerCase().trim();
+  public async registerUser(newUser: Omit<IUser, 'role'>): Promise<IUser> {
+    const cleanEmail = newUser.email.toLowerCase().trim();
+    const existingUser = await this.userRepository.findById(newUser.id);
     
-    // Sem controle de acesso: qualquer um pode se cadastrar direto sem pré-cadastro
-    let finalRole: 'admin' | 'user' = userData.role || 'user';
+    // O cadastro é aberto, mas o papel só vem do que um admin já definiu
+    let finalRole: 'admin' | 'user' = existingUser?.role || 'user';
 
     try {
       const authDoc = await db.collection('authorized_emails').doc(cleanEmail).get();
@@ -31,7 +32,7 @@ class UserService {
         await authDoc.ref.update({ 
           status: 'registered', 
           registeredAt: new Date(),
-          uid: userData.id,
+          uid: newUser.id,
           role: finalRole
         });
       }
@@ -39,9 +40,7 @@ class UserService {
       console.warn('authorized_emails não consultado/erro ignorado:', authDocErr);
     }
 
-    userData.email = cleanEmail;
-    userData.role = finalRole;
-    userData.createdAt = new Date();
+    const userData: IUser = { ...newUser, email: cleanEmail, role: finalRole, createdAt: new Date() };
 
     const user = await this.userRepository.saveUser(userData);
     

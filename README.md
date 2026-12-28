@@ -47,6 +47,7 @@ Crie o arquivo em `backend/.env` com as seguintes chaves:
 - `FIREBASE_STORAGE_BUCKET`
 - `JWT_SECRET`
 - `PYTHON_SERVICE_URL`
+- `AI_SERVICE_TOKEN` (chave entre backend e IA; obrigatoria no deploy, opcional localmente. Gere com `openssl rand -hex 32`)
 - `PORT`
 
 ### 2. Frontend (`frontend/.env`)

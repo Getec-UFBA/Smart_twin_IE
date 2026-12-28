@@ -2,7 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import uploadConfig from '../config/upload';
 import ProjectController from '../controllers/ProjectController';
-import { authenticateToken, authorizeRole } from '../middlewares/auth';
+import { authenticateToken, authenticateAiCallback, authorizeRole } from '../middlewares/auth';
 
 const projectRouter = Router();
 const upload = multer({ 
@@ -14,16 +14,17 @@ const upload = multer({
 });
 const projectController = new ProjectController();
 
-// Rotas de callback e status para o ortomosaico (chamadas pela IA)
-projectRouter.post('/ortho-callback', projectController.handleOrthoCallback);
-projectRouter.post('/ortho-status', projectController.handleOrthoStatus);
+// Rotas de callback e status para o ortomosaico (chamadas pela IA, com assinatura temporária)
+projectRouter.post('/ortho-callback', authenticateAiCallback, projectController.handleOrthoCallback);
+projectRouter.post('/ortho-status', authenticateAiCallback, projectController.handleOrthoStatus);
 
 // Todas as rotas de projeto abaixo precisam de autenticação
+// Membros criam e editam; somente administradores excluem.
 projectRouter.use(authenticateToken);
 
 projectRouter.get('/', projectController.index);
 projectRouter.get('/:id', projectController.show);
-projectRouter.put('/:id', authorizeRole(['admin']), projectController.update);
+projectRouter.put('/:id', authorizeRole(['admin', 'user']), projectController.update);
 projectRouter.delete('/:id', authorizeRole(['admin']), projectController.delete);
 
 // Route to start the image processing (Busboy manual parsing)
@@ -59,14 +60,14 @@ projectRouter.post(
 // New route for creating inspections
 projectRouter.post(
   '/:projectId/inspections',
-  authorizeRole(['admin']),
+  authorizeRole(['admin', 'user']),
   projectController.createInspection
 );
 
 // Route for updating inspection
 projectRouter.put(
   '/:projectId/inspections/:inspectionId',
-  authorizeRole(['admin']),
+  authorizeRole(['admin', 'user']),
   projectController.updateInspection
 );
 
@@ -119,27 +120,27 @@ projectRouter.get(
 
 projectRouter.post(
   '/',
-  authorizeRole(['admin']),
+  authorizeRole(['admin', 'user']),
   projectController.create
 );
 
 // --- ROTAS BIBLIOTECA: CAD ---
 projectRouter.post('/:projectId/library/cad', projectController.addCadFile);
-projectRouter.delete('/:projectId/library/cad/:fileId', projectController.deleteCadFile);
+projectRouter.delete('/:projectId/library/cad/:fileId', authorizeRole(['admin']), projectController.deleteCadFile);
 
 // --- ROTAS BIBLIOTECA: BIM ---
 projectRouter.post('/:projectId/library/bim', projectController.addBimFile);
-projectRouter.delete('/:projectId/library/bim/:fileId', projectController.deleteBimFile);
+projectRouter.delete('/:projectId/library/bim/:fileId', authorizeRole(['admin']), projectController.deleteBimFile);
 
 // --- ROTAS BIBLIOTECA: DOCUMENTOS EXTRA ---
 projectRouter.post('/:projectId/library/extra', projectController.addExtraFile);
-projectRouter.delete('/:projectId/library/extra/:fileId', projectController.deleteExtraFile);
+projectRouter.delete('/:projectId/library/extra/:fileId', authorizeRole(['admin']), projectController.deleteExtraFile);
 
 // --- ROTAS BIBLIOTECA: PRODUTOS FOTOGRAMÉTRICOS (SEPARADOS POR DATA) ---
 projectRouter.post('/:projectId/library/photogrammetry', projectController.createPhotogrammetryBatch);
 projectRouter.put('/:projectId/library/photogrammetry/:batchId', projectController.updatePhotogrammetryBatch);
 projectRouter.post('/:projectId/library/photogrammetry/:batchId/files', projectController.addFilesToPhotogrammetryBatch);
-projectRouter.delete('/:projectId/library/photogrammetry/:batchId', projectController.deletePhotogrammetryBatch);
-projectRouter.delete('/:projectId/library/photogrammetry/:batchId/files/:fileId', projectController.deletePhotogrammetryFile);
+projectRouter.delete('/:projectId/library/photogrammetry/:batchId', authorizeRole(['admin']), projectController.deletePhotogrammetryBatch);
+projectRouter.delete('/:projectId/library/photogrammetry/:batchId/files/:fileId', authorizeRole(['admin']), projectController.deletePhotogrammetryFile);
 
 export default projectRouter;

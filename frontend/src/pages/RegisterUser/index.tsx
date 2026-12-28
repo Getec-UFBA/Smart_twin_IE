@@ -38,13 +38,12 @@ const RegisterUser: React.FC = () => {
 
       // 2. Chama o backend para validar autorização e salvar dados no Firestore com a role definida
       try {
+        // UID, e-mail e papel são definidos pelo backend a partir do token
+        const idToken = await user.getIdToken();
         await api.post('/users', {
-          id: user.uid,
-          email: cleanEmail,
           name: name.trim(),
           company: company.trim(),
-          role: 'user' // O backend sobrescreve com a role configurada em authorized_emails
-        });
+        }, { headers: { Authorization: `Bearer ${idToken}` } });
         
         // 3. Desconecta o usuário do Firebase Auth para que no login a sessão carregue completa
         await signOut(auth);

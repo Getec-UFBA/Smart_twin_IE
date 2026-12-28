@@ -41,6 +41,7 @@ const BibliotecaView: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation();
   const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const navigate = useNavigate();
 
   const [project, setProject] = useState<IProject | null>(null);
@@ -920,7 +921,7 @@ const BibliotecaView: React.FC = () => {
                     >
                       <FaEdit /> Editar Inspeção
                     </Button>
-                    {activeInspection.isPast && (
+                    {isAdmin && activeInspection.isPast && (
                       <Button 
                         variant="outline-danger" 
                         size="sm"
@@ -1049,7 +1050,7 @@ const BibliotecaView: React.FC = () => {
                             <Button variant="outline-secondary" size="sm" onClick={() => handleDownloadFile(img.url, img.originalName)}>
                               <FaDownload style={{ color: '#10b981' }} />
                             </Button>
-                            {activeInspection.isPast && (
+                            {isAdmin && activeInspection.isPast && (
                               <Button variant="outline-danger" size="sm" onClick={() => setImageToDelete(img)}>
                                 <FaTrashAlt />
                               </Button>
@@ -1087,7 +1088,7 @@ const BibliotecaView: React.FC = () => {
                               <Button variant="outline-secondary" size="sm" className="me-2" onClick={() => handleDownloadFile(img.url, img.originalName)}>
                                 <FaDownload style={{ color: '#10b981' }} />
                               </Button>
-                              {activeInspection.isPast && (
+                              {isAdmin && activeInspection.isPast && (
                                 <Button variant="outline-danger" size="sm" onClick={() => setImageToDelete(img)}>
                                   <FaTrashAlt />
                                 </Button>
@@ -1167,13 +1168,15 @@ const BibliotecaView: React.FC = () => {
                             >
                               <FaDownload className="me-1" style={{ color: '#10b981' }} /> Baixar
                             </Button>
-                            <Button 
-                              variant="outline-danger" 
-                              size="sm" 
-                              onClick={() => setCadToDelete(file)}
-                            >
-                              <FaTrashAlt />
-                            </Button>
+                            {isAdmin && (
+                              <Button 
+                                variant="outline-danger" 
+                                size="sm" 
+                                onClick={() => setCadToDelete(file)}
+                              >
+                                <FaTrashAlt />
+                              </Button>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -1242,7 +1245,7 @@ const BibliotecaView: React.FC = () => {
                             >
                               <FaDownload className="me-1" style={{ color: '#10b981' }} /> Baixar
                             </Button>
-                            {file.id !== 'main-bim-model' && (
+                            {isAdmin && file.id !== 'main-bim-model' && (
                               <Button 
                                 variant="outline-danger" 
                                 size="sm" 
@@ -1351,14 +1354,16 @@ const BibliotecaView: React.FC = () => {
                         >
                           <FaEdit /> Editar
                         </Button>
-                        <Button 
-                          variant="outline-danger" 
-                          size="sm" 
-                          onClick={() => setBatchToDelete(activeBatch)}
-                          title="Excluir Levantamento"
-                        >
-                          <FaTrashAlt />
-                        </Button>
+                        {isAdmin && (
+                          <Button 
+                            variant="outline-danger" 
+                            size="sm" 
+                            onClick={() => setBatchToDelete(activeBatch)}
+                            title="Excluir Levantamento"
+                          >
+                            <FaTrashAlt />
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>
@@ -1409,7 +1414,7 @@ const BibliotecaView: React.FC = () => {
                               >
                                 <FaDownload className="me-1" style={{ color: '#10b981' }} /> Baixar
                               </Button>
-                              {!activeBatch.id.startsWith('ortho-') && (
+                              {isAdmin && !activeBatch.id.startsWith('ortho-') && (
                                 <Button 
                                   variant="outline-danger" 
                                   size="sm" 
@@ -1493,13 +1498,15 @@ const BibliotecaView: React.FC = () => {
                             >
                               <FaDownload className="me-1" style={{ color: '#10b981' }} /> Baixar
                             </Button>
-                            <Button 
-                              variant="outline-danger" 
-                              size="sm" 
-                              onClick={() => setExtraToDelete(file)}
-                            >
-                              <FaTrashAlt />
-                            </Button>
+                            {isAdmin && (
+                              <Button 
+                                variant="outline-danger" 
+                                size="sm" 
+                                onClick={() => setExtraToDelete(file)}
+                              >
+                                <FaTrashAlt />
+                              </Button>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -1969,7 +1976,7 @@ const BibliotecaView: React.FC = () => {
                   <button className="lightbox-btn" onClick={() => handleDownloadFile(filteredPhotos[lightboxIndex].url, filteredPhotos[lightboxIndex].originalName)}>
                     <FaDownload style={{ color: '#10b981' }} />
                   </button>
-                  {activeInspection?.isPast && (
+                  {isAdmin && activeInspection?.isPast && (
                     <button className="lightbox-btn delete" onClick={() => setImageToDelete(filteredPhotos[lightboxIndex])}>
                       <FaTrashAlt />
                     </button>

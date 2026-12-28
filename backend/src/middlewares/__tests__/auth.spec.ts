@@ -103,9 +103,14 @@ describe('Auth Middleware (authenticateToken & authorizeRole)', () => {
     expect(next).toHaveBeenCalledTimes(1);
   });
 
-  it('authorizeRole deve permitir a continuidade da requisição', () => {
-    const middleware = authorizeRole(['admin']);
-    middleware(req as AuthRequest, res as Response, next);
+  it('authorizeRole deve liberar apenas os papéis permitidos', () => {
+    authorizeRole(['admin'])({ ...req, userRole: 'admin' } as AuthRequest, res as Response, next);
     expect(next).toHaveBeenCalledTimes(1);
+
+    authorizeRole(['admin'])({ ...req, userRole: 'user' } as AuthRequest, res as Response, next);
+    authorizeRole(['admin'])(req as AuthRequest, res as Response, next);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(res.status).toHaveBeenCalledTimes(2);
+    expect(res.status).toHaveBeenCalledWith(403);
   });
 });

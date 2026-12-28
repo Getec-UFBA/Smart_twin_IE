@@ -2,11 +2,26 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    match /{allPaths=**} {
-      // Permite leitura pública de imagens e relatórios gerados
-      allow read: if true;
-      // Permite upload e modificação apenas para usuários autenticados
-      allow write: if request.auth != null;
+
+    // Arquivos de projetos e capas: usuários autenticados leem e enviam arquivos novos.
+    // Listar, sobrescrever e excluir só é possível pela API (Admin SDK).
+    // "resource == null" é necessário: "create" sozinho aceita envio por cima de arquivo existente.
+    match /projects/{allPaths=**} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && resource == null;
+    }
+    match /library/covers/{fileName} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && resource == null;
+    }
+
+    // Avatar: cada usuário altera apenas a própria pasta.
+    match /avatars/{userId}/{fileName} {
+      allow get: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
     }
   }
 }

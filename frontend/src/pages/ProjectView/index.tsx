@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
 import { Row, Col, Card, Button, Form, Modal, Alert, Badge, ProgressBar } from 'react-bootstrap';
 import './style.css';
 import path from 'path-browserify';
@@ -31,6 +32,8 @@ const isInspectionFuture = (dateStr?: string) => {
 
 const ProjectView: React.FC = () => {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const { id } = useParams<{ id: string }>();
   const [project, setProject] = useState<IProject | null>(null);
   const [loading, setLoading] = useState(true);
@@ -640,9 +643,11 @@ const ProjectView: React.FC = () => {
                 >
                   <FaHammer /> {t('project_view.maintenance', 'Manutenção')}
                 </Button>
-                <Button variant="outline-danger" onClick={() => handleDeleteInspection(activeInspection.id)} title={t('project_view.delete_insp', 'Excluir Inspeção')}>
-                  <FaTrash />
-                </Button>
+                {isAdmin && (
+                  <Button variant="outline-danger" onClick={() => handleDeleteInspection(activeInspection.id)} title={t('project_view.delete_insp', 'Excluir Inspeção')}>
+                    <FaTrash />
+                  </Button>
+                )}
               </div>
             </div>
 

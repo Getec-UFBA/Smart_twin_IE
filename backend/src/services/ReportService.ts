@@ -5,6 +5,7 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { pathToFileURL } from 'url';
+import { aiServiceHeaders } from '../config/serviceAuth';
 import { IProject, IInspection, IDetection, IImage, IOrthoResult, IGeoDetection } from '../models/IProject';
 
 interface ClassInfo {
@@ -85,6 +86,7 @@ class ReportService {
         const response = await axios.post(`${this.pythonServiceUrl}/generate-pdf`, {
           html: htmlContent
         }, {
+          headers: aiServiceHeaders(),
           responseType: 'arraybuffer',
           timeout: 240000,
           maxContentLength: 100 * 1024 * 1024,

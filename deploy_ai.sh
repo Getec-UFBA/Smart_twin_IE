@@ -22,6 +22,7 @@ gcloud run deploy ai-service \
   --cpu 4 \
   --timeout 900 \
   --concurrency 1 \
+  --set-secrets AI_SERVICE_TOKEN=AI_SERVICE_TOKEN:latest \
   --project "$PROJECT_ID"
 
 echo "=========================================="

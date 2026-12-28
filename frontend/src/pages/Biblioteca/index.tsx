@@ -26,6 +26,7 @@ import './style.css';
 const Biblioteca: React.FC = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const navigate = useNavigate();
 
   const [projects, setProjects] = useState<IProject[]>([]);
@@ -410,18 +411,20 @@ const Biblioteca: React.FC = () => {
                           >
                             <FaEdit />
                           </Button>
-                          <Button 
-                            variant="outline-danger" 
-                            className="d-flex align-items-center justify-content-center px-3"
-                            title="Excluir Edificação"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setProjectToDelete(project);
-                              setShowDeleteModal(true);
-                            }}
-                          >
-                            <FaTrashAlt />
-                          </Button>
+                          {isAdmin && (
+                            <Button 
+                              variant="outline-danger" 
+                              className="d-flex align-items-center justify-content-center px-3"
+                              title="Excluir Edificação"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setProjectToDelete(project);
+                                setShowDeleteModal(true);
+                              }}
+                            >
+                              <FaTrashAlt />
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </Card.Body>

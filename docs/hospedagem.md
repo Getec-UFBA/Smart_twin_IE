@@ -196,10 +196,19 @@ Essas credenciais são **confidenciais** e nunca devem ser enviadas para o Git:
 | `FIREBASE_STORAGE_BUCKET`| Bucket do Cloud Storage | Firebase Console > Storage |
 | `JWT_SECRET` | Chave criptográfica para tokens internos | String segura aleatória |
 | `PYTHON_SERVICE_URL` | URL do microserviço de IA | Saída do comando `gcloud run deploy ai-service` |
+| `AI_SERVICE_TOKEN` | Chave compartilhada entre o backend e a IA (obrigatória no deploy) | `openssl rand -hex 32` |
 
 ### 3.3. Google Cloud Secret Manager
 Em produção, as Cloud Functions não lêem o arquivo `.env` físico. O script `deploy_fix.sh` envia essas variáveis para o **Cloud Secret Manager** do Google Cloud:
-* `PROJECT_ID_FB`, `CLIENT_EMAIL_FB`, `PRIVATE_KEY_FB`, `STORAGE_BUCKET_FB`, `JWT_SECRET_FB`, `PYTHON_SERVICE_URL`.
+* `PROJECT_ID_FB`, `CLIENT_EMAIL_FB`, `PRIVATE_KEY_FB`, `STORAGE_BUCKET_FB`, `JWT_SECRET_FB`, `PYTHON_SERVICE_URL`, `AI_SERVICE_TOKEN`.
+
+O serviço de IA lê o mesmo segredo `AI_SERVICE_TOKEN` e recusa requisições sem ele. Antes do primeiro `./deploy_ai.sh`, o segredo precisa existir (criado pelo `deploy_fix.sh`) e a conta de serviço do Cloud Run precisa poder lê-lo:
+```bash
+gcloud secrets add-iam-policy-binding AI_SERVICE_TOKEN \
+  --member="serviceAccount:NUMERO-DO-PROJETO-compute@developer.gserviceaccount.com" \
+  --role="roles/secretmanager.secretAccessor"
+```
+Ao ativar ou trocar essa chave, publique o backend e a IA em sequência: entre um deploy e outro, o processamento pode falhar.
 
 ---
 
@@ -318,6 +327,7 @@ Este método lê a pasta `ai-service/`, envia o código para o **Google Cloud Bu
      --cpu 2 \
      --timeout 900 \
      --concurrency 1 \
+     --set-secrets AI_SERVICE_TOKEN=AI_SERVICE_TOKEN:latest \
      --min-instances 0 \
      --max-instances 3 \
      --execution-environment gen2 \
@@ -344,7 +354,8 @@ Este método lê a pasta `ai-service/`, envia o código para o **Google Cloud Bu
      `gcr.io/ID-DO-NOVO-PROJETO/ai-service:latest`
    - **Nome do serviço:** `ai-service`
    - **Região:** `us-central1`
-   - Na seção **Autenticação**, marque: **Permitir invocações não autenticadas** (para que o backend Node.js possa chamar a API da IA).
+   - Na seção **Autenticação**, marque: **Permitir invocações não autenticadas** (para que o backend Node.js possa chamar a API da IA; o acesso é protegido pelo `AI_SERVICE_TOKEN`).
+   - Em **Variáveis e secrets**, exponha o secret `AI_SERVICE_TOKEN` como variável de ambiente de mesmo nome.
    - Abra a aba sanfona **Contêiner, Volumes, Rede, Segurança**:
      - **Capacidade de memória:** Selecione **`8 GiB`**.
      - **CPU:** Selecione **`2 vCPUs`** (ou `4 vCPUs`).
@@ -439,6 +450,7 @@ Para desenvolvedores que alterarem apenas partes isoladas do projeto:
     --cpu 4 \
     --timeout 900 \
     --concurrency 1 \
+    --set-secrets AI_SERVICE_TOKEN=AI_SERVICE_TOKEN:latest \
     --project smart-twins-ie
   ```
 
@@ -451,7 +463,7 @@ Para desenvolvedores que alterarem apenas partes isoladas do projeto:
 
 | Sintoma / Erro | Causa Provável | Ação de Correção |
 | :--- | :--- | :--- |
-| `FirebaseError: Missing or insufficient permissions` | Regras do Firestore bloqueadas em modo padrão (`if false`). | Publicar regra liberando `allow read, write: if request.auth != null;` na aba Regras do Firestore. |
+| `FirebaseError: Missing or insufficient permissions` | Código do navegador acessando o Firestore diretamente, o que as regras bloqueiam de propósito. | Fazer o acesso pela API. **Não** liberar `allow read, write` para todos os usuários autenticados. |
 | Usuário faz login mas não tem acesso ou é deslogado | Falta documento do usuário na coleção `users` com `role: 'admin'`. | Criar o documento na coleção `users` com o UID do usuário no Firestore. |
 | Erro 404 ao enviar fotos ou criar projeto | Cloud Storage não foi ativado no Firebase Console. | Acessar a aba Storage no Firebase Console e clicar em "Começar" (requer plano Blaze). |
 | Processamento de ortofoto trava ou falha sem erro claro | Container do Cloud Run caiu por falta de memória (OOM). | Aumentar memória da IA para **8 GiB** e garantir que concorrência esteja em **1**. |

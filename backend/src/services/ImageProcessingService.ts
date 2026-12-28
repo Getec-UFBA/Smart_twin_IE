@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import fs from 'fs/promises';
 import fsSync from 'fs';
 import path from 'path';
+import { aiServiceHeaders } from '../config/serviceAuth';
 
 interface IDetection {
   class_name: string;
@@ -46,8 +47,17 @@ class ImageProcessingService {
 
   public async downloadFile(fileUrl: string): Promise<Buffer> {
     try {
-      const response = await axios.get(`${this.pythonServiceUrl}${fileUrl}`, {
+      // O caminho vem do callback: só aceita arquivos de /outputs/ do próprio serviço de IA
+      const base = new URL(this.pythonServiceUrl);
+      const target = new URL(fileUrl, base);
+      if (target.origin !== base.origin || !target.pathname.startsWith('/outputs/')) {
+        throw new Error('Caminho de arquivo fora do serviço de IA.');
+      }
+
+      const response = await axios.get(target.href, {
         responseType: 'arraybuffer',
+        headers: aiServiceHeaders(),
+        maxRedirects: 0,
       });
       return Buffer.from(response.data);
     } catch (error) {
@@ -100,6 +110,7 @@ class ImageProcessingService {
       const response = await axios.post<IProcessImageResponse>(`${this.pythonServiceUrl}/process-image/`, formData, {
         headers: {
           ...formData.getHeaders(),
+          ...aiServiceHeaders(),
         },
         timeout: 120000,
       });
@@ -121,7 +132,7 @@ class ImageProcessingService {
     }
   }
 
-  public async processOrtho(orthoPath: string, projectId: string, inspectionId: string, callbackUrl?: string): Promise<{ message: string; request_id: string }> {
+  public async processOrtho(orthoPath: string, projectId: string, inspectionId: string, callbackUrl?: string, callbackToken?: string): Promise<{ message: string; request_id: string }> {
     console.log(`[ImageProcessingService] Iniciando envio de ortomosaico para IA: ${path.basename(orthoPath)}`);
     console.log(`[ImageProcessingService] URL da IA: ${this.pythonServiceUrl.substring(0, 20)}...`);
     
@@ -138,6 +149,7 @@ class ImageProcessingService {
       formData.append('inspectionId', inspectionId);
       if (callbackUrl) {
         formData.append('callbackUrl', callbackUrl);
+        if (callbackToken) formData.append('callbackToken', callbackToken);
         console.log(`[ImageProcessingService] Callback configurado: ${callbackUrl}`);
       }
 
@@ -145,6 +157,7 @@ class ImageProcessingService {
       const response = await axios.post(`${this.pythonServiceUrl}/process-ortho/`, formData, {
         headers: {
           ...formData.getHeaders(),
+          ...aiServiceHeaders(),
         },
         maxContentLength: Infinity,
         maxBodyLength: Infinity,
@@ -177,7 +190,7 @@ class ImageProcessingService {
 
   public async switchModel(modelName: 'best' | 'last'): Promise<string> {
     try {
-      const response = await axios.get(`${this.pythonServiceUrl}/switch-model/${modelName}`);
+      const response = await axios.get(`${this.pythonServiceUrl}/switch-model/${modelName}`, { headers: aiServiceHeaders() });
       return response.data.message;
     } catch (error) {
       console.error('Error switching model with Python service:', error);

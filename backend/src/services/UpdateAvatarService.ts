@@ -24,10 +24,12 @@ class UpdateAvatarService {
         // Extrai o caminho relativo do arquivo no bucket da URL
         const parts = user.avatarUrl.split(`${this.bucket.name}/`);
         if (parts.length > 1) {
-          const fileName = parts[1].split('?')[0]; // Remove query params se houver
-          const file = this.bucket.file(decodeURIComponent(fileName));
-          
-          const [exists] = await file.exists();
+          const fileName = decodeURIComponent(parts[1].split('?')[0]); // Remove query params se houver
+          const file = this.bucket.file(fileName);
+
+          // avatarUrl é informado pelo usuário: só apaga arquivos da pasta dele
+          const isOwnAvatar = fileName.startsWith(`avatars/${userId}/`);
+          const [exists] = isOwnAvatar ? await file.exists() : [false];
           if (exists) {
             await file.delete();
             console.log(`Avatar antigo deletado: ${fileName}`);

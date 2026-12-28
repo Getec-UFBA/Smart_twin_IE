@@ -273,7 +273,7 @@ const Projetos: React.FC = () => {
                     >
                       {t('projects.open_project')}
                     </Button>
-                    {user && (
+                    {user?.role === 'admin' && (
                       <Button 
                         variant="outline-danger" 
                         onClick={() => {

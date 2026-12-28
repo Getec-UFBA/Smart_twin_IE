@@ -1,8 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
 import { auth, db } from '../config/firebase';
+import { isValidCallbackToken } from '../config/serviceAuth';
 
 export interface AuthRequest extends Request {
   userId?: string;
+  userEmail?: string;
   userRole?: 'admin' | 'user';
 }
 
@@ -15,6 +17,7 @@ export const authenticateToken = async (req: AuthRequest, res: Response, next: N
   try {
     const decodedToken = await auth.verifyIdToken(token);
     req.userId = decodedToken.uid;
+    req.userEmail = decodedToken.email;
     
     // 1. Verifica se a role já veio nos custom claims do token
     let role = (decodedToken as any).role as 'admin' | 'user' | undefined;
@@ -49,9 +52,21 @@ export const authenticateToken = async (req: AuthRequest, res: Response, next: N
   }
 };
 
-export const authorizeRole = (_roles: Array<'admin' | 'user'>) => {
-  return (_req: AuthRequest, _res: Response, next: NextFunction) => {
-    // Branch sem controle de acesso: qualquer usuário autenticado pode acessar
+export const authorizeRole = (roles: Array<'admin' | 'user'>) => {
+  return (req: AuthRequest, res: Response, next: NextFunction) => {
+    if (!req.userRole || !roles.includes(req.userRole)) {
+      const error = 'Você não tem permissão para realizar esta ação.';
+      return res.status(403).json({ error, message: error });
+    }
     return next();
   };
+};
+
+/** Aceita apenas callbacks da IA assinados para o projeto e a inspeção informados. */
+export const authenticateAiCallback = (req: Request, res: Response, next: NextFunction) => {
+  const { projectId, inspectionId } = req.body || {};
+  if (!isValidCallbackToken(req.headers['x-callback-token'], projectId, inspectionId)) {
+    return res.status(401).json({ error: 'Callback não autorizado.' });
+  }
+  return next();
 };
