@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { createUserWithEmailAndPassword, signOut } from 'firebase/auth';
-import { auth } from '../../config/firebase';
+import { getSignUpAuth } from '../../config/firebase';
+import { useAuth } from '../../contexts/AuthContext';
 import api from '../../services/api';
 import PasswordInput from '../../components/PasswordInput';
 import { FaUser, FaEnvelope, FaBuilding, FaUserPlus, FaExclamationCircle } from 'react-icons/fa';
@@ -18,6 +19,7 @@ const RegisterUser: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { user: currentUser } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,9 +33,10 @@ const RegisterUser: React.FC = () => {
 
     setLoading(true);
     const cleanEmail = email.trim().toLowerCase();
+    const signUpAuth = getSignUpAuth();
     try {
       // 1. Tenta criar o usuário no Firebase Auth
-      const userCredential = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+      const userCredential = await createUserWithEmailAndPassword(signUpAuth, cleanEmail, password);
       const user = userCredential.user;
 
       // 2. Chama o backend para validar autorização e salvar dados no Firestore com a role definida
@@ -42,13 +45,18 @@ const RegisterUser: React.FC = () => {
         await api.post('/users', {
           name: name.trim(),
           company: company.trim(),
-        });
-        
-        // 3. Desconecta o usuário do Firebase Auth para que no login a sessão carregue completa
-        await signOut(auth);
+        }, { headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
 
-        alert('Cadastro realizado com sucesso! Faça login para acessar o sistema.');
-        navigate('/login');
+        // 3. Encerra só a sessão de cadastro
+        await signOut(signUpAuth);
+
+        if (currentUser) {
+          alert('Usuário cadastrado com sucesso!');
+          navigate('/usuarios');
+        } else {
+          alert('Cadastro realizado com sucesso! Faça login para acessar o sistema.');
+          navigate('/login');
+        }
       } catch (backendError: any) {
         // Se o backend falhar, removemos o usuário do Auth para não ficar sujo
         await user.delete();

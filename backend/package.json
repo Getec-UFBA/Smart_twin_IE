@@ -6,6 +6,7 @@
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "test": "tsc --noEmit && vitest run",
     "test:unit": "vitest run",
+    "test:emulator": "vitest run --config vitest.emulator.config.mjs",
     "build": "tsc",
     "serve": "npm run build && firebase serve --only functions",
     "shell": "npm run build && firebase functions:shell",
@@ -31,8 +32,8 @@
     "firebase-functions": "^7.2.5",
     "form-data": "^4.0.5",
     "multer": "^2.0.2",
-    "puppeteer": "^24.37.2",
-    "sharp": "^0.34.5",
+    "puppeteer": "^26.3.0",
+    "sharp": "^0.35.6",
     "uuid": "^13.0.0"
   },
   "devDependencies": {

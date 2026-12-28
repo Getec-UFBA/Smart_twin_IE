@@ -14,7 +14,7 @@ const api = axios.create({
 
 // O token do Firebase expira em 1 hora. getIdToken() devolve o atual e o renova quando necessário.
 api.interceptors.request.use(async config => {
-  if (auth.currentUser) {
+  if (auth.currentUser && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${await auth.currentUser.getIdToken()}`;
   }
   return config;

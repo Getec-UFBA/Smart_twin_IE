@@ -1,9 +1,12 @@
 {
-  "dependencies": {
-    "path-browserify": "^1.0.1",
-    "puppeteer": "^24.37.2"
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:rules": "node --test tests/firebase-rules.test.mjs",
+    "test:emulators": "firebase emulators:exec --only firestore,storage --project demo-smart-twin \"npm run test:rules && npm --prefix backend run test:emulator\""
   },
   "devDependencies": {
-    "@types/path-browserify": "^1.0.3"
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.5.1"
   }
 }

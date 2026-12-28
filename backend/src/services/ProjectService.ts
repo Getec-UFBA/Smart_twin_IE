@@ -135,6 +135,25 @@ class ProjectService {
     return updatedProject;
   }
 
+  private modifyInspection(
+    projectId: string,
+    inspectionId: string,
+    change: (inspection: IInspection) => IInspection
+  ): Promise<IProject> {
+    return this.projectRepository.modify(projectId, project => ({
+      inspections: (project.inspections || []).map(i => (i.id === inspectionId ? change(i) : i)),
+    }));
+  }
+
+  private modifyBatches(
+    projectId: string,
+    change: (batches: IPhotogrammetryBatch[]) => IPhotogrammetryBatch[]
+  ): Promise<IProject> {
+    return this.projectRepository.modify(projectId, project => ({
+      photogrammetryProducts: change(project.photogrammetryProducts || []),
+    }));
+  }
+
   public async createInspection({
     projectId,
     inspectionType,
@@ -143,16 +162,6 @@ class ProjectService {
     inspectionResponsible,
     isPast,
   }: ICreateInspectionRequest): Promise<IInspection> {
-    const project = await this.projectRepository.findById(projectId);
-
-    if (!project) {
-      throw new Error('Projeto não encontrado.');
-    }
-
-    if (project.inspections?.some(inspection => inspection.inspectionObjective === inspectionObjective)) {
-      throw new Error(`A inspeção com objetivo "${inspectionObjective}" já existe.`);
-    }
-
     const newInspection: IInspection = {
       id: uuidv4(),
       inspectionType,
@@ -163,20 +172,18 @@ class ProjectService {
       isPast: isPast || false,
     };
 
-    const updatedInspections = project.inspections ? [...project.inspections, newInspection] : [newInspection];
-
-    await this.projectRepository.update(projectId, { inspections: updatedInspections });
+    await this.projectRepository.modify(projectId, project => {
+      const inspections = project.inspections || [];
+      if (inspections.some(inspection => inspection.inspectionObjective === inspectionObjective)) {
+        throw new Error(`A inspeção com objetivo "${inspectionObjective}" já existe.`);
+      }
+      return { inspections: [...inspections, newInspection] };
+    });
 
     return newInspection;
   }
 
   public async addImagesToInspection({ projectId, inspectionId, images }: { projectId: string; inspectionId: string; images: IImage[] }): Promise<IProject> {
-    const project = await this.projectRepository.findById(projectId);
-
-    if (!project) {
-      throw new Error('Projeto não encontrado.');
-    }
-
     // Garante que todas as detecções tenham ID e status inicial
     const imagesWithIds = images.map(img => ({
       ...img,
@@ -187,32 +194,13 @@ class ProjectService {
       }))
     }));
 
-    const updatedInspections = project.inspections?.map(inspection => {
-      if (inspection.id === inspectionId) {
-        return {
-          ...inspection,
-          images: [...inspection.images, ...imagesWithIds],
-        };
-      }
-      return inspection;
-    }) || [];
-
-    const updatedProject = await this.projectRepository.update(projectId, { inspections: updatedInspections });
-
-    if (!updatedProject) {
-      throw new Error('Falha ao adicionar imagens à inspeção.');
-    }
-
-    return updatedProject;
+    return this.modifyInspection(projectId, inspectionId, inspection => ({
+      ...inspection,
+      images: [...(inspection.images || []), ...imagesWithIds],
+    }));
   }
 
   public async addOrthoResultsToInspection({ projectId, inspectionId, orthoResults }: { projectId: string; inspectionId: string; orthoResults: IOrthoResult[] }): Promise<IProject> {
-    const project = await this.projectRepository.findById(projectId);
-
-    if (!project) {
-      throw new Error('Projeto não encontrado.');
-    }
-
     // Garante que todas as detecções tenham ID e status inicial
     const orthoWithIds = orthoResults.map(ortho => ({
       ...ortho,
@@ -223,23 +211,10 @@ class ProjectService {
       }))
     }));
 
-    const updatedInspections = project.inspections?.map(inspection => {
-      if (inspection.id === inspectionId) {
-        return {
-          ...inspection,
-          orthoResults: [...(inspection.orthoResults || []), ...orthoWithIds],
-        };
-      }
-      return inspection;
-    }) || [];
-
-    const updatedProject = await this.projectRepository.update(projectId, { inspections: updatedInspections });
-
-    if (!updatedProject) {
-      throw new Error('Falha ao adicionar resultados de ortomosaico à inspeção.');
-    }
-
-    return updatedProject;
+    return this.modifyInspection(projectId, inspectionId, inspection => ({
+      ...inspection,
+      orthoResults: [...(inspection.orthoResults || []), ...orthoWithIds],
+    }));
   }
 
   public async updateDetectionMaintenance({
@@ -261,60 +236,16 @@ class ProjectService {
     maintenanceCost?: number;
     status: 'pending' | 'resolved';
   }): Promise<IProject> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
+    const applyMaintenance = <T extends { id: string }>(det: T): T =>
+      detectionIds.includes(det.id)
+        ? { ...det, maintenanceAt, maintenanceResponsible, maintenanceNotes, maintenanceCost, status }
+        : det;
 
-    const updatedInspections = project.inspections?.map(inspection => {
-      if (inspection.id === inspectionId) {
-        // Atualiza em imagens
-        const updatedImages = inspection.images.map(img => ({
-          ...img,
-          detections: img.detections?.map(det => {
-            if (detectionIds.includes(det.id)) {
-              return { 
-                ...det, 
-                maintenanceAt, 
-                maintenanceResponsible, 
-                maintenanceNotes,
-                maintenanceCost,
-                status 
-              };
-            }
-            return det;
-          })
-        }));
-
-        // Atualiza em OrtoResults
-        const updatedOrthoResults = inspection.orthoResults?.map(ortho => ({
-          ...ortho,
-          detections: ortho.detections.map(det => {
-            if (detectionIds.includes(det.id)) {
-              return { 
-                ...det, 
-                maintenanceAt, 
-                maintenanceResponsible, 
-                maintenanceNotes,
-                maintenanceCost,
-                status 
-              };
-            }
-            return det;
-          })
-        }));
-
-        return {
-          ...inspection,
-          images: updatedImages,
-          orthoResults: updatedOrthoResults
-        };
-      }
-      return inspection;
-    });
-
-    const updatedProject = await this.projectRepository.update(projectId, { inspections: updatedInspections });
-    if (!updatedProject) throw new Error('Falha ao atualizar manutenção das detecções.');
-
-    return updatedProject;
+    return this.modifyInspection(projectId, inspectionId, inspection => ({
+      ...inspection,
+      images: inspection.images.map(img => ({ ...img, detections: img.detections?.map(applyMaintenance) })),
+      orthoResults: inspection.orthoResults?.map(ortho => ({ ...ortho, detections: ortho.detections.map(applyMaintenance) })),
+    }));
   }
 
   public async saveImageToInspection({
@@ -434,36 +365,21 @@ class ProjectService {
       inspectionResponsible?: string;
     }
   ): Promise<IProject> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
-
-    const updatedInspections = project.inspections?.map(inspection => {
-      if (inspection.id === inspectionId) {
-        return {
-          ...inspection,
-          ...(data.inspectionObjective !== undefined && { inspectionObjective: data.inspectionObjective }),
-          ...(data.inspectionType !== undefined && { inspectionType: data.inspectionType }),
-          ...(data.inspectionDate !== undefined && { inspectionDate: data.inspectionDate }),
-          ...(data.inspectionResponsible !== undefined && { inspectionResponsible: data.inspectionResponsible }),
-        };
-      }
-      return inspection;
-    }) || [];
-
-    const updatedProject = await this.projectRepository.update(projectId, { inspections: updatedInspections });
-    return updatedProject!;
+    return this.modifyInspection(projectId, inspectionId, inspection => ({
+      ...inspection,
+      ...(data.inspectionObjective !== undefined && { inspectionObjective: data.inspectionObjective }),
+      ...(data.inspectionType !== undefined && { inspectionType: data.inspectionType }),
+      ...(data.inspectionDate !== undefined && { inspectionDate: data.inspectionDate }),
+      ...(data.inspectionResponsible !== undefined && { inspectionResponsible: data.inspectionResponsible }),
+    }));
   }
 
   public async deleteInspection(projectId: string, inspectionId: string): Promise<void> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
-
-    const inspection = project.inspections?.find(i => i.id === inspectionId);
-    if (!inspection) throw new Error('Inspeção não encontrada.');
-
-    // Remove do array
-    const updatedInspections = project.inspections?.filter(i => i.id !== inspectionId) || [];
-    await this.projectRepository.update(projectId, { inspections: updatedInspections });
+    await this.projectRepository.modify(projectId, project => {
+      const inspections = project.inspections || [];
+      if (!inspections.some(i => i.id === inspectionId)) throw new Error('Inspeção não encontrada.');
+      return { inspections: inspections.filter(i => i.id !== inspectionId) };
+    });
 
     // Remove arquivos da inspeção no Storage
     await this.bucket.deleteFiles({
@@ -472,28 +388,20 @@ class ProjectService {
   }
 
   public async deleteImageFromInspection(projectId: string, inspectionId: string, imageName: string): Promise<void> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
-
-    const inspection = project.inspections?.find(i => i.id === inspectionId);
-    if (!inspection) throw new Error('Inspeção não encontrada.');
-
     const decodedName = decodeURIComponent(imageName);
-    // Filtra o array
-    const updatedImages = inspection.images.filter(img => {
-      const urlMatches = img.url.includes(imageName) || img.url.includes(decodedName);
-      const nameMatches = img.originalName && (img.originalName === imageName || img.originalName === decodedName);
-      return !urlMatches && !nameMatches;
-    });
-    
-    const updatedInspections = project.inspections?.map(i => {
-      if (i.id === inspectionId) {
-        return { ...i, images: updatedImages };
-      }
-      return i;
-    }) || [];
 
-    await this.projectRepository.update(projectId, { inspections: updatedInspections });
+    await this.projectRepository.modify(projectId, project => {
+      const inspections = project.inspections || [];
+      if (!inspections.some(i => i.id === inspectionId)) throw new Error('Inspeção não encontrada.');
+
+      const isTarget = (img: IImage) =>
+        img.url.includes(imageName) || img.url.includes(decodedName) ||
+        img.originalName === imageName || img.originalName === decodedName;
+
+      return {
+        inspections: inspections.map(i => (i.id === inspectionId ? { ...i, images: i.images.filter(img => !isTarget(img)) } : i)),
+      };
+    });
 
     // Apaga o arquivo no Storage
     const storagePath = `projects/${projectId}/inspections/${inspectionId}/images/${imageName}`;
@@ -501,23 +409,17 @@ class ProjectService {
   }
 
   public async deleteOrthoFromInspection(projectId: string, inspectionId: string, orthoName: string): Promise<void> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
-
-    const inspection = project.inspections?.find(i => i.id === inspectionId);
-    if (!inspection || !inspection.orthoResults) throw new Error('Inspeção ou resultados não encontrados.');
-
-    // Filtra o array
-    const updatedOrthoResults = inspection.orthoResults.filter(o => !o.url.includes(orthoName));
-    
-    const updatedInspections = project.inspections?.map(i => {
-      if (i.id === inspectionId) {
-        return { ...i, orthoResults: updatedOrthoResults };
+    await this.projectRepository.modify(projectId, project => {
+      const inspections = project.inspections || [];
+      if (!inspections.find(i => i.id === inspectionId)?.orthoResults) {
+        throw new Error('Inspeção ou resultados não encontrados.');
       }
-      return i;
-    }) || [];
-
-    await this.projectRepository.update(projectId, { inspections: updatedInspections });
+      return {
+        inspections: inspections.map(i =>
+          i.id === inspectionId ? { ...i, orthoResults: i.orthoResults?.filter(o => !o.url.includes(orthoName)) } : i
+        ),
+      };
+    });
 
     // Apaga os arquivos físicos (GeoTIFF e Preview)
     const storagePath = `projects/${projectId}/inspections/${inspectionId}/ortho/${orthoName}`;
@@ -530,129 +432,61 @@ class ProjectService {
   }
 
   public async updateInspectionOrthoStatus(projectId: string, inspectionId: string, status: string | null): Promise<void> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) return;
-
-    const updatedInspections = project.inspections?.map(i => {
-      if (i.id === inspectionId) {
-        return { ...i, orthoStatus: status };
-      }
-      return i;
-    });
-
-    await this.projectRepository.update(projectId, { inspections: updatedInspections });
+    await this.modifyInspection(projectId, inspectionId, inspection => ({ ...inspection, orthoStatus: status }));
   }
 
   // --- BIBLIOTECA: PROJETOS CAD ---
   public async addCadFile(projectId: string, file: ILibraryFile): Promise<IProject> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
-
-    const cadFiles = project.cadFiles ? [...project.cadFiles, file] : [file];
-    const updated = await this.projectRepository.update(projectId, { cadFiles });
-    return updated!;
+    return this.projectRepository.modify(projectId, project => ({ cadFiles: [...(project.cadFiles || []), file] }));
   }
 
   public async deleteCadFile(projectId: string, fileId: string): Promise<IProject> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
-
-    const cadFiles = project.cadFiles?.filter(f => f.id !== fileId) || [];
-    const updated = await this.projectRepository.update(projectId, { cadFiles });
-    return updated!;
+    return this.projectRepository.modify(projectId, project => ({
+      cadFiles: (project.cadFiles || []).filter(f => f.id !== fileId),
+    }));
   }
 
   // --- BIBLIOTECA: PROJETOS BIM ---
   public async addBimFile(projectId: string, file: ILibraryFile): Promise<IProject> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
-
-    const bimFiles = project.bimFiles ? [...project.bimFiles, file] : [file];
-    const updated = await this.projectRepository.update(projectId, { bimFiles });
-    return updated!;
+    return this.projectRepository.modify(projectId, project => ({ bimFiles: [...(project.bimFiles || []), file] }));
   }
 
   public async deleteBimFile(projectId: string, fileId: string): Promise<IProject> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
-
-    const bimFiles = project.bimFiles?.filter(f => f.id !== fileId) || [];
-    const updated = await this.projectRepository.update(projectId, { bimFiles });
-    return updated!;
+    return this.projectRepository.modify(projectId, project => ({
+      bimFiles: (project.bimFiles || []).filter(f => f.id !== fileId),
+    }));
   }
 
   // --- BIBLIOTECA: DOCUMENTOS EXTRA ---
   public async addExtraFile(projectId: string, file: ILibraryFile): Promise<IProject> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
-
-    const extraFiles = project.extraFiles ? [...project.extraFiles, file] : [file];
-    const updated = await this.projectRepository.update(projectId, { extraFiles });
-    return updated!;
+    return this.projectRepository.modify(projectId, project => ({ extraFiles: [...(project.extraFiles || []), file] }));
   }
 
   public async deleteExtraFile(projectId: string, fileId: string): Promise<IProject> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
-
-    const extraFiles = project.extraFiles?.filter(f => f.id !== fileId) || [];
-    const updated = await this.projectRepository.update(projectId, { extraFiles });
-    return updated!;
+    return this.projectRepository.modify(projectId, project => ({
+      extraFiles: (project.extraFiles || []).filter(f => f.id !== fileId),
+    }));
   }
 
   // --- BIBLIOTECA: PRODUTOS FOTOGRAMÉTRICOS (SEPARADOS POR DATA) ---
   public async createPhotogrammetryBatch(projectId: string, batch: IPhotogrammetryBatch): Promise<IProject> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
-
-    const batches = project.photogrammetryProducts ? [...project.photogrammetryProducts, batch] : [batch];
-    const updated = await this.projectRepository.update(projectId, { photogrammetryProducts: batches });
-    return updated!;
+    return this.modifyBatches(projectId, batches => [...batches, batch]);
   }
 
   public async addFilesToPhotogrammetryBatch(projectId: string, batchId: string, files: ILibraryFile[]): Promise<IProject> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
-
-    const batches = project.photogrammetryProducts?.map(b => {
-      if (b.id === batchId) {
-        return {
-          ...b,
-          files: [...(b.files || []), ...files]
-        };
-      }
-      return b;
-    }) || [];
-
-    const updated = await this.projectRepository.update(projectId, { photogrammetryProducts: batches });
-    return updated!;
+    return this.modifyBatches(projectId, batches =>
+      batches.map(b => (b.id === batchId ? { ...b, files: [...(b.files || []), ...files] } : b))
+    );
   }
 
   public async deletePhotogrammetryBatch(projectId: string, batchId: string): Promise<IProject> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
-
-    const batches = project.photogrammetryProducts?.filter(b => b.id !== batchId) || [];
-    const updated = await this.projectRepository.update(projectId, { photogrammetryProducts: batches });
-    return updated!;
+    return this.modifyBatches(projectId, batches => batches.filter(b => b.id !== batchId));
   }
 
   public async deletePhotogrammetryFile(projectId: string, batchId: string, fileId: string): Promise<IProject> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
-
-    const batches = project.photogrammetryProducts?.map(b => {
-      if (b.id === batchId) {
-        return {
-          ...b,
-          files: b.files.filter(f => f.id !== fileId)
-        };
-      }
-      return b;
-    }) || [];
-
-    const updated = await this.projectRepository.update(projectId, { photogrammetryProducts: batches });
-    return updated!;
+    return this.modifyBatches(projectId, batches =>
+      batches.map(b => (b.id === batchId ? { ...b, files: b.files.filter(f => f.id !== fileId) } : b))
+    );
   }
 
   public async updatePhotogrammetryBatch(
@@ -665,24 +499,15 @@ class ProjectService {
       description?: string;
     }
   ): Promise<IProject> {
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) throw new Error('Projeto não encontrado.');
-
-    const batches = project.photogrammetryProducts?.map(b => {
-      if (b.id === batchId) {
-        return {
-          ...b,
-          ...(data.title !== undefined && { title: data.title }),
-          ...(data.date !== undefined && { date: data.date }),
-          ...(data.responsible !== undefined && { responsible: data.responsible }),
-          ...(data.description !== undefined && { description: data.description }),
-        };
-      }
-      return b;
-    }) || [];
-
-    const updated = await this.projectRepository.update(projectId, { photogrammetryProducts: batches });
-    return updated!;
+    return this.modifyBatches(projectId, batches =>
+      batches.map(b => (b.id === batchId ? {
+        ...b,
+        ...(data.title !== undefined && { title: data.title }),
+        ...(data.date !== undefined && { date: data.date }),
+        ...(data.responsible !== undefined && { responsible: data.responsible }),
+        ...(data.description !== undefined && { description: data.description }),
+      } : b))
+    );
   }
 }
 

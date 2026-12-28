@@ -25,7 +25,10 @@ vi.mock('../../config/firebase', () => {
   });
   return {
     admin: { apps: [] },
-    db: { collection: (name: string) => ({ doc: (id: string) => doc(`${name}/${id}`), get: async () => ({ size: 0, docs: [] }) }) },
+    db: {
+      runTransaction: async (run: any) => run({ get: (ref: any) => ref.get(), update: (ref: any, data: any) => ref.update(data) }),
+      collection: (name: string) => ({ doc: (id: string) => doc(`${name}/${id}`), get: async () => ({ size: 0, docs: [] }) }),
+    },
     auth: {
       // O token de teste é o próprio uid; a role vem do documento do usuário.
       verifyIdToken: async (uid: string) => ({ uid, email: `${uid}@exemplo.com`, email_verified: fake.verified.has(uid) }),

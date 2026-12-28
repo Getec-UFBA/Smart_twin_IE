@@ -20,6 +20,7 @@ describe('ReportService (HTML do laudo)', () => {
     const report = html({ name: 'Prédio', builtArea: '3200', inspections: [{ id: 'i1', images: [], inspectionDate: '2026-03-12' }] });
     expect(report).toContain('3200 m²');
     expect(report).toContain('12 de março de 2026');
+    expect(report).toContain('<strong>ID:</strong> A120326<');
   });
 
   it('escapa HTML vindo de projeto, inspeção, imagem e classe', () => {

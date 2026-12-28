@@ -162,6 +162,7 @@ Opções disponíveis no script:
 * `./run_tests.sh --frontend` — Executa apenas os testes unitários da aplicação React (Vitest + Testing Library).
 * `./run_tests.sh --ai` — Executa os testes do serviço de visão computacional (Pytest).
 * `./run_tests.sh --deploy` — Valida sintaxe de scripts bash, integridade do `firebase.json` e regras de segurança (`firestore.rules` e `storage.rules`).
+* `npm install && npm run test:emulators` — Testa as regras do Firebase e as edições simultâneas no emulador (requer Java 21 e `firebase-tools`).
 * `./run_tests.sh --docker` — Valida a compilação da imagem Docker do `ai-service`.
 
 Para detalhes completos da cobertura e arquitetura da esteira de CI, consulte o manual [`docs/testes_e_ci.md`](docs/testes_e_ci.md).

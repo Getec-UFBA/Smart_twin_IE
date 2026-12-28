@@ -1,5 +1,7 @@
 # Guia de Testes Automatizados e Integração Contínua (CI/CD)
 
+> **Testes no emulador:** `npm run test:emulators`, na raiz, testa `firestore.rules` e `storage.rules` (`tests/firebase-rules.test.mjs`) e as edições simultâneas de um projeto (`backend/src/repositories/__tests__/concurrency.emulator.ts`). Não usa credenciais nem dados reais. Requer `npm install` na raiz e no backend, Java 21 e `firebase-tools`. No CI, roda no job `firebase-emulator-ci`.
+
 Este documento descreve a estratégia de testes unitários, validação de deploy, integridade Docker e o pipeline de CI via GitHub Actions implementado para a plataforma **Smart Twin IE**.
 
 ---

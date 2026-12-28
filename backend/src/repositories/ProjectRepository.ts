@@ -57,6 +57,25 @@ class ProjectRepository {
     await this.collection.doc(projectId).update(cleanedData);
     return this.findById(projectId);
   }
+
+  /**
+   * Altera um projeto a partir do seu estado atual, em uma transação.
+   * Use sempre que o novo valor depender do anterior (listas): sem isso, duas pessoas
+   * salvando ao mesmo tempo apagam as alterações uma da outra.
+   * `change` pode rodar mais de uma vez, então não deve ter efeitos colaterais.
+   */
+  public async modify(projectId: string, change: (project: IProject) => Partial<IProject>): Promise<IProject> {
+    const ref = this.collection.doc(projectId);
+    return db.runTransaction(async transaction => {
+      const doc = await transaction.get(ref);
+      if (!doc.exists) throw new Error('Projeto não encontrado.');
+
+      const project = { id: doc.id, ...doc.data() } as IProject;
+      const changes = change(project);
+      transaction.update(ref, { ...changes });
+      return { ...project, ...changes };
+    });
+  }
 }
 
 export default ProjectRepository;

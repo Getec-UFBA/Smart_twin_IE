@@ -146,10 +146,9 @@ describe('ProjectService', () => {
         inspections: [],
       };
 
-      vi.mocked(ProjectRepository.prototype.findById).mockResolvedValueOnce(existingProject as any);
-      vi.mocked(ProjectRepository.prototype.update).mockImplementation(async (_id, data) => ({
+      vi.mocked(ProjectRepository.prototype.modify).mockImplementation(async (_id, change) => ({
         ...existingProject,
-        ...data,
+        ...change(existingProject as any),
       } as any));
 
       const inspection = await projectService.createInspection({
@@ -163,7 +162,7 @@ describe('ProjectService', () => {
       expect(inspection).toHaveProperty('id');
       expect(inspection.inspectionType).toBe('Rotina');
       expect(inspection.inspectionObjective).toBe('Verificação periódica');
-      expect(ProjectRepository.prototype.update).toHaveBeenCalledTimes(1);
+      expect(ProjectRepository.prototype.modify).toHaveBeenCalledTimes(1);
     });
   });
 });

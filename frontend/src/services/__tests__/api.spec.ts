@@ -25,6 +25,13 @@ describe('Frontend API Service', () => {
     expect((await runInterceptor()).headers.Authorization).toBe('Bearer token-renovado');
   });
 
+  it('deve respeitar um token informado na própria requisição', async () => {
+    fakeAuth.currentUser = { getIdToken: async () => 'token-do-admin' };
+    const { fulfilled } = (api.interceptors.request as any).handlers[0];
+    const config = await fulfilled({ headers: { Authorization: 'Bearer token-da-conta-nova' } });
+    expect(config.headers.Authorization).toBe('Bearer token-da-conta-nova');
+  });
+
   it('não deve enviar Authorization sem usuário logado', async () => {
     expect((await runInterceptor()).headers.Authorization).toBeUndefined();
   });

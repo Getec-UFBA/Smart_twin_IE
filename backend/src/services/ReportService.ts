@@ -295,10 +295,9 @@ class ReportService {
       return dateStr;
     };
 
-    const dateFormatted = targetInspection?.inspectionDate
-      ? targetInspection.inspectionDate.split('-').reverse().join('').substring(2)
-      : '';
-    const shortId = dateFormatted && `A${dateFormatted}`;
+    // AAAA-MM-DD vira ADDMMAA
+    const [year, month, day] = (targetInspection?.inspectionDate || '').split('-');
+    const shortId = day ? `A${day}${month}${year.slice(-2)}` : '';
     const inspectionDateFormatted = formatDatePt(targetInspection?.inspectionDate);
 
     const isFacade = project.type?.toLowerCase().includes('fachada') || 
