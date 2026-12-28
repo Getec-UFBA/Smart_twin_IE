@@ -118,6 +118,8 @@
     "modal_insp_responsible": "Responsável Técnico",
     "modal_insp_responsible_placeholder": "Nome do Engenheiro",
     "modal_insp_create": "Criar Agora",
+    "upload_failed_title": "{{count}} imagem(ns) não foram processadas",
+    "upload_failed_hint": "As demais foram salvas. Estas continuam selecionadas: clique em iniciar para tentar de novo.",
     "progress_starting": "Iniciando transferência...",
     "progress_ai": "IA processando (pode demorar)...",
     "progress_uploading": "Enviando arquivos: {{percent}}%",
@@ -274,6 +276,22 @@
     "error_invalid_bim_format": "Formato de arquivo BIM inválido. Apenas arquivos .rvt e .ifc são aceitos.",
     "error_invalid_cover_format": "Formato de imagem de capa inválido. Apenas imagens .jpg, .jpeg e .png são aceitas.",
     "error_delete": "Erro ao excluir o projeto."
+  },
+  "report_fields": {
+    "title": "Dados do laudo",
+    "hint": "Aparecem no relatório em PDF. O que ficar vazio usa o dado do projeto, quando houver.",
+    "drone_pilot": "Piloto do drone",
+    "observer": "Observador",
+    "requester": "Solicitante da SUMAI",
+    "unit_responsible": "Responsável pela unidade",
+    "unit_contact": "Contato do responsável",
+    "building_year": "Ano construído",
+    "built_area": "Área construída (m²)",
+    "roof_typology": "Tipologia de telhado",
+    "address": "Endereço",
+    "from_project": "Do projeto: {{value}}",
+    "save": "Salvar",
+    "error_save": "Não foi possível salvar os dados do laudo."
   },
   "dashboard": {
     "title": "Dashboard",

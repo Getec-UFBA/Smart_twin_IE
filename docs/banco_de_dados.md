@@ -150,8 +150,9 @@ Cada elemento dentro da lista `inspections` representa uma campanha de inspecao 
 | `inspectionType` | String | Tipo da inspecao (ex: "Voo Termografico", "Rotina Semestral", "Historico"). |
 | `inspectionObjective` | String | Objetivo tecnico da missao. |
 | `inspectionDate` | String | Data da captura dos dados (formato YYYY-MM-DD). |
-| `inspectionResponsible` | String | Engenheiro de campo responsavel pelo voo ou registro. |
+| `inspectionResponsible` | String | Responsavel tecnico pela inspecao (o piloto do drone fica em `reportInfo.dronePilot`). |
 | `isPast` | Boolean | Se `true`, indica inspecao passada cadastrada via Biblioteca (permite upload livre de imagens e nao executa IA). Se `false` ou omitido, e uma inspecao originaria do modulo de Projetos (somente leitura na Biblioteca). |
+| `reportInfo` | Objeto | Dados do laudo em PDF (piloto do drone, observador, contato, solicitante, edificacao). Opcional. |
 | `orthoStatus` | String | Status de processamento atual da ortofoto (ou `null` se concluido). |
 | `images` | Array<IImage> | Colecao de fotos individuais analisadas ou arquivadas. |
 | `orthoResults` | Array<IOrthoResult> | Colecao de ortomosaicos GeoTIFF processados com analise geoespacial. |

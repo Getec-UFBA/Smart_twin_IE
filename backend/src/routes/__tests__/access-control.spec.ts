@@ -138,6 +138,69 @@ describe('Promoção de usuários (PATCH /users/:id/role)', () => {
   });
 });
 
+describe('Exclusão de arquivos da biblioteca', () => {
+  const url = (path: string, bucket = 'bucket') =>
+    `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${encodeURIComponent(path)}?alt=media&token=x`;
+  const cad = 'projects/p1/library/cad/a_planta baixa.dwg';
+
+  it('apaga o arquivo do Storage junto com o registro', async () => {
+    fake.docs['projects/p1'].cadFiles = [{ id: 'c1', url: url(cad) }, { id: 'c2', url: url('projects/p1/library/cad/b.dwg') }];
+    expect((await call('DELETE', '/projects/p1/library/cad/c1', 'chefe')).status).toBe(200);
+    expect(fake.deletedFiles).toEqual([cad]);
+    expect(fake.docs['projects/p1'].cadFiles).toHaveLength(1);
+  });
+
+  it('excluir um lote apaga todos os arquivos dele', async () => {
+    const paths = ['x', 'y'].map(name => `projects/p1/library/photogrammetry/b1/${name}.las`);
+    fake.docs['projects/p1'].photogrammetryProducts = [
+      { id: 'b1', files: paths.map((path, i) => ({ id: `${i}`, url: url(path) })) },
+      { id: 'b2', files: [{ id: 'z', url: url('projects/p1/library/photogrammetry/b2/z.las') }] },
+    ];
+    await call('DELETE', '/projects/p1/library/photogrammetry/b1', 'chefe');
+    expect(fake.deletedFiles.sort()).toEqual(paths);
+  });
+
+  it.each([
+    ['de outro projeto', url('projects/p2/library/cad/a.dwg')],
+    ['de uma inspeção', url('projects/p1/inspections/i1/images/a.jpg')],
+    ['de outro bucket', url(cad, 'outro')],
+    ['malformada', 'https://firebasestorage.googleapis.com/v0/b/bucket/o/%E0%A4%A'],
+  ])('não apaga nada quando a URL é %s', async (_caso, badUrl) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    fake.docs['projects/p1'].cadFiles = [{ id: 'c1', url: badUrl }];
+    expect((await call('DELETE', '/projects/p1/library/cad/c1', 'chefe')).status).toBe(200);
+    log.mockRestore();
+    expect(fake.deletedFiles).toEqual([]);
+  });
+
+  it('mantém o arquivo se outro registro ainda o usa', async () => {
+    fake.docs['projects/p1'].cadFiles = [{ id: 'c1', url: url(cad) }, { id: 'c2', url: url(cad) }];
+    await call('DELETE', '/projects/p1/library/cad/c1', 'chefe');
+    expect(fake.deletedFiles).toEqual([]);
+  });
+});
+
+describe('Dados do laudo na inspeção', () => {
+  const saved = () => fake.docs['projects/p1'].inspections;
+
+  it('salva na criação só os campos conhecidos e preenchidos', async () => {
+    const res = await call('POST', '/projects/p1/inspections', 'membro', {
+      inspectionType: 'Visual', inspectionObjective: 'Telhado', inspectionDate: '2026-01-01', inspectionResponsible: 'Ana',
+      reportInfo: { observer: ' Bia ', unitContact: '', address: { x: 1 }, role: 'admin' },
+    });
+    expect(res.status).toBe(201);
+    expect(saved()[1].reportInfo).toEqual({ observer: 'Bia' });
+  });
+
+  it('edita e limpa os campos sem mexer no resto da inspeção', async () => {
+    fake.docs['projects/p1'].inspections = [{ id: 'i1', inspectionObjective: 'Telhado', images: [{ url: 'a' }], reportInfo: { observer: 'Bia' } }];
+    await call('PUT', '/projects/p1/inspections/i1', 'membro', { inspectionObjective: 'Cobertura' });
+    expect(saved()[0].reportInfo).toEqual({ observer: 'Bia' });
+    await call('PUT', '/projects/p1/inspections/i1', 'membro', { reportInfo: { observer: '', requester: 'Caio' } });
+    expect(saved()[0]).toEqual({ id: 'i1', inspectionObjective: 'Cobertura', images: [{ url: 'a' }], reportInfo: { requester: 'Caio' } });
+  });
+});
+
 describe('Entradas maliciosas ou incompletas', () => {
   it.each(['..%2F..%2Fsrc', '..%2Fuploads', '..%2F', 'abc'])('recusa reviewId fora do formato: %s', async (id) => {
     const target = { projectId: 'p1', inspectionId: 'i1' };

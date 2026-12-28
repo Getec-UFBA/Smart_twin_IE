@@ -118,6 +118,8 @@
     "modal_insp_responsible": "Technical Responsible",
     "modal_insp_responsible_placeholder": "Engineer Name",
     "modal_insp_create": "Create Now",
+    "upload_failed_title": "{{count}} image(s) were not processed",
+    "upload_failed_hint": "Any others were saved. These are still selected: start again to retry.",
     "progress_starting": "Starting transfer...",
     "progress_ai": "AI processing (might take a while)...",
     "progress_uploading": "Uploading files: {{percent}}%",
@@ -274,6 +276,22 @@
     "error_invalid_bim_format": "Invalid BIM file format. Only .rvt and .ifc files are accepted.",
     "error_invalid_cover_format": "Invalid cover image format. Only .jpg, .jpeg and .png images are accepted.",
     "error_delete": "Error deleting project."
+  },
+  "report_fields": {
+    "title": "Report details",
+    "hint": "Shown in the PDF report. Empty fields use the project data when available.",
+    "drone_pilot": "Drone pilot",
+    "observer": "Observer",
+    "requester": "SUMAI requester",
+    "unit_responsible": "Person in charge of the unit",
+    "unit_contact": "Contact of the person in charge",
+    "building_year": "Year built",
+    "built_area": "Built area (m²)",
+    "roof_typology": "Roof type",
+    "address": "Address",
+    "from_project": "From project: {{value}}",
+    "save": "Save",
+    "error_save": "Could not save the report details."
   },
   "dashboard": {
     "title": "Dashboard",

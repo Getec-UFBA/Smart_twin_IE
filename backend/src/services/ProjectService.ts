@@ -3,7 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { storage } from '../config/firebase';
 import ProjectRepository from '../repositories/ProjectRepository';
-import { IProject, IOAE, IInspection, IDetection, IImage, IOrthoResult, ILibraryFile, IPhotogrammetryBatch } from '../models/IProject';
+import { IProject, IOAE, IInspection, IInspectionReportInfo, IDetection, IImage, IOrthoResult, ILibraryFile, IPhotogrammetryBatch } from '../models/IProject';
 
 interface ICreateRequest {
   userId: string;
@@ -37,6 +37,7 @@ interface ICreateInspectionRequest {
   inspectionDate: string;
   inspectionResponsible: string;
   isPast?: boolean;
+  reportInfo?: IInspectionReportInfo;
 }
 
 interface ISaveImageToInspectionRequest {
@@ -145,6 +146,39 @@ class ProjectService {
     }));
   }
 
+  /** Altera a biblioteca e apaga do Storage os arquivos que deixaram de ser usados. */
+  private async removeFromLibrary(projectId: string, change: (project: IProject) => Partial<IProject>): Promise<IProject> {
+    const urlsOf = (project: IProject) => [
+      ...(project.cadFiles || []),
+      ...(project.bimFiles || []),
+      ...(project.extraFiles || []),
+      ...(project.photogrammetryProducts || []).flatMap(batch => batch.files || []),
+    ].map(file => file.url);
+
+    let before: string[] = [];
+    const updated = await this.projectRepository.modify(projectId, project => {
+      before = urlsOf(project);
+      return change(project);
+    });
+
+    const inUse = new Set(urlsOf(updated));
+    await Promise.all(before.filter(url => !inUse.has(url)).map(url => this.deleteLibraryFile(projectId, url)));
+    return updated;
+  }
+
+  private async deleteLibraryFile(projectId: string, url: string): Promise<void> {
+    // A URL foi enviada pelo navegador: só apaga o que está na biblioteca deste projeto
+    const encodedPath = url?.split(`/v0/b/${this.bucket.name}/o/`)[1]?.split('?')[0];
+    if (!encodedPath) return;
+    try {
+      const storagePath = decodeURIComponent(encodedPath);
+      if (!storagePath.startsWith(`projects/${projectId}/library/`)) return;
+      await this.bucket.file(storagePath).delete({ ignoreNotFound: true });
+    } catch (error) {
+      console.error('[ProjectService] Falha ao apagar arquivo da biblioteca no Storage:', error);
+    }
+  }
+
   private modifyBatches(
     projectId: string,
     change: (batches: IPhotogrammetryBatch[]) => IPhotogrammetryBatch[]
@@ -161,6 +195,7 @@ class ProjectService {
     inspectionDate,
     inspectionResponsible,
     isPast,
+    reportInfo,
   }: ICreateInspectionRequest): Promise<IInspection> {
     const newInspection: IInspection = {
       id: uuidv4(),
@@ -170,6 +205,7 @@ class ProjectService {
       inspectionResponsible,
       images: [],
       isPast: isPast || false,
+      reportInfo: reportInfo || {},
     };
 
     await this.projectRepository.modify(projectId, project => {
@@ -363,6 +399,7 @@ class ProjectService {
       inspectionType?: string;
       inspectionDate?: string;
       inspectionResponsible?: string;
+      reportInfo?: IInspectionReportInfo;
     }
   ): Promise<IProject> {
     return this.modifyInspection(projectId, inspectionId, inspection => ({
@@ -371,6 +408,7 @@ class ProjectService {
       ...(data.inspectionType !== undefined && { inspectionType: data.inspectionType }),
       ...(data.inspectionDate !== undefined && { inspectionDate: data.inspectionDate }),
       ...(data.inspectionResponsible !== undefined && { inspectionResponsible: data.inspectionResponsible }),
+      ...(data.reportInfo !== undefined && { reportInfo: data.reportInfo }),
     }));
   }
 
@@ -441,7 +479,7 @@ class ProjectService {
   }
 
   public async deleteCadFile(projectId: string, fileId: string): Promise<IProject> {
-    return this.projectRepository.modify(projectId, project => ({
+    return this.removeFromLibrary(projectId, project => ({
       cadFiles: (project.cadFiles || []).filter(f => f.id !== fileId),
     }));
   }
@@ -452,7 +490,7 @@ class ProjectService {
   }
 
   public async deleteBimFile(projectId: string, fileId: string): Promise<IProject> {
-    return this.projectRepository.modify(projectId, project => ({
+    return this.removeFromLibrary(projectId, project => ({
       bimFiles: (project.bimFiles || []).filter(f => f.id !== fileId),
     }));
   }
@@ -463,7 +501,7 @@ class ProjectService {
   }
 
   public async deleteExtraFile(projectId: string, fileId: string): Promise<IProject> {
-    return this.projectRepository.modify(projectId, project => ({
+    return this.removeFromLibrary(projectId, project => ({
       extraFiles: (project.extraFiles || []).filter(f => f.id !== fileId),
     }));
   }
@@ -480,13 +518,17 @@ class ProjectService {
   }
 
   public async deletePhotogrammetryBatch(projectId: string, batchId: string): Promise<IProject> {
-    return this.modifyBatches(projectId, batches => batches.filter(b => b.id !== batchId));
+    return this.removeFromLibrary(projectId, project => ({
+      photogrammetryProducts: (project.photogrammetryProducts || []).filter(b => b.id !== batchId),
+    }));
   }
 
   public async deletePhotogrammetryFile(projectId: string, batchId: string, fileId: string): Promise<IProject> {
-    return this.modifyBatches(projectId, batches =>
-      batches.map(b => (b.id === batchId ? { ...b, files: b.files.filter(f => f.id !== fileId) } : b))
-    );
+    return this.removeFromLibrary(projectId, project => ({
+      photogrammetryProducts: (project.photogrammetryProducts || []).map(b =>
+        b.id === batchId ? { ...b, files: (b.files || []).filter(f => f.id !== fileId) } : b
+      ),
+    }));
   }
 
   public async updatePhotogrammetryBatch(

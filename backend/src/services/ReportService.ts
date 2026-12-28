@@ -297,6 +297,7 @@ class ReportService {
 
     // AAAA-MM-DD vira ADDMMAA
     const [year, month, day] = (targetInspection?.inspectionDate || '').split('-');
+    const info = targetInspection?.reportInfo || {};
     const shortId = day ? `A${day}${month}${year.slice(-2)}` : '';
     const inspectionDateFormatted = formatDatePt(targetInspection?.inspectionDate);
 
@@ -807,20 +808,25 @@ class ReportService {
                   <div class="info-container">
                       <div class="info-item"><strong>ID:</strong> ${field(shortId)}</div>
                       <div class="info-item"><strong>Edificação inspecionada:</strong> ${field(project.name)}</div>
-                      <div class="info-item"><strong>Piloto do drone:</strong> ${field(targetInspection?.inspectionResponsible)}</div>
-                      <div class="info-item"><strong>Observador:</strong> ${field(undefined)}</div>
-                      <div class="info-item"><strong>Responsável pela unidade:</strong> ${field(project.unitDirector)}</div>
-                      <div class="info-item"><strong>Contato do responsável:</strong> ${field(undefined)}</div>
-                      <div class="info-item"><strong>Solicitante da SUMAI:</strong> ${field(project.responsible)}</div>
+                      <div class="info-item"><strong>Piloto do drone:</strong> ${field(info.dronePilot)}</div>
+                      <div class="info-item"><strong>Observador:</strong> ${field(info.observer)}</div>
+                      <div class="info-item"><strong>Responsável pela unidade:</strong> ${field(info.unitResponsible || project.unitDirector)}</div>
+                      <div class="info-item"><strong>Contato do responsável:</strong> ${field(info.unitContact)}</div>
+                      <div class="info-item"><strong>Solicitante da SUMAI:</strong> ${field(info.requester || project.responsible)}</div>
+                  </div>
+
+                  <h3 class="section-title">Responsável técnico</h3>
+                  <div class="info-container">
+                      <div class="info-item"><strong>Nome:</strong> ${field(targetInspection?.inspectionResponsible)}</div>
                   </div>
 
                   <h3 class="section-title">Informações da edificação</h3>
                   <div class="info-container">
-                      <div class="info-item"><strong>Ano construído:</strong> ${field(project.buildingYear)}</div>
-                      <div class="info-item"><strong>Área construída:</strong> ${field(project.builtArea, ' m²')}</div>
-                      <div class="info-item"><strong>Tipologia de telhado:</strong> ${field(project.roofTypology)}</div>
+                      <div class="info-item"><strong>Ano construído:</strong> ${field(info.buildingYear || project.buildingYear)}</div>
+                      <div class="info-item"><strong>Área construída:</strong> ${field(info.builtArea || project.builtArea, ' m²')}</div>
+                      <div class="info-item"><strong>Tipologia de telhado:</strong> ${field(info.roofTypology || project.roofTypology)}</div>
                       <div class="info-item"><strong>Data da inspeção:</strong> ${field(inspectionDateFormatted)}</div>
-                      <div class="info-item"><strong>Endereço:</strong> ${field(project.address)}</div>
+                      <div class="info-item"><strong>Endereço:</strong> ${field(info.address || project.address)}</div>
                   </div>
 
                   <h3 class="section-title">Resultados da inspeção</h3>

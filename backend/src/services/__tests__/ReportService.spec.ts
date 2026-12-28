@@ -23,12 +23,29 @@ describe('ReportService (HTML do laudo)', () => {
     expect(report).toContain('<strong>ID:</strong> A120326<');
   });
 
+  it('usa os dados da inspeção e, na falta deles, os do projeto', () => {
+    const report = html({
+      name: 'Prédio', unitDirector: 'Diretora do projeto', address: 'Rua do projeto', builtArea: '3200',
+      inspections: [{ id: 'i1', images: [], reportInfo: { observer: 'Bia', unitContact: '(71) 0000-0000', address: 'Rua da inspeção' } }],
+    });
+    for (const item of [
+      'Observador:</strong> Bia<', 'Contato do responsável:</strong> (71) 0000-0000<', 'Endereço:</strong> Rua da inspeção<',
+      'Responsável pela unidade:</strong> Diretora do projeto<', 'Área construída:</strong> 3200 m²<',
+    ]) expect(report).toContain(item);
+  });
+
+  it('separa o responsável técnico do piloto do drone', () => {
+    const report = html({ name: 'Prédio', inspections: [{ id: 'i1', images: [], inspectionResponsible: 'Ana', reportInfo: { dronePilot: 'Davi' } }] });
+    expect(report).toContain('Piloto do drone:</strong> Davi<');
+    expect(report).toMatch(/Responsável técnico<\/h3>\s*<div class="info-container">\s*<div class="info-item"><strong>Nome:<\/strong> Ana</);
+  });
+
   it('escapa HTML vindo de projeto, inspeção, imagem e classe', () => {
     const evil = '"><script>x()</script>';
     const report = html({
       name: evil, address: evil, responsible: evil, unitDirector: evil, buildingYear: evil, builtArea: evil, roofTypology: evil,
       inspections: [{
-        id: 'i1', inspectionResponsible: evil, inspectionDate: evil,
+        id: 'i1', reportInfo: { dronePilot: evil, observer: evil, unitContact: evil, requester: evil }, inspectionResponsible: evil, inspectionDate: evil,
         images: [{ url: evil, detections: [{ class_name: evil, confidence: 0.9, box: {} }] }],
         orthoResults: [{ url: evil, previewUrl: evil, detections: [{ class_name: evil, confidence: 0.9, pixel_box: {} }] }],
       }],

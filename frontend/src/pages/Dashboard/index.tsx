@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import axios from 'axios';
+import api from '../../services/api';
 import { Container, Row, Col, Card } from 'react-bootstrap';
 // import './style.css';
-
-const API_URL = 'http://localhost:3001';
 
 interface IProject {
   id: string;
@@ -13,7 +11,7 @@ interface IProject {
   responsible: string;
   address: string;
   type: string;
-  modules: {
+  modules?: {
     progress: boolean;
     security: boolean;
     maintenance: boolean;
@@ -30,7 +28,7 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     const fetchProject = async () => {
       try {
-        const response = await axios.get(`${API_URL}/projects/${id}`);
+        const response = await api.get(`/projects/${id}`);
         setProject(response.data);
       } catch (err) {
         setError(t('dashboard.error_loading'));
@@ -73,9 +71,9 @@ const Dashboard: React.FC = () => {
           <Card>
             <Card.Header>{t('dashboard.active_modules')}</Card.Header>
             <Card.Body>
-              {project.modules.progress && <p>{t('dashboard.module_progress')}</p>}
-              {project.modules.security && <p>{t('dashboard.module_security')}</p>}
-              {project.modules.maintenance && <p>{t('dashboard.module_maintenance')}</p>}
+              {project.modules?.progress && <p>{t('dashboard.module_progress')}</p>}
+              {project.modules?.security && <p>{t('dashboard.module_security')}</p>}
+              {project.modules?.maintenance && <p>{t('dashboard.module_maintenance')}</p>}
             </Card.Body>
           </Card>
         </Col>

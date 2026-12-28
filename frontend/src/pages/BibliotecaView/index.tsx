@@ -29,11 +29,17 @@ import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../config/firebase';
-import type { IProject, IInspection, IImage, ILibraryFile, IPhotogrammetryBatch } from '../../models/IProject';
+import type { IProject, IInspection, IInspectionReportInfo, IImage, ILibraryFile, IPhotogrammetryBatch } from '../../models/IProject';
 import EditLibraryProjectModal from '../../components/EditLibraryProjectModal';
+import InspectionReportFields from '../../components/InspectionReportFields';
 import './style.css';
 
 const generateId = () => Date.now().toString(36) + Math.random().toString(36).substring(2, 9);
+
+const alertFailedUploads = (failed: string[], total: number) => {
+  if (failed.length === 0) return;
+  alert(`${failed.length} de ${total} arquivo(s) não foram salvos:\n- ${failed.join('\n- ')}\n\nEnvie-os novamente.`);
+};
 
 type ActiveTabType = 'inspections' | 'cad' | 'bim' | 'photogrammetry' | 'extra';
 
@@ -58,6 +64,7 @@ const BibliotecaView: React.FC = () => {
   const [newInspType, setNewInspType] = useState('Visual');
   const [newInspDate, setNewInspDate] = useState('');
   const [newInspResponsible, setNewInspResponsible] = useState(user?.name || '');
+  const [newInspReportInfo, setNewInspReportInfo] = useState<IInspectionReportInfo>({});
   const [creatingInsp, setCreatingInsp] = useState(false);
 
   // Edição de inspeção
@@ -66,6 +73,7 @@ const BibliotecaView: React.FC = () => {
   const [editInspType, setEditInspType] = useState('Visual');
   const [editInspDate, setEditInspDate] = useState('');
   const [editInspResponsible, setEditInspResponsible] = useState('');
+  const [editInspReportInfo, setEditInspReportInfo] = useState<IInspectionReportInfo>({});
   const [savingInsp, setSavingInsp] = useState(false);
 
   // Upload de fotos da inspeção
@@ -267,6 +275,7 @@ const BibliotecaView: React.FC = () => {
         inspectionDate: newInspDate,
         inspectionResponsible: newInspResponsible.trim() || user?.name || 'Responsável',
         isPast: true,
+        reportInfo: newInspReportInfo,
       };
 
       const response = await api.post(`/projects/${project.id}/inspections`, payload);
@@ -274,6 +283,7 @@ const BibliotecaView: React.FC = () => {
       setShowCreateInspModal(false);
       setNewInspObjective('');
       setNewInspDate('');
+      setNewInspReportInfo({});
       await fetchProject();
       setActiveInspection(created);
     } catch (err: any) {
@@ -295,6 +305,7 @@ const BibliotecaView: React.FC = () => {
     setUploadingPhotos(true);
     setPhotoUploadProgress({ current: 0, total: fileArray.length });
     const uploadedImages: IImage[] = [];
+    let failed: string[] = [];
 
     for (let i = 0; i < fileArray.length; i++) {
       const file = fileArray[i];
@@ -314,6 +325,7 @@ const BibliotecaView: React.FC = () => {
         });
       } catch (uploadErr) {
         console.error(`Erro ao subir imagem ${file.name}:`, uploadErr);
+        failed.push(file.name);
       }
     }
 
@@ -325,12 +337,14 @@ const BibliotecaView: React.FC = () => {
         await fetchProject();
       } catch (apiErr) {
         console.error('Erro ao salvar imagens:', apiErr);
+        failed = fileArray.map(file => file.name);
       }
     }
 
     setUploadingPhotos(false);
     setPhotoUploadProgress(null);
     if (photoInputRef.current) photoInputRef.current.value = '';
+    alertFailedUploads(failed, fileArray.length);
   };
 
   const confirmDeleteImage = async () => {
@@ -364,6 +378,7 @@ const BibliotecaView: React.FC = () => {
     setEditInspType(insp.inspectionType || 'Visual');
     setEditInspDate(insp.inspectionDate || '');
     setEditInspResponsible(insp.inspectionResponsible || '');
+    setEditInspReportInfo(insp.reportInfo || {});
     setShowEditInspModal(true);
   };
 
@@ -377,6 +392,7 @@ const BibliotecaView: React.FC = () => {
         inspectionType: editInspType,
         inspectionDate: editInspDate,
         inspectionResponsible: editInspResponsible,
+        reportInfo: editInspReportInfo,
       };
       const response = await api.put(`/projects/${project.id}/inspections/${activeInspection.id}`, payload);
       const updatedProject: IProject = response.data;
@@ -408,6 +424,8 @@ const BibliotecaView: React.FC = () => {
   const handleCadUpload = async (files: FileList | null) => {
     if (!files || files.length === 0 || !project) return;
     setUploadingCad(true);
+    const failed: string[] = [];
+    const total = files.length;
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -432,6 +450,7 @@ const BibliotecaView: React.FC = () => {
         await api.post(`/projects/${project.id}/library/cad`, { file: newCadFile });
       } catch (err) {
         console.error('Erro ao enviar arquivo CAD:', err);
+        failed.push(file.name);
       }
     }
 
@@ -439,6 +458,7 @@ const BibliotecaView: React.FC = () => {
     setShowCadModal(false);
     if (cadInputRef.current) cadInputRef.current.value = '';
     await fetchProject();
+    alertFailedUploads(failed, total);
   };
 
   const confirmDeleteCad = async () => {
@@ -458,6 +478,8 @@ const BibliotecaView: React.FC = () => {
   const handleBimUpload = async (files: FileList | null) => {
     if (!files || files.length === 0 || !project) return;
     setUploadingBim(true);
+    const failed: string[] = [];
+    const total = files.length;
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -481,6 +503,7 @@ const BibliotecaView: React.FC = () => {
         await api.post(`/projects/${project.id}/library/bim`, { file: newBimFile });
       } catch (err) {
         console.error('Erro ao enviar arquivo BIM:', err);
+        failed.push(file.name);
       }
     }
 
@@ -488,6 +511,7 @@ const BibliotecaView: React.FC = () => {
     setShowBimModal(false);
     if (bimInputRef.current) bimInputRef.current.value = '';
     await fetchProject();
+    alertFailedUploads(failed, total);
   };
 
   const confirmDeleteBim = async () => {
@@ -507,6 +531,8 @@ const BibliotecaView: React.FC = () => {
   const handleExtraUpload = async (files: FileList | null) => {
     if (!files || files.length === 0 || !project) return;
     setUploadingExtra(true);
+    const failed: string[] = [];
+    const total = files.length;
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -531,6 +557,7 @@ const BibliotecaView: React.FC = () => {
         await api.post(`/projects/${project.id}/library/extra`, { file: newExtraFile });
       } catch (err) {
         console.error('Erro ao enviar documento extra:', err);
+        failed.push(file.name);
       }
     }
 
@@ -538,6 +565,7 @@ const BibliotecaView: React.FC = () => {
     setShowExtraModal(false);
     if (extraInputRef.current) extraInputRef.current.value = '';
     await fetchProject();
+    alertFailedUploads(failed, total);
   };
 
   const confirmDeleteExtra = async () => {
@@ -586,6 +614,8 @@ const BibliotecaView: React.FC = () => {
     if (!files || files.length === 0 || !project || !activeBatch) return;
     setUploadingPhotoGram(true);
     const uploadedList: ILibraryFile[] = [];
+    const allNames = Array.from(files, file => file.name);
+    let failed: string[] = [];
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -607,18 +637,25 @@ const BibliotecaView: React.FC = () => {
         });
       } catch (err) {
         console.error('Erro ao enviar arquivo fotogramétrico:', err);
+        failed.push(file.name);
       }
     }
 
     if (uploadedList.length > 0) {
-      await api.post(`/projects/${project.id}/library/photogrammetry/${activeBatch.id}/files`, {
-        files: uploadedList
-      });
-      await fetchProject();
+      try {
+        await api.post(`/projects/${project.id}/library/photogrammetry/${activeBatch.id}/files`, {
+          files: uploadedList
+        });
+        await fetchProject();
+      } catch (err) {
+        console.error('Erro ao salvar arquivos fotogramétricos:', err);
+        failed = allNames;
+      }
     }
 
     setUploadingPhotoGram(false);
     if (photoGramInputRef.current) photoGramInputRef.current.value = '';
+    alertFailedUploads(failed, allNames.length);
   };
 
   const confirmDeleteBatch = async () => {
@@ -1523,7 +1560,7 @@ const BibliotecaView: React.FC = () => {
         {/* ========================================================= */}
 
         {/* MODAL CRIAÇÃO DE INSPEÇÃO */}
-        <Modal show={showCreateInspModal} onHide={() => setShowCreateInspModal(false)} centered>
+        <Modal show={showCreateInspModal} onHide={() => setShowCreateInspModal(false)} centered size="lg">
           <Form onSubmit={handleCreateInspection}>
             <Modal.Header closeButton>
               <Modal.Title className="fw-bold">
@@ -1574,6 +1611,7 @@ const BibliotecaView: React.FC = () => {
                   onChange={(e) => setNewInspResponsible(e.target.value)} 
                 />
               </Form.Group>
+              <InspectionReportFields value={newInspReportInfo} onChange={setNewInspReportInfo} project={project} />
             </Modal.Body>
             <Modal.Footer>
               <Button variant="secondary" onClick={() => setShowCreateInspModal(false)}>Cancelar</Button>
@@ -1826,7 +1864,7 @@ const BibliotecaView: React.FC = () => {
         />
 
         {/* MODAL EDITAR INSPEÇÃO */}
-        <Modal show={showEditInspModal} onHide={() => !savingInsp && setShowEditInspModal(false)} centered>
+        <Modal show={showEditInspModal} onHide={() => !savingInsp && setShowEditInspModal(false)} centered size="lg">
           <Form onSubmit={handleSaveInspection}>
             <Modal.Header closeButton>
               <Modal.Title className="fw-bold d-flex align-items-center gap-2">
@@ -1880,6 +1918,7 @@ const BibliotecaView: React.FC = () => {
                   onChange={(e) => setEditInspResponsible(e.target.value)} 
                 />
               </Form.Group>
+              <InspectionReportFields value={editInspReportInfo} onChange={setEditInspReportInfo} project={project} />
             </Modal.Body>
             <Modal.Footer>
               <Button variant="secondary" onClick={() => setShowEditInspModal(false)} disabled={savingInsp}>

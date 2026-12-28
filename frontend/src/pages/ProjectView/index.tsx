@@ -13,8 +13,9 @@ import {
   FaChevronLeft, FaChevronRight, FaHammer, FaSyncAlt, FaCalendarAlt,
   FaExclamationTriangle
 } from 'react-icons/fa';
-import type { IProject, IInspection } from '../../models/IProject';
+import type { IProject, IInspection, IInspectionReportInfo } from '../../models/IProject';
 import MaintenanceFeedback from '../../components/MaintenanceFeedback';
+import InspectionReportFields from '../../components/InspectionReportFields';
 
 const isInspectionFuture = (dateStr?: string) => {
   if (!dateStr) return false;
@@ -73,6 +74,10 @@ const ProjectView: React.FC = () => {
   const [inspectionType, setInspectionType] = useState('Preventiva');
   const [inspectionDate, setInspectionDate] = useState('');
   const [inspectionResponsible, setInspectionResponsible] = useState('');
+  const [reportInfo, setReportInfo] = useState<IInspectionReportInfo>({});
+  const [showReportInfoModal, setShowReportInfoModal] = useState(false);
+  const [savingReportInfo, setSavingReportInfo] = useState(false);
+  const [uploadFailures, setUploadFailures] = useState<string[]>([]);
   const [showCreateInspectionModal, setShowCreateInspectionModal] = useState(false);
   
   const [isGeneratingReport, setIsGeneratingReport] = useState<boolean>(false);
@@ -240,11 +245,27 @@ const ProjectView: React.FC = () => {
         inspectionObjective: newInspectionObjective,
         inspectionDate,
         inspectionResponsible,
+        reportInfo,
       });
       setShowCreateInspectionModal(false);
       fetchProject();
     } catch (err) {
       alert(t('project_view.error_create_insp'));
+    }
+  };
+
+  const handleSaveReportInfo = async () => {
+    if (!project || !activeInspection) return;
+    setSavingReportInfo(true);
+    try {
+      const { data } = await api.put<IProject>(`/projects/${project.id}/inspections/${activeInspection.id}`, { reportInfo });
+      setProject(data);
+      setActiveInspection(data.inspections?.find(i => i.id === activeInspection.id) || null);
+      setShowReportInfoModal(false);
+    } catch {
+      alert(t('report_fields.error_save'));
+    } finally {
+      setSavingReportInfo(false);
     }
   };
 
@@ -297,11 +318,12 @@ const ProjectView: React.FC = () => {
     setProcessing(true);
     setProgress(0);
     setProgressStatus(t('project_view.progress_starting'));
+    setUploadFailures([]);
     
     try {
       if (processingType === 'images') {
         let successCount = 0;
-        let failCount = 0;
+        const failedFiles: File[] = [];
         const totalFiles = selectedFiles.length;
 
         for (let i = 0; i < totalFiles; i++) {
@@ -319,7 +341,7 @@ const ProjectView: React.FC = () => {
               signal: controller.signal,
               onUploadProgress: (progressEvent: any) => {
                 const filePercent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-                const totalPercent = Math.round(((successCount + failCount) * 100 + (filePercent * 0.9)) / totalFiles);
+                const totalPercent = Math.round(((successCount + failedFiles.length) * 100 + (filePercent * 0.9)) / totalFiles);
                 setProgress(totalPercent);
               }
             });
@@ -330,11 +352,11 @@ const ProjectView: React.FC = () => {
               break;
             }
             console.error(`Falha ao processar ${file.name}:`, err);
-            failCount++;
+            failedFiles.push(file);
           }
           
           if (controller.signal.aborted) break;
-          setProgress(Math.round(((successCount + failCount) * 100) / totalFiles));
+          setProgress(Math.round(((successCount + failedFiles.length) * 100) / totalFiles));
           
           if (i < totalFiles - 1) {
             await new Promise<void>(resolve => {
@@ -349,7 +371,14 @@ const ProjectView: React.FC = () => {
 
         if (controller.signal.aborted) return;
 
-        if (successCount > 0) {
+        if (failedFiles.length > 0) {
+          // Mantém só as que falharam selecionadas, prontas para nova tentativa
+          setUploadFailures(failedFiles.map(file => file.name));
+          setSelectedFiles(failedFiles);
+          setProcessing(false);
+          setProgress(0);
+          if (successCount > 0) fetchProject();
+        } else {
           setProgress(100);
           setProgressStatus(t('project_view.progress_finished'));
           setTimeout(() => {
@@ -358,10 +387,6 @@ const ProjectView: React.FC = () => {
             setProcessing(false);
             setProgress(0);
           }, 1500);
-        } else {
-          alert(t('project_view.error_process'));
-          setProcessing(false);
-          setProgress(0);
         }
 
       } else {
@@ -624,11 +649,21 @@ const ProjectView: React.FC = () => {
                   title={isInspectionFuture(activeInspection.inspectionDate) ? t('project_view.scheduled_inspection_upload_blocked') : ''}
                   onClick={() => {
                     setSelectedFiles([]);
+                    setUploadFailures([]);
                     setProgress(0);
                     setShowUploadModal(true);
                   }}
                 >
                   <FaCloudUploadAlt /> {t('project_view.process_new_data')}
+                </Button>
+                <Button
+                  variant="outline-primary"
+                  onClick={() => {
+                    setReportInfo(activeInspection.reportInfo || {});
+                    setShowReportInfoModal(true);
+                  }}
+                >
+                  <FaClipboardList /> {t('report_fields.title')}
                 </Button>
                 <Button 
                   variant="outline-primary" 
@@ -798,9 +833,21 @@ const ProjectView: React.FC = () => {
                   type="file" 
                   multiple={processingType === 'images'} 
                   className="d-none" 
-                  onChange={e => e.target.files && setSelectedFiles(Array.from(e.target.files))}
+                  onChange={e => {
+                    if (!e.target.files) return;
+                    setSelectedFiles(Array.from(e.target.files));
+                    setUploadFailures([]);
+                  }}
                 />
               </div>
+
+              {uploadFailures.length > 0 && (
+                <Alert variant="danger" className="border-0 rounded-4 my-3">
+                  <strong>{t('project_view.upload_failed_title', { count: uploadFailures.length })}</strong>
+                  <div className="small text-break">{uploadFailures.join(', ')}</div>
+                  <div className="small mt-1">{t('project_view.upload_failed_hint')}</div>
+                </Alert>
+              )}
 
               {duplicateFiles.length > 0 && (
                 <Alert variant="warning" className="border-0 rounded-4 my-3 d-flex align-items-center gap-2 animate__animated animate__fadeIn">
@@ -870,7 +917,19 @@ const ProjectView: React.FC = () => {
       </Modal>
 
       {/* MODAL DE CRIAÇÃO DE INSPEÇÃO */}
-      <Modal show={showCreateInspectionModal} onHide={() => setShowCreateInspectionModal(false)} centered>
+      <Modal show={showReportInfoModal} onHide={() => setShowReportInfoModal(false)} centered size="lg">
+        <Modal.Header closeButton><Modal.Title className="fw-bold">{activeInspection?.inspectionObjective}</Modal.Title></Modal.Header>
+        <Modal.Body>
+          <Form onSubmit={e => { e.preventDefault(); handleSaveReportInfo(); }}>
+            <InspectionReportFields value={reportInfo} onChange={setReportInfo} project={project} />
+            <Button variant="primary" type="submit" className="w-100" disabled={savingReportInfo}>
+              {t('report_fields.save')}
+            </Button>
+          </Form>
+        </Modal.Body>
+      </Modal>
+
+      <Modal show={showCreateInspectionModal} onShow={() => setReportInfo({})} onHide={() => setShowCreateInspectionModal(false)} centered size="lg">
         <Modal.Header closeButton><Modal.Title className="fw-bold">{t('project_view.modal_new_insp_title')}</Modal.Title></Modal.Header>
         <Modal.Body>
           <Form onSubmit={e => { e.preventDefault(); handleCreateInspection(); }}>
@@ -900,6 +959,7 @@ const ProjectView: React.FC = () => {
               <Form.Label>{t('project_view.modal_insp_responsible')}</Form.Label>
               <Form.Control required value={inspectionResponsible} onChange={e => setInspectionResponsible(e.target.value)} placeholder={t('project_view.modal_insp_responsible_placeholder')} />
             </Form.Group>
+            <InspectionReportFields value={reportInfo} onChange={setReportInfo} project={project} />
             <Button variant="primary" type="submit" className="w-100">{t('project_view.modal_insp_create')}</Button>
           </Form>
         </Modal.Body>

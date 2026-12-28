@@ -18,7 +18,7 @@ import ProjectService from '../services/ProjectService';
 import ProjectRepository from '../repositories/ProjectRepository';
 import ImageProcessingService from '../services/ImageProcessingService';
 import ReportService from '../services/ReportService';
-import { IDetection, IImage } from '../models/IProject';
+import { IDetection, IImage, IInspectionReportInfo } from '../models/IProject';
 import uploadConfig from '../config/upload';
 import busboy from 'busboy';
 import { createCallbackToken } from '../config/serviceAuth';
@@ -28,6 +28,22 @@ const EDITABLE_PROJECT_FIELDS = [
   'name', 'address', 'type', 'responsible', 'buildingYear', 'builtArea', 'facadeTypology',
   'roofTypology', 'buildingAcronym', 'unitDirector', 'coverImageUrl', 'modules',
 ] as const;
+
+const REPORT_INFO_FIELDS = [
+  'dronePilot', 'observer', 'requester', 'unitResponsible', 'unitContact',
+  'buildingYear', 'builtArea', 'roofTypology', 'address',
+] as const;
+
+/** Mantém só os campos conhecidos e preenchidos. Retorna undefined se nada foi enviado. */
+function parseReportInfo(input: any): IInspectionReportInfo | undefined {
+  if (!input || typeof input !== 'object') return undefined;
+  const info: IInspectionReportInfo = {};
+  for (const key of REPORT_INFO_FIELDS) {
+    const text = typeof input[key] === 'string' ? input[key].trim().slice(0, 200) : '';
+    if (text) info[key] = text;
+  }
+  return info;
+}
 
 function isFutureDate(dateStr: string): boolean {
   try {
@@ -661,6 +677,7 @@ class ProjectController {
         inspectionDate,
         inspectionResponsible,
         isPast: Boolean(isPast),
+        reportInfo: parseReportInfo(req.body.reportInfo),
       });
       return res.status(201).json(newInspection);
     } catch (error) {
@@ -759,7 +776,8 @@ class ProjectController {
         inspectionObjective,
         inspectionType,
         inspectionDate,
-        inspectionResponsible
+        inspectionResponsible,
+        reportInfo: parseReportInfo(req.body.reportInfo),
       });
       return res.json(updatedProject);
     } catch (error: any) {

@@ -235,9 +235,13 @@ Arquivo responsavel: [`backend/src/controllers/ProjectController.ts`](../backend
     "inspectionObjective": "Mapeamento termografico de paineis e isoladores",
     "inspectionDate": "2026-09-20",
     "inspectionResponsible": "Eng. Responsavel",
-    "isPast": false
+    "isPast": false,
+    "reportInfo": { "observer": "Nome", "unitContact": "(71) 0000-0000" }
   }
   ```
+  > `inspectionResponsible` e o responsavel tecnico (secao propria no laudo); o piloto vai em `reportInfo.dronePilot`.
+  >
+  > `reportInfo` (opcional): dados do laudo em PDF. Campos: `dronePilot`, `observer`, `requester`, `unitResponsible`, `unitContact`, `buildingYear`, `builtArea`, `roofTypology` e `address`. Os ausentes usam o cadastro do projeto ou "Nao informado". Tambem aceito no `PUT` da inspecao, que substitui o conjunto inteiro.
   > `isPast`: Quando `true`, indica que a inspecao foi criada diretamente na **Biblioteca** como acervo historico documental (habilita upload livre de fotos sem disparar inferencia YOLO nem plano de acao). Quando `false` ou omitido, refere-se a uma inspecao orientada a gemeo digital criada no modulo de Projetos.
 
 ### 6.5. Atualizar Manutencao de Deteccoes / Patologias

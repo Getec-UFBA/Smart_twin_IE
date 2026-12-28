@@ -46,6 +46,19 @@ export interface IOrthoResult {
   hash?: string;
 }
 
+/** Dados do laudo informados na inspeção. Os vazios usam o valor do projeto, quando existe. */
+export interface IInspectionReportInfo {
+  dronePilot?: string;
+  observer?: string;
+  requester?: string;
+  unitResponsible?: string;
+  unitContact?: string;
+  buildingYear?: string;
+  builtArea?: string;
+  roofTypology?: string;
+  address?: string;
+}
+
 // Nova interface IInspection (substitui IFolder)
 export interface IInspection {
   id: string;
@@ -57,6 +70,7 @@ export interface IInspection {
   orthoResults?: IOrthoResult[];
   orthoStatus?: string | null;
   isPast?: boolean;
+  reportInfo?: IInspectionReportInfo;
 }
 export interface IProject {
   id: string;
