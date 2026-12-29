@@ -54,8 +54,8 @@ describe('Trocar senha', () => {
     expect(mocks.reauthenticate).not.toHaveBeenCalled();
   });
 
-  it('não troca se a senha atual estiver errada', async () => {
-    mocks.reauthenticate.mockRejectedValue({ code: 'auth/wrong-password' });
+  it.each(['auth/wrong-password', 'auth/invalid-credential'])('não troca se a senha atual estiver errada (%s)', async code => {
+    mocks.reauthenticate.mockRejectedValue({ code });
     change();
     expect(await screen.findByRole('alert')).toHaveTextContent('A senha atual está incorreta.');
     expect(mocks.update).not.toHaveBeenCalled();

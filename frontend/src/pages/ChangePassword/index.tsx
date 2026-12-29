@@ -49,7 +49,8 @@ const ChangePassword: React.FC = () => {
       setConfirmPassword('');
     } catch (err) {
       console.error(err);
-      if (errorDetails(err).code === 'auth/wrong-password') {
+      // O código depende da configuração do projeto no Firebase
+      if (['auth/wrong-password', 'auth/invalid-credential'].includes(errorDetails(err).code || '')) {
         setError("A senha atual está incorreta.");
       } else {
         setError(t('change_password.error_change'));

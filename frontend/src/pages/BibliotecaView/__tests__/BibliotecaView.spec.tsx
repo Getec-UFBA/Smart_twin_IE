@@ -133,6 +133,13 @@ describe('Edificação da Biblioteca', () => {
       await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Data no futuro.'));
     });
 
+    it.each(['Cadastral', 'Histórica', 'Preventiva'])('a edição mostra o tipo salvo: %s', async type => {
+      mocks.api.get.mockResolvedValue({ data: { ...project, inspections: [{ ...saved, inspectionType: type }] } });
+      await open();
+      fireEvent.click(screen.getByText('Editar Inspeção'));
+      expect((await screen.findByRole('dialog')).querySelector('select')).toHaveValue(type);
+    });
+
     it('a edição abre preenchida e atualiza a página', async () => {
       const updated = { ...saved, inspectionObjective: 'Vistoria revisada' };
       mocks.api.put.mockResolvedValue({ data: { ...project, inspections: [fromAi, updated] } });

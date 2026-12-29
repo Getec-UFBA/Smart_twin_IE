@@ -150,7 +150,7 @@ const Biblioteca: React.FC = () => {
     return projects.filter(p => {
       const matchesSearch = !searchTerm || 
         p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.address.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        p.address?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         p.responsible?.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesType = !typeFilter || p.type === typeFilter;
       return matchesSearch && matchesType;

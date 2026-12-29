@@ -67,6 +67,13 @@ describe('Biblioteca', () => {
     expect(names()).toEqual(['Ponte']);
   });
 
+  it('a busca funciona mesmo com edificação sem endereço', async () => {
+    mocks.api.get.mockResolvedValue({ data: [{ ...projects[0], address: undefined }, projects[1]] });
+    await open();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'sul' } });
+    expect(names()).toEqual(['Ponte']);
+  });
+
   it('cria a edificação só na Biblioteca, com a capa enviada, e abre a página dela', async () => {
     mocks.api.post.mockResolvedValue({ data: { id: 'novo' } });
     URL.createObjectURL = () => 'blob:capa';

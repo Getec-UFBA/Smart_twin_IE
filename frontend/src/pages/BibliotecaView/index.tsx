@@ -55,6 +55,10 @@ const OriginTag: React.FC<{ isPast?: boolean }> = ({ isPast }) => {
     : <span className="origin-tag ai"><FaRobot aria-hidden="true" /> {t('library.tag_ai')}</span>;
 };
 
+const EDIT_INSPECTION_TYPES = [
+  'Visual', 'Cadastral', 'Rotina', 'Histórica', 'Especial', 'Termográfica', 'Estrutural', 'Drone / Voo', 'Outro',
+];
+
 type ActiveTabType = 'inspections' | 'cad' | 'bim' | 'photogrammetry' | 'extra';
 
 /** Arquivos de uma edificação: inspeções, CAD, BIM, fotogrametria e documentos. */
@@ -1792,12 +1796,10 @@ const BibliotecaView: React.FC = () => {
                       value={editInspType} 
                       onChange={(e) => setEditInspType(e.target.value)}
                     >
-                      <option value="Visual">Visual</option>
-                      <option value="Termográfica">Termográfica</option>
-                      <option value="Estrutural">Estrutural</option>
-                      <option value="Drone / Voo">Drone / Voo</option>
-                      <option value="Rotina">Rotina</option>
-                      <option value="Outro">Outro</option>
+                      {/* Inclui o tipo já salvo, que pode ter vindo de Projetos com IA */}
+                      {[...new Set([...EDIT_INSPECTION_TYPES, activeInspection?.inspectionType || 'Visual'])].map(option => (
+                        <option key={option} value={option}>{option}</option>
+                      ))}
                     </Form.Select>
                   </Form.Group>
                 </Col>
