@@ -7,7 +7,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import AuthShell from '../../components/AuthShell';
 import PasswordInput from '../../components/PasswordInput';
 import { FaEnvelope, FaExclamationCircle } from 'react-icons/fa';
-import roof from '../../assets/images/ortho/roof.webp';
+import buildings from '../../assets/images/ortho/buildings.webp';
 
 /** Entrada na conta. */
 const Login: React.FC = () => {
@@ -35,7 +35,7 @@ const Login: React.FC = () => {
   };
 
   return (
-    <AuthShell title={t('login.welcome')} subtitle={t('login.subtitle')} photo={roof}>
+    <AuthShell title={t('login.welcome')} subtitle={t('login.subtitle')} photo={buildings}>
         <form onSubmit={handleSubmit}>
           {error && <div className="status-alert error" role="alert"><FaExclamationCircle /> {error}</div>}
           
