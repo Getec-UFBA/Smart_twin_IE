@@ -21,8 +21,11 @@ const Layout: React.FC = () => {
   // A página do projeto tem visual próprio, já validado; as demais usam o visual padrão do site
   const isProjectPage = /^\/projetos\/[^/]+\/?$/.test(location.pathname);
 
+  // Apresentação e login ocupam a largura toda e usam a letra nova
+  const isShowcase = !user && ['/', '/login'].includes(location.pathname);
+
   return (
-    <div className={`site-shell ${user ? 'has-nav' : ''}`}>
+    <div className={`site-shell ${user ? 'has-nav' : ''} ${isShowcase ? 'showcase' : ''}`}>
       <header className="site-header">
         <div className="site-header-inner">
           <Link to="/" className="site-brand">
@@ -85,7 +88,7 @@ const Layout: React.FC = () => {
         </div>
       </header>
 
-      <Container as="main" className={`site-main ${isProjectPage ? '' : 'app-skin'}`}>
+      <Container as="main" fluid={isShowcase} className={`site-main ${isProjectPage ? '' : 'app-skin'}`}>
         <Outlet />
       </Container>
 

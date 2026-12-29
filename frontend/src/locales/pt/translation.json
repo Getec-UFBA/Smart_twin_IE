@@ -27,14 +27,13 @@
     "password": "Senha",
     "entering": "Entrando...",
     "enter": "Entrar",
-    "no_password": "Não tem uma senha?",
+    "no_password": "Ainda não tem conta?",
     "finish_registration": "Finalize seu cadastro",
     "forgot_password": "Esqueci minha senha",
-    "error_invalid_credentials": "Credenciais inválidas ou cadastro não finalizado."
+    "error_invalid_credentials": "Credenciais inválidas ou cadastro não finalizado.",
+    "sign_up": "Cadastre-se"
   },
   "home": {
-    "platform_title": "SMART TWIN-IE",
-    "platform_subtitle": "Plataforma de Inspeções Automatizadas",
     "feature_ia_title": "Inspeção por IA",
     "feature_ia_desc": "Detecção automatizada de patologias com modelos YOLOv8 otimizados para engenharia.",
     "feature_ortho_title": "Ortomosaicos",
@@ -45,7 +44,7 @@
     "feature_analytics_desc": "Dashboards analíticos com indicadores de severidade e evolução temporal.",
     "cta_welcome_guest": "Pronto para começar?",
     "cta_desc_guest": "Entre na plataforma para utilizar nossas ferramentas de IA e Gêmeos Digitais.",
-    "cta_button_guest": "Acessar Plataforma",
+    "cta_button_guest": "Acessar plataforma",
     "hello": "Olá, {{name}}",
     "hello_plain": "Olá",
     "where_to": "O que você quer fazer?",
@@ -62,7 +61,15 @@
     "recent_title": "Últimas inspeções",
     "recent_empty": "Nenhuma inspeção realizada ainda.",
     "load_error": "Não foi possível carregar o resumo.",
-    "retry": "Tentar de novo"
+    "retry": "Tentar de novo",
+    "hero_title": "Do voo do drone ao laudo da edificação",
+    "hero_text": "Envie as fotos e os ortomosaicos da inspeção. A IA aponta as anomalias; você confere, acompanha a manutenção e gera o laudo.",
+    "create_account": "Criar conta",
+    "ortho_alt": "Vista aérea de três edificações, montada a partir de fotos de drone",
+    "ortho_caption": "Escola de Música em ortomosaico feito com fotos de drone.",
+    "features_title": "O que você faz com as imagens da inspeção",
+    "feature_ia_alt": "Laje de cobertura com manchas, vista de cima",
+    "feature_analytics_alt": "Telhado ondulado com telhas danificadas, visto de cima"
   },
   "profile": {
     "personal_info": "Informações Pessoais",

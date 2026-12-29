@@ -54,8 +54,18 @@ describe('Home', () => {
 
   it('visitante vê a apresentação e nada é buscado na API', () => {
     open();
-    expect(screen.getByText('home.cta_button_guest')).toBeInTheDocument();
+    const links = screen.getAllByText('home.cta_button_guest');
+    expect(links.map(link => link.getAttribute('href'))).toEqual(['/login', '/login']);
     expect(mocks.get).not.toHaveBeenCalled();
+  });
+
+  it('escolher um recurso na apresentação troca a imagem', () => {
+    open();
+    expect(screen.getByAltText('home.feature_ia_alt')).toBeInTheDocument();
+    const button = screen.getByText('home.feature_twins_title').closest('button')!;
+    fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByAltText('home.feature_ia_alt')).not.toBeInTheDocument();
   });
 
   it('quem entrou vê o painel com link para o projeto', async () => {

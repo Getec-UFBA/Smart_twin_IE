@@ -102,9 +102,33 @@
   padding-bottom: 18px;
 }
 
+/* TELAS DE APRESENTAÇÃO */
+.showcase {
+  font-family: 'Archivo Variable', system-ui, sans-serif;
+}
+
+.showcase .site-main {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
 @media (max-width: 767.98px) {
   .site-header-inner {
     padding: 0 16px;
+  }
+
+  .showcase .site-header-inner {
+    gap: 8px;
+  }
+
+  .showcase .site-header-actions {
+    gap: 8px;
+  }
+
+  .showcase .site-brand {
+    gap: 6px;
+    font-size: 0.95rem;
   }
 
   /* Espaço para a barra de navegação fixa embaixo */

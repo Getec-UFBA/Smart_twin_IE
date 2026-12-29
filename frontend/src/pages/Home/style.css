@@ -1,211 +1,322 @@
-.home-container {
-  padding-bottom: 100px;
-  /* Fundo sutil remetendo a grid de engenharia */
-  background-image: 
-    radial-gradient(circle at 2px 2px, var(--bs-border-color) 1px, transparent 0);
-  background-size: 40px 40px;
+/* Apresentação para visitantes. O painel de quem já entrou fica em userHome.css */
+.landing {
+  --gutter: clamp(20px, 5vw, 80px);
 }
 
-/* Hero Section */
-.hero-section {
-  padding: 80px 0;
-  border-bottom: 1px solid var(--bs-border-color) !important;
-  margin-bottom: 60px !important;
-  background: linear-gradient(to bottom, rgba(16, 185, 129, 0.05), transparent);
-}
-
-.home-logo {
-  max-width: 320px;
-  height: auto;
-  filter: drop-shadow(0 20px 30px rgba(0,0,0,0.1));
-  animation: float 6s ease-in-out infinite;
-}
-
-@keyframes float {
-  0% { transform: translateY(0px); }
-  50% { transform: translateY(-20px); }
-  100% { transform: translateY(0px); }
-}
-
-.app-skin .platform-title {
+.app-skin .landing h1,
+.app-skin .landing h2 {
+  margin: 0;
   color: var(--bs-body-color);
-  font-weight: 900;
-  font-size: clamp(2.2rem, 5.5vw, 4rem);
-  letter-spacing: -0.04em;
-  line-height: 0.9;
-  white-space: nowrap;
+  font-stretch: 88%;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
 
-.platform-title .text-green {
-  color: var(--brand);
+.app-skin .landing h1 {
+  font-size: clamp(2.7rem, 6vw, 5.6rem);
+  font-weight: 750;
+  line-height: 0.98;
 }
 
-.subtitle-home {
-  font-size: 2.25rem !important;
-  font-weight: 300;
-  color: var(--bs-secondary-color);
-  margin-top: 16px;
-  letter-spacing: -0.02em;
+.app-skin .landing h2 {
+  font-size: clamp(1.8rem, 3.2vw, 2.8rem);
+  font-weight: 700;
+  line-height: 1.08;
 }
 
-/* Section Titles */
-.section-title {
-  font-weight: 800;
-  font-size: 2.5rem;
-  letter-spacing: -0.02em;
-  margin-bottom: 48px;
+.landing p {
+  margin: 0;
 }
 
-/* Functionality Cards Premium */
-.functionality-card {
-  background: var(--bs-card-bg);
-  border-radius: var(--radius) !important;
-  border: 1px solid var(--bs-border-color) !important;
-  padding: 24px;
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
-  height: 100%;
-}
-
-.functionality-card:hover {
-  transform: translateY(-12px);
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
-  border-color: var(--brand) !important;
-}
-
-.icon-box-premium {
-  width: 64px;
-  height: 64px;
-  background: rgba(16, 185, 129, 0.1);
-  border-radius: var(--radius);
+/* ABERTURA: o ortomosaico sai pela direita e por baixo */
+.landing-hero {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
-  margin-bottom: 24px;
-  color: var(--brand);
-  font-size: 1.75rem;
-  transition: all 0.3s;
+  min-height: min(calc(100vh - var(--header-height)), 860px);
+  overflow: hidden;
+  padding: 48px var(--gutter);
 }
 
-.functionality-card:hover .icon-box-premium {
-  background: var(--brand-solid);
-  color: white;
-  transform: rotate(-5deg) scale(1.1);
+.landing-hero-text {
+  position: relative;
+  z-index: 1;
+  width: min(43%, 640px);
 }
 
-/* Access Banner (CTA) */
-.access-section {
-  margin: 60px 0;
+.landing-hero-text p {
+  max-width: 40ch;
+  margin-top: 24px;
+  color: var(--bs-secondary-color);
+  font-size: 1.15rem;
+  line-height: 1.55;
 }
 
-.access-banner {
-  background: var(--brand-solid); /* Verde no modo claro por padrão */
-  border-radius: var(--radius);
-  padding: 48px;
-  color: white;
+.landing-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  margin-top: 36px;
+}
+
+.landing-button {
+  display: inline-block;
+  padding: 15px 26px;
+  border-radius: 4px;
+  background: var(--brand-solid);
+  color: #fff;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.landing-button:hover {
+  background: var(--brand-strong);
+}
+
+.landing-link {
+  color: var(--bs-body-color);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--brand);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.landing-ortho {
+  position: absolute;
+  top: 50%;
+  left: 44%;
+  width: max(66vw, 860px);
+  margin: 0;
+  transform: translateY(-47%);
+}
+
+/* Única animação da página: a imagem aparece como o drone a cobre, em uma passada */
+.landing-ortho img {
+  display: block;
+  width: 100%;
+  height: auto;
+  animation: ortho-sweep 1.3s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+
+@keyframes ortho-sweep {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+.landing-ortho figcaption {
+  position: absolute;
+  bottom: 9%;
+  left: 3%;
+  max-width: 24ch;
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+/* RECURSOS: a lista comanda a imagem */
+.landing-features {
+  padding: clamp(56px, 9vw, 120px) var(--gutter);
+  background: var(--bs-card-bg);
+}
+
+.landing-features h2 {
+  max-width: 22ch;
+}
+
+.landing-features-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: start;
+  gap: clamp(28px, 5vw, 80px);
+  margin-top: 40px;
+}
+
+.feature-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feature-list button {
+  display: block;
+  width: 100%;
+  padding: 20px 0 20px 20px;
+  border: 0;
+  border-left: 3px solid var(--bs-border-color);
+  background: none;
+  color: var(--bs-secondary-color);
+  text-align: left;
+}
+
+.feature-list button:hover {
+  color: var(--bs-body-color);
+}
+
+.feature-list button[aria-pressed='true'] {
+  border-left-color: var(--brand);
+}
+
+.feature-list strong {
+  display: block;
+  font-size: 1.35rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.feature-list button[aria-pressed='true'] strong {
+  color: var(--bs-body-color);
+}
+
+.feature-list span {
+  display: block;
+  max-width: 46ch;
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+.feature-stage {
+  position: relative;
+  aspect-ratio: 4 / 3;
+}
+
+.feature-crop {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: crop-in 0.35s ease-out;
+}
+
+@keyframes crop-in {
+  from { opacity: 0; }
+}
+
+.feature-map {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 100%;
+  height: fit-content;
+}
+
+.feature-map img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.feature-map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.feature-map path {
+  fill: rgba(52, 211, 153, 0.22);
+  stroke: #34d399;
+  stroke-width: 6;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: outline-draw 0.9s ease-out;
+}
+
+@keyframes outline-draw {
+  from { stroke-dashoffset: 1; fill: transparent; }
+  to { stroke-dashoffset: 0; }
+}
+
+.feature-map rect {
+  fill: none;
+  stroke: #34d399;
+  stroke-width: 20;
+}
+
+.is-crop .feature-map {
+  inset: auto 0 0 auto;
+  width: 30%;
+  padding: 14px 0 0 14px;
+  background: var(--bs-card-bg);
+}
+
+.is-crop .feature-map svg {
+  inset: 14px 0 0 14px;
+  width: calc(100% - 14px);
+  height: calc(100% - 14px);
+}
+
+/* FECHAMENTO */
+.landing-close {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 40px;
-  border: none;
-  box-shadow: 0 20px 25px -5px rgba(16, 185, 129, 0.2);
+  gap: 28px 48px;
+  padding: clamp(48px, 7vw, 88px) var(--gutter);
+  background: #146c43;
 }
 
-.access-banner .access-content p {
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 1.1rem;
-  margin-bottom: 0;
+.app-skin .landing-close h2,
+.landing-close p {
+  color: #fff;
 }
 
-/* Botão CTA Principal */
-.btn-cta {
-  background-color: var(--brand-solid);
-  color: white;
-  border: none;
-  padding: 16px 48px;
-  border-radius: 999px; /* Formato Pill */
-  font-weight: 700;
-  font-size: 1.1rem;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  white-space: nowrap;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
+.landing-close p {
+  max-width: 52ch;
+  margin-top: 12px;
 }
 
-.btn-cta:hover {
-  background-color: var(--brand-strong);
-  transform: translateY(-2px) scale(1.02);
-  box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.4);
+.landing-close .landing-button {
+  background: #fff;
+  color: #146c43;
 }
 
-/* Ajustes dinâmicos para o banner */
-.access-banner .btn-cta {
-  background-color: white;
-  color: var(--brand);
+.landing-close .landing-button:hover {
+  background: #dff3e9;
 }
 
-.access-banner .btn-cta:hover {
-  background-color: #f8fafc;
-  color: var(--brand-strong);
-  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+.app-skin .landing-close :focus-visible {
+  outline-color: #fff;
 }
 
-body.dark .access-banner {
-  background: #0f111a;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
-}
+@media (max-width: 899.98px) {
+  .landing-hero {
+    display: block;
+    min-height: 0;
+    padding-bottom: 0;
+  }
 
-body.dark .access-banner .access-content p {
-  color: rgba(255, 255, 255, 0.6);
-}
+  .landing-hero-text {
+    width: auto;
+  }
 
-body.dark .access-banner .btn-cta {
-  background-color: var(--brand-solid);
-  color: white;
-}
+  .landing-ortho {
+    position: relative;
+    top: auto;
+    left: 6%;
+    width: 118%;
+    margin: 28px 0 -8%;
+    transform: none;
+  }
 
-body.dark .access-banner .btn-cta:hover {
-  background-color: var(--brand-strong);
-}
+  .landing-ortho figcaption {
+    position: static;
+    margin: -12% 0 14% -5%;
+  }
 
-/* Institutional Section */
-.about-getec-section {
-  background: var(--bs-card-bg);
-  border: 1px solid var(--bs-border-color);
-  border-radius: var(--radius);
-  padding: 60px;
-}
+  .landing-features-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
-.getec-badge {
-  display: inline-block;
-  padding: 8px 20px;
-  background: rgba(16, 185, 129, 0.1);
-  color: var(--brand);
-  border-radius: 999px;
-  font-weight: 700;
-  font-size: 0.85rem;
-  margin-bottom: 24px;
+  /* A imagem vem antes da lista e acompanha a rolagem, para se ver a troca ao tocar */
+  .feature-stage {
+    position: sticky;
+    z-index: 1;
+    top: var(--header-height);
+    order: -1;
+    background: var(--bs-card-bg);
+  }
 }
-
-@media (max-width: 992px) {
-  .platform-title { font-size: 3.5rem !important; }
-  .subtitle-home { font-size: 1.75rem !important; }
-  .hero-section { padding: 48px 0; margin-bottom: 40px !important; }
-  .access-banner { flex-direction: column; text-align: center; padding: 36px 24px; gap: 24px; }
-  .about-getec-section { padding: 36px 24px; border-radius: var(--radius); }
-  .btn-cta { width: 100%; }
-}
-
-@media (max-width: 576px) {
-  .platform-title { font-size: 2.25rem !important; }
-  .subtitle-home { font-size: 1.2rem !important; margin-top: 10px; }
-  .section-title { font-size: 1.75rem; margin-bottom: 32px; }
-  .home-logo { max-width: 200px; }
-  .access-banner { padding: 28px 16px; border-radius: var(--radius); }
-  .about-getec-section { padding: 24px 16px; border-radius: var(--radius); }
-}
-
