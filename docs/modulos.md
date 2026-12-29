@@ -56,7 +56,7 @@ Python, FastAPI, Ultralytics (YOLO11x), Rasterio, Shapely, OpenCV e Playwright.
 | [`export_model.py`](../ai-service/export_model.py) | Converte o modelo para ONNX, mais rápido em CPU. Uso manual. |
 | [`models/`](../ai-service/models) | Modelos treinados: `best (3).pt` (em uso) e `last (2).pt`. Se existir `best.onnx`, ele é usado no lugar do primeiro. |
 | [`Dockerfile`](../ai-service/Dockerfile) | Imagem publicada no Cloud Run. |
-| [`requirements.txt`](../ai-service/requirements.txt) | Dependências. As de teste e lint ficam em `requirements-dev.txt`. |
+| [`requirements.txt`](../ai-service/requirements.txt) | Dependências, com versões fixas. Para atualizar, troque o número e confira se as detecções continuam iguais. As de teste e lint ficam em `requirements-dev.txt`. |
 
 ---
 

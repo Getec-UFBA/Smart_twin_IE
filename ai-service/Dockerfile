@@ -1,4 +1,4 @@
-FROM python:3.9-slim
+FROM python:3.11-slim
 
 # Evita que o Python gere arquivos .pyc e permite logs em tempo real
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -22,6 +22,9 @@ WORKDIR /app
 
 # Copia apenas os requisitos primeiro para aproveitar o cache do Docker
 COPY requirements.txt .
+
+# PyTorch só para processador: o Cloud Run não tem placa de vídeo, e a versão completa pesa mais de 3 GB
+RUN pip install --no-cache-dir torch==2.16.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
 
 # Instala as dependências do Python
 RUN pip install --no-cache-dir -r requirements.txt

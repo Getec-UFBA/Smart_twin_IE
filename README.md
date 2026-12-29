@@ -72,7 +72,7 @@ O projeto possui um ambiente pré-configurado via **Dev Containers (VS Code + Do
 
 #### Pré-requisitos
 - **Node.js**: v20 ou v22 LTS
-- **Python**: v3.10 ou v3.11
+- **Python**: v3.11
 - **GDAL e ferramentas C++**: Necessários no SO para compilação geoespacial.
 
 #### 1. Instalar Dependências
