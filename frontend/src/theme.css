@@ -2,7 +2,7 @@
  * Padrões do site: mude cores e tamanhos aqui, não nas páginas.
  *   --brand        texto, ícones e bordas verdes
  *   --brand-solid  fundo verde com texto branco
- *   .app-skin      todas as páginas, menos a do projeto (ProjectView), que tem visual próprio
+ *   .app-skin      todas as páginas
  */
 /* A letra Archivo vem de @fontsource-variable/archivo (main.tsx) */
 :root {
@@ -166,7 +166,7 @@ body.dark .app-skin .btn-outline-primary:not(:hover) {
 }
 
 /*
- * VISUAL NOVO: todas as páginas, menos as de dentro do projeto.
+ * VISUAL NOVO: todas as páginas, menos resultados, painel e revisão de imagens.
  * Cantos quase retos, sem sombra, e a foto no lugar do enfeite. Vale também para as janelas dessas páginas.
  */
 .restyled,
@@ -176,6 +176,10 @@ body:has(.restyled) > .modal {
   --shadow: none;
   --shadow-hover: none;
   font-family: var(--font-brand);
+}
+
+body:has(.restyled) > .modal {
+  --bg-main: var(--page-bg);
 }
 
 body:has(.restyled) > .modal .modal-content {

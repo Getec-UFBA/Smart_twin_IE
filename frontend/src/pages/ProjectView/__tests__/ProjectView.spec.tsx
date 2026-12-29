@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
-const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }));
+const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn() }));
 vi.mock('../../../services/api', () => ({ default: api }));
 vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u', role: 'user' } }) }));
-const t = vi.hoisted(() => (key: string, opts?: any) => (opts?.value ? `${key}:${opts.value}` : key));
+const t = vi.hoisted(() => (key: string, opts?: any) => (opts?.value ? `${key}:${opts.value}` : opts?.total ? `${key}:${opts.resolved}/${opts.total}` : key));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t }) }));
 
 import ProjectView from '../index';
@@ -17,7 +17,7 @@ const project = {
 
 const openInspection = async () => {
   render(<MemoryRouter initialEntries={['/p/p1']}><Routes><Route path="/p/:id" element={<ProjectView />} /></Routes></MemoryRouter>);
-  fireEvent.click(await screen.findByText('Telhado'));
+  fireEvent.click((await screen.findAllByText('Telhado'))[0]);
 };
 
 describe('ProjectView', () => {
@@ -52,5 +52,24 @@ describe('ProjectView', () => {
     fireEvent.change(screen.getByLabelText('report_fields.unit_contact'), { target: { value: '0000' } });
     fireEvent.click(screen.getByText('report_fields.save'));
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/projects/p1/inspections/i1', { reportInfo: { observer: 'Bia', unitContact: '0000' } }));
+  });
+
+  it('mostra na abertura as pendências por tipo', async () => {
+    const image = { url: 'a.jpg', detections: [{ id: '1', class_name: 'Fissura' }, { id: '2', class_name: 'Fissura' }, { id: '3', class_name: 'Mofo', status: 'resolved' }] };
+    api.get.mockResolvedValue({ data: { ...project, inspections: [{ ...project.inspections[0], images: [image] }] } });
+    render(<MemoryRouter initialEntries={['/p/p1']}><Routes><Route path="/p/:id" element={<ProjectView />} /></Routes></MemoryRouter>);
+    expect((await screen.findByText('Fissura')).closest('li')).toHaveTextContent('2');
+    expect(screen.queryByText('Mofo')).not.toBeInTheDocument();
+  });
+
+  it('atualiza a inspeção aberta quando uma anomalia é resolvida na manutenção', async () => {
+    const withStatus = (status: string) => ({ ...project, inspections: [{ ...project.inspections[0], images: [{ url: 'a.jpg', detections: [{ id: 'd1', class_name: 'Fissura', status }] }] }] });
+    api.get.mockResolvedValueOnce({ data: withStatus('resolved') }).mockResolvedValue({ data: withStatus('pending') });
+    api.patch.mockResolvedValue({ data: {} });
+    await openInspection();
+    expect(screen.getByText('project_view.resolved_of:1/1')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('project_view.maintenance'));
+    fireEvent.click(await screen.findByText(/btn_reopen/));
+    expect(await screen.findByText('project_view.resolved_of:0/1')).toBeInTheDocument();
   });
 });

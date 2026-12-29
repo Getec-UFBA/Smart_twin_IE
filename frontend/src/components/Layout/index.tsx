@@ -17,11 +17,8 @@ const Layout: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // A página do projeto tem visual próprio, já validado; as demais usam o visual padrão do site
-  const isProjectPage = /^\/projetos\/[^/]+\/?$/.test(location.pathname);
-
-  // Resultados, painel e revisão fazem parte do projeto: ficam como estavam
-  const isInsideProject = /^\/(projetos\/.|review\/)/.test(location.pathname);
+  // Resultados, painel e revisão de imagens ainda usam o visual antigo
+  const isOldStyle = /^\/(projetos\/[^/]+\/.|review\/)/.test(location.pathname);
   // Telas de visitante ocupam a largura toda
   const isShowcase = !user && ['/', '/login', '/register-user', '/forgot-password'].includes(location.pathname);
 
@@ -89,7 +86,7 @@ const Layout: React.FC = () => {
         </div>
       </header>
 
-      <Container as="main" fluid={!isInsideProject} className={`site-main ${isProjectPage ? '' : 'app-skin'} ${isInsideProject ? '' : 'restyled'}`}>
+      <Container as="main" fluid={!isOldStyle} className={`site-main app-skin ${isOldStyle ? '' : 'restyled'}`}>
         <Outlet />
       </Container>
 
