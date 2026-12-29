@@ -330,10 +330,6 @@ body.dark .role-badge.user {
   font-size: 1rem;
 }
 
-:is(.table-avatar, .table-avatar-placeholder, .user-card-avatar, .avatar-placeholder, .modal-avatar, .modal-avatar-placeholder) {
-  border-radius: 4px;
-}
-
 .role-badge {
   padding: 3px 9px;
   font-size: 0.85rem;

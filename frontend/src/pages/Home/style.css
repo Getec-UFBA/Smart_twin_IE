@@ -63,7 +63,7 @@
 .landing-button {
   display: inline-block;
   padding: 15px 26px;
-  border-radius: 4px;
+  border-radius: var(--radius);
   background: var(--brand-solid);
   color: #fff;
   font-weight: 650;

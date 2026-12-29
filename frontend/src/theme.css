@@ -167,15 +167,21 @@ body.dark .app-skin .btn-outline-primary:not(:hover) {
 
 /*
  * VISUAL NOVO: todas as páginas, menos resultados, painel e revisão de imagens.
- * Cantos quase retos, sem sombra, e a foto no lugar do enfeite. Vale também para as janelas dessas páginas.
+ * Cards arredondados, sem sombra, e a foto no lugar do enfeite. Vale também para as janelas dessas páginas.
  */
 .restyled,
 body:has(.restyled) > .modal {
-  --radius: 4px;
-  --radius-sm: 4px;
+  --radius: 14px;
+  --radius-sm: 8px;
   --shadow: none;
   --shadow-hover: none;
   font-family: var(--font-brand);
+}
+
+/* Botões com o mesmo arredondado dos cards */
+.restyled .btn,
+body:has(.restyled) > .modal .btn {
+  border-radius: var(--radius);
 }
 
 body:has(.restyled) > .modal {

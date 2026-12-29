@@ -171,7 +171,9 @@
     "anomalies_found_other": "{{count}} anomalies",
     "photo_clear": "No anomalies",
     "photo_alt": "Inspection photo {{number}}",
-    "photo_position": "Photo {{number}} of {{total}}"
+    "photo_position": "Photo {{number}} of {{total}}",
+    "new_button": "New",
+    "overview_hint": "Project summary"
   },
   "project_results": {
     "title": "Processing Results",

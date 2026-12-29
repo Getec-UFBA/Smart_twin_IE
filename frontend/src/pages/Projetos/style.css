@@ -63,6 +63,7 @@
 }
 
 .project-pending {
+  border-radius: 999px;
   margin-top: 8px;
   padding: 3px 10px;
   background: #ffe3a6;

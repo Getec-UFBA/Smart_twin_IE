@@ -7,9 +7,10 @@ import { Row, Col, Button, Form, Modal, Alert, Badge, ProgressBar } from 'react-
 import './style.css';
 import path from 'path-browserify';
 import {
-  FaChevronLeft, FaChevronRight, FaExclamationTriangle, FaMinus, FaPlus, FaSyncAlt, FaTools, FaTrash, FaUpload
+  FaCog, FaChevronLeft, FaChevronRight, FaExclamationTriangle, FaMinus, FaPlus, FaSyncAlt, FaTools, FaTrash, FaUpload
 } from 'react-icons/fa';
 import type { IProject, IInspection, IInspectionReportInfo } from '../../models/IProject';
+import BuildingPhoto from '../../components/BuildingPhoto';
 import MaintenanceFeedback from '../../components/MaintenanceFeedback';
 import InspectionReportFields from '../../components/InspectionReportFields';
 import { formatDate } from '../Home/summary';
@@ -167,6 +168,15 @@ const ProjectView: React.FC = () => {
     const updated = project?.inspections?.find(i => i.id === activeInspection?.id);
     if (updated && updated !== activeInspection) setActiveInspection(updated);
   }, [project, activeInspection]);
+
+  // No celular a lista é uma faixa: leva até a inspeção aberta
+  const inspectionNavRef = useRef<HTMLElement | null>(null);
+  const activeInspectionId = activeInspection?.id;
+  useEffect(() => {
+    const nav = inspectionNavRef.current;
+    const item = nav?.querySelector<HTMLElement>('[aria-current]');
+    if (nav && item) nav.scrollLeft += item.getBoundingClientRect().left - nav.getBoundingClientRect().left - 12;
+  }, [activeInspectionId]);
 
   // Navegação por teclado
   useEffect(() => {
@@ -512,20 +522,40 @@ const ProjectView: React.FC = () => {
     <div className="project-view-container">
       {/* PROJETO E LISTA DE INSPEÇÕES */}
       <aside className="project-sidebar">
-        <Link to="/projetos" className="project-back">{t('projects.title')}</Link>
-        <p className="project-title">{project.name}</p>
-        <p className="project-address">{project.address || t('project_view.no_address')}</p>
-        {modules.length > 0 && <p className="project-address">{modules.map(module => t(`projects.${module}`)).join(', ')}</p>}
-        <button type="button" className="link-button" onClick={openEditModal}>{t('project_view.edit_project')}</button>
+        <div className="project-sidebar-head">
+          <Link to="/projetos" className="project-back">{t('projects.title')}</Link>
+          <div className="project-title-row">
+            <p className="project-title">{project.name}</p>
+            <button type="button" className="icon-button" onClick={openEditModal} title={t('project_view.edit_project')} aria-label={t('project_view.edit_project')}>
+              <FaCog aria-hidden="true" />
+            </button>
+          </div>
+          <p className="project-address">{project.address || t('project_view.no_address')}</p>
+          {modules.length > 0 && (
+            <ul className="project-modules">
+              {modules.map(module => <li key={module}>{t(`projects.${module}`)}</li>)}
+            </ul>
+          )}
+        </div>
 
-        <nav className="inspection-nav" aria-label={t('project_view.inspections_title')}>
+        <div className="inspection-nav-head">
+          <span>{t('project_view.inspections_title')}</span>
+          <button type="button" className="link-button" onClick={() => setShowCreateInspectionModal(true)} aria-label={t('project_view.modal_new_insp_title')}>
+            <FaPlus size={12} aria-hidden="true" /> {t('project_view.new_button')}
+          </button>
+        </div>
+        <nav ref={inspectionNavRef} className="inspection-nav" aria-label={t('project_view.inspections_title')}>
           <button
             type="button"
             className="inspection-item"
             aria-current={!activeInspection || undefined}
             onClick={() => setActiveInspection(null)}
           >
-            <strong>{t('project_view.overview')}</strong>
+            <span className="inspection-thumb"><BuildingPhoto src={project.coverImageUrl} /></span>
+            <span className="inspection-info">
+              <strong>{t('project_view.overview')}</strong>
+              <span>{t('project_view.overview_hint')}</span>
+            </span>
           </button>
           {inspections.map(insp => (
             <button
@@ -535,20 +565,20 @@ const ProjectView: React.FC = () => {
               aria-current={activeInspection?.id === insp.id || undefined}
               onClick={() => setActiveInspection(insp)}
             >
-              <strong>{insp.inspectionObjective}</strong>
-              <span>
-                {formatDate(insp.inspectionDate)}, {isInspectionFuture(insp.inspectionDate)
-                  ? t('project_view.scheduled')
-                  : t('project_view.photos_count', { count: insp.images.length })}
+              <span className="inspection-thumb">
+                <BuildingPhoto src={insp.images[0]?.url || insp.orthoResults?.[0]?.previewUrl} />
+              </span>
+              <span className="inspection-info">
+                <strong>{insp.inspectionObjective}</strong>
+                <span>
+                  {formatDate(insp.inspectionDate)}, {isInspectionFuture(insp.inspectionDate)
+                    ? t('project_view.scheduled')
+                    : t('project_view.photos_count', { count: insp.images.length })}
+                </span>
               </span>
             </button>
           ))}
         </nav>
-        {activeInspection && (
-          <button type="button" className="link-button" onClick={() => setShowCreateInspectionModal(true)}>
-            {t('project_view.modal_new_insp_title')}
-          </button>
-        )}
       </aside>
 
       <div className="main-viewport">
