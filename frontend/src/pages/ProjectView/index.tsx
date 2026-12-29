@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
-import { Row, Col, Button, Form, Modal, Alert, Badge, ProgressBar } from 'react-bootstrap';
+import { Row, Col, Button, Form, Modal, Alert, Badge } from 'react-bootstrap';
 import './style.css';
 import path from 'path-browserify';
 import {
@@ -17,6 +17,7 @@ import MaintenanceFeedback from '../../components/MaintenanceFeedback';
 import InspectionReportFields from '../../components/InspectionReportFields';
 import { formatDate } from '../Home/summary';
 import { countAnomalies } from './anomalies';
+import ProcessingStatus from './ProcessingStatus';
 import ProjectOverview from './ProjectOverview';
 
 const isInspectionFuture = (dateStr?: string) => {
@@ -47,6 +48,7 @@ const ProjectView: React.FC = () => {
   // Controle de Progresso
   const [progress, setProgress] = useState(0);
   const [progressStatus, setProgressStatus] = useState('');
+  const [processingIndex, setProcessingIndex] = useState(0);
   const progressInterval = useRef<ReturnType<typeof setInterval> | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -310,6 +312,8 @@ const ProjectView: React.FC = () => {
     setProcessing(false);
     setProgress(0);
     setProgressStatus('');
+    // As fotos analisadas antes do cancelamento já estão salvas
+    fetchProject();
   };
 
   const handleProcess = async () => {
@@ -320,6 +324,7 @@ const ProjectView: React.FC = () => {
     
     setProcessing(true);
     setProgress(0);
+    setProcessingIndex(0);
     setProgressStatus(t('project_view.progress_starting'));
     setUploadFailures([]);
     
@@ -337,7 +342,8 @@ const ProjectView: React.FC = () => {
           formData.append('projectId', project.id);
           formData.append('inspectionId', activeInspection.id);
 
-          setProgressStatus(`Processando imagem ${i + 1} de ${totalFiles}: ${file.name}`);
+          setProcessingIndex(i);
+          setProgressStatus(t('project_view.progress_photo', { name: file.name }));
           
           try {
             await api.post('/projects/process-images', formData, {
@@ -406,7 +412,7 @@ const ProjectView: React.FC = () => {
             const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
             setProgress(percentCompleted * 0.4); 
             if (percentCompleted === 100) {
-              setProgressStatus('Upload concluído! Iniciando IA...');
+              setProgressStatus(t('project_view.progress_ai_start'));
               startFakeProgress(40, 95, 2000);
             } else {
               setProgressStatus(t('project_view.progress_uploading', { percent: percentCompleted }));
@@ -419,7 +425,7 @@ const ProjectView: React.FC = () => {
         
         if (controller.signal.aborted) return;
 
-        setProgressStatus('A IA está recebendo o arquivo...');
+        setProgressStatus(t('project_view.progress_ai_receiving'));
         setProgress(95);
         
         let attempts = 0;
@@ -449,7 +455,7 @@ const ProjectView: React.FC = () => {
               pollIntervalRef.current = null;
               setProject(updatedProject);
               setProgress(100);
-              setProgressStatus('Processamento concluído com sucesso!');
+              setProgressStatus(t('project_view.progress_ortho_success'));
               setTimeout(() => {
                 setShowUploadModal(false);
                 setProcessing(false);
@@ -458,7 +464,7 @@ const ProjectView: React.FC = () => {
             } else if (attempts >= maxAttempts) {
               clearInterval(pollInterval);
               pollIntervalRef.current = null;
-              setProgressStatus('Tempo esgotado. Verifique a dashboard em instantes.');
+              setProgressStatus(t('project_view.progress_timeout'));
               setTimeout(() => {
                 setProcessing(false);
                 setShowUploadModal(false);
@@ -587,13 +593,7 @@ const ProjectView: React.FC = () => {
 
       <div className="main-viewport">
         {!activeInspection ? (
-          <ProjectOverview
-            project={project}
-            inspections={inspections}
-            isScheduled={isInspectionFuture}
-            onOpen={setActiveInspection}
-            onCreate={() => setShowCreateInspectionModal(true)}
-          />
+          <ProjectOverview project={project} inspections={inspections} />
         ) : (
           <>
             <header className="inspection-head panel">
@@ -728,35 +728,28 @@ const ProjectView: React.FC = () => {
         <Modal.Body>
           {!processing ? (
             <>
-              <Alert variant="info" className="border-0 rounded-4 mb-4">
+              <p className="upload-target">
                 {t('project_view.modal_upload_alert')} <strong>{activeInspection?.inspectionObjective}</strong>
-              </Alert>
- 
-              <Form.Group className="mb-4 text-center">
-                <div className="d-flex justify-content-center gap-4">
-                  <Form.Check
-                    type="radio"
-                    label={t('project_view.modal_p_type_images')}
-                    name="pType"
-                    checked={processingType === 'images'}
-                    onChange={() => {
-                      setProcessingType('images');
-                      setSelectedFiles([]);
-                    }}
-                  />
-                  <Form.Check
-                    type="radio"
-                    label={t('project_view.modal_p_type_ortho')}
-                    name="pType"
-                    checked={processingType === 'ortho'}
-                    onChange={() => {
-                      setProcessingType('ortho');
-                      setSelectedFiles([]);
-                    }}
-                  />
-                </div>
-              </Form.Group>
- 
+              </p>
+
+              <div className="type-choice" role="radiogroup" aria-label={t('project_view.modal_upload_title')}>
+                {(['images', 'ortho'] as const).map(type => (
+                  <label key={type}>
+                    <input
+                      type="radio"
+                      name="pType"
+                      checked={processingType === type}
+                      onChange={() => {
+                        setProcessingType(type);
+                        setSelectedFiles([]);
+                      }}
+                    />
+                    <strong>{t(`project_view.modal_p_type_${type}`)}</strong>
+                    <span>{t(`project_view.modal_upload_support_${type}`)}</span>
+                  </label>
+                ))}
+              </div>
+
               <div 
                 className="upload-box"
                 onClick={() => document.getElementById('fileInput')?.click()}
@@ -765,9 +758,6 @@ const ProjectView: React.FC = () => {
                 <h6 className="fw-bold">
                   {selectedFiles.length ? t('project_view.modal_upload_ready', { count: selectedFiles.length }) : t('project_view.modal_upload_click')}
                 </h6>
-                <p className="small text-muted mb-0">
-                  {processingType === 'images' ? t('project_view.modal_upload_support_images') : t('project_view.modal_upload_support_ortho')}
-                </p>
                 <input 
                   id="fileInput"
                   type="file" 
@@ -800,13 +790,13 @@ const ProjectView: React.FC = () => {
               )}
 
               {selectedFiles.length > 0 && (
-                <div className="mt-3 selected-files-list text-start" style={{ maxHeight: '150px', overflowY: 'auto', border: '1px solid #eee', padding: '10px', borderRadius: '8px' }}>
+                <div className="selected-files-list">
                   <div className="text-muted small mb-2 fw-semibold">{t('project_view.selected_files_list')}</div>
                   {selectedFiles.map((file, index) => {
                     const isDuplicate = duplicateFiles.includes(file);
                     return (
                       <div key={index} className="d-flex justify-content-between align-items-center py-1 border-bottom">
-                        <span className={`text-truncate small ${isDuplicate ? 'text-warning fw-semibold' : ''}`} style={{ maxWidth: '80%' }}>
+                        <span className={`text-truncate small ${isDuplicate ? 'is-duplicate' : ''}`} style={{ maxWidth: '80%' }}>
                           {file.name} {isDuplicate && ` (${t('project_view.duplicate_label')})`}
                         </span>
                         {isDuplicate && (
@@ -830,28 +820,15 @@ const ProjectView: React.FC = () => {
               </Button>
             </>
           ) : (
-            <div className="py-4 text-center">
-              <h5 className="fw-bold mb-3">{progressStatus}</h5>
-              <ProgressBar 
-                animated 
-                now={progress} 
-                label={`${progress}%`} 
-                variant="success" 
-                style={{ height: '25px', borderRadius: '10px' }} 
-              />
-              <p className="text-muted mt-3 mb-4 small">
-                {processingType === 'ortho' 
-                  ? t('project_view.modal_process_ortho_tip') 
-                  : t('project_view.modal_process_images_tip')}
-              </p>
-              <Button 
-                variant="danger" 
-                className="px-4 py-2 fw-bold"
-                onClick={handleCancelProcessing}
-              >
-                {t('project_view.modal_cancel_process')}
-              </Button>
-            </div>
+            <ProcessingStatus
+              type={processingType}
+              file={selectedFiles[processingIndex]}
+              index={processingIndex}
+              total={selectedFiles.length}
+              progress={progress}
+              status={progressStatus}
+              onCancel={handleCancelProcessing}
+            />
           )}
         </Modal.Body>
       </Modal>

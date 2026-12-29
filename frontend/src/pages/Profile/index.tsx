@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../config/firebase';
-import { FaUser, FaBuilding, FaCamera, FaCheckCircle, FaExclamationCircle } from 'react-icons/fa';
+import { FaUser, FaBuilding, FaCheckCircle, FaExclamationCircle } from 'react-icons/fa';
 import '../../components/AuthShell/style.css';
 import './style.css';
 
@@ -83,16 +84,18 @@ const Profile: React.FC = () => {
         <div className="profile-avatar">
           {avatarUrl ? <img src={avatarUrl} alt="" /> : <span aria-hidden="true">{(name || user?.email || '?')[0].toUpperCase()}</span>}
         </div>
+        <h1>{name || t('profile.name_placeholder')}</h1>
+        <p>{user?.email}</p>
+        <span className="profile-role">{t(user?.role === 'admin' ? 'navbar.admin' : 'navbar.user')}</span>
         <label className="profile-avatar-button">
-          <FaCamera aria-hidden="true" /> {t('profile.change_photo')}
+          {t('profile.change_photo')}
           <input type="file" accept="image/*" className="visually-hidden" onChange={handleAvatarChange} />
         </label>
+        <Link to="/change-password">{t('navbar.change_password')}</Link>
       </aside>
 
       <div className="form-page">
-        <h1>{name || t('profile.name_placeholder')}</h1>
-        <p className="page-lead">{user?.email}</p>
-
+        <h2>{t('profile.personal_info')}</h2>
         <form onSubmit={handleSubmit}>
           {error && <div className="status-alert error" role="alert"><FaExclamationCircle /> {error}</div>}
           {success && <div className="status-alert success" role="status"><FaCheckCircle /> {success}</div>}

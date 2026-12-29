@@ -253,20 +253,20 @@ body:has(.restyled) > .modal .modal-content {
 }
 
 /* Cards com foto: ao passar o mouse, a sombra cresce e a foto aproxima um pouco */
-:is(.project-link, .archive-card, .inspection-card, .photo-result) {
+:is(.project-link, .archive-card, .photo-result) {
   transition: box-shadow 0.2s, border-color 0.2s;
 }
 
-:is(.project-link, .archive-card, .inspection-card, .photo-result):hover {
+:is(.project-link, .archive-card, .photo-result):hover {
   border-color: var(--brand);
   box-shadow: var(--shadow-hover);
 }
 
-:is(.project-link, .archive-card, .inspection-card, .photo-result) img {
+:is(.project-link, .archive-card, .photo-result) img {
   transition: transform 0.35s ease;
 }
 
-:is(.project-link, .archive-card, .inspection-card, .photo-result):hover img {
+:is(.project-link, .archive-card, .photo-result):hover img {
   transform: scale(1.03);
 }
 
@@ -461,6 +461,14 @@ body.light .origin-tag.ai {
   }
 }
 
+/* Barra de progresso dos envios */
+.progress {
+  --bs-progress-height: 10px;
+  --bs-progress-bg: var(--bs-border-color);
+  --bs-progress-bar-bg: var(--brand);
+  --bs-progress-border-radius: 999px;
+}
+
 /* JANELAS */
 .modal-content {
   overflow-y: auto;
@@ -479,4 +487,10 @@ body.light .origin-tag.ai {
 
 body.dark .form-label {
   color: #adb5bd;
+}
+
+@media (max-width: 575.98px) {
+  .modal-content {
+    padding: 0.75rem;
+  }
 }

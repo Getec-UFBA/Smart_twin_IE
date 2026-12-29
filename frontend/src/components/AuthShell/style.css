@@ -18,7 +18,20 @@
   padding: 48px 32px;
 }
 
+/* Quem já entrou vê o formulário em um bloco centralizado */
+.panel.account-panel {
+  max-width: 580px;
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 48px);
+  border-radius: 22px;
+  box-shadow: var(--shadow-frame);
+}
+
 /* FORMULÁRIOS DE CONTA */
+.account-panel .form-page {
+  max-width: none;
+}
+
 .form-page {
   width: 100%;
   max-width: 480px;

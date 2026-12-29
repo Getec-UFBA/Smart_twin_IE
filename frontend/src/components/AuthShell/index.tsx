@@ -15,7 +15,7 @@ const AuthShell: React.FC<AuthShellProps> = ({ title, subtitle, photo, children 
   const showPhoto = photo && !user;
 
   return (
-    <div className={showPhoto ? 'auth-split' : ''}>
+    <div className={showPhoto ? 'auth-split' : user ? 'account-panel panel' : ''}>
       {showPhoto && <img className="auth-photo" src={photo} alt="" />}
       <div className="form-page">
         <h1>{title}</h1>

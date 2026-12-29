@@ -23,6 +23,8 @@ const openInspection = async () => {
 describe('ProjectView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    URL.createObjectURL = vi.fn(() => 'blob:foto');
+    URL.revokeObjectURL = vi.fn();
     api.get.mockResolvedValue({ data: project });
   });
 
