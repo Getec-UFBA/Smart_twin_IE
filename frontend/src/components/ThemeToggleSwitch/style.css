@@ -41,8 +41,9 @@ input:checked + .slider {
   background-color: var(--brand-solid);
 }
 
-input:focus + .slider {
-  box-shadow: 0 0 1px var(--brand);
+input:focus-visible + .slider {
+  outline: 2px solid var(--chrome-accent);
+  outline-offset: 2px;
 }
 
 input:checked + .slider:before {

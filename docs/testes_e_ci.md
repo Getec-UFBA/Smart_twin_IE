@@ -70,7 +70,7 @@ pytest -v
 | Pasta em `frontend/src/` | O que cobre |
 | :--- | :--- |
 | `services/` | Token enviado nas chamadas à API |
-| `components/` | `MainNav`, `PasswordInput`, `ProtectedRoute` e `EditLibraryProjectModal` |
+| `components/` | `Layout`, `MainNav`, `PasswordInput`, `ProtectedRoute` e `EditLibraryProjectModal` |
 | `pages/` | `Home`, `Projetos`, `ProjectView`, `Biblioteca`, `BibliotecaView`, `AdminDashboard`, `Profile`, `Login`, `ForgotPassword`, `ChangePassword` e `RegisterUser` |
 
 ### IA (Pytest)

@@ -36,6 +36,10 @@ const Layout: React.FC = () => {
           {user && <MainNav />}
 
           <div className="site-header-actions">
+            <div className={`header-settings ${user ? 'in-menu-on-mobile' : ''}`}>
+              <LanguageSwitcher />
+              <ThemeToggleSwitch />
+            </div>
             {user ? (
               <Dropdown align="end">
                 <Dropdown.Toggle as="button" type="button" id="dropdown-user" className="avatar-dropdown-toggle" aria-label={t('navbar.account')}>
@@ -61,12 +65,12 @@ const Layout: React.FC = () => {
                     {t('navbar.change_password')}
                   </Dropdown.Item>
 
-                  <Dropdown.Divider />
-                  <div className="user-dropdown-setting">
+                  <Dropdown.Divider className="d-lg-none" />
+                  <div className="user-dropdown-setting d-lg-none">
                     <span>{t('navbar.language')}</span>
                     <LanguageSwitcher />
                   </div>
-                  <div className="user-dropdown-setting">
+                  <div className="user-dropdown-setting d-lg-none">
                     <span>{t('navbar.dark_mode')}</span>
                     <ThemeToggleSwitch />
                   </div>
@@ -78,11 +82,7 @@ const Layout: React.FC = () => {
                 </Dropdown.Menu>
               </Dropdown>
             ) : (
-              <>
-                <LanguageSwitcher />
-                <ThemeToggleSwitch />
-                <Link to="/login" className="site-login-link">{t('navbar.login')}</Link>
-              </>
+              <Link to="/login" className="site-login-link">{t('navbar.login')}</Link>
             )}
           </div>
         </div>

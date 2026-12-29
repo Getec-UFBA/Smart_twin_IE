@@ -92,23 +92,29 @@
   font-size: 0.9rem;
 }
 
-/* Idioma e tema soltos no cabeçalho (visitante) */
-.site-header-actions > .language-switcher {
+/* Idioma e tema no cabeçalho */
+.header-settings {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.header-settings > .language-switcher {
   border-color: rgba(255, 255, 255, 0.35);
   background: none;
   color: #fff;
 }
 
-.site-header-actions > .language-switcher .lang-option {
+.header-settings > .language-switcher .lang-option {
   opacity: 0.75;
 }
 
-.site-header-actions > .language-switcher .lang-option.active {
+.header-settings > .language-switcher .lang-option.active {
   color: var(--chrome-accent);
   opacity: 1;
 }
 
-.site-header-actions > .switch input:checked + .slider {
+.header-settings > .switch input:checked + .slider {
   background-color: #2a9d6c;
 }
 
@@ -131,6 +137,13 @@
   padding: 0;
 }
 
+/* Quem entrou em tela estreita acha idioma e tema no menu da conta */
+@media (max-width: 991.98px) {
+  .header-settings.in-menu-on-mobile {
+    display: none;
+  }
+}
+
 @media (max-width: 767.98px) {
   .site-header-inner {
     padding: 0 16px;
@@ -140,7 +153,8 @@
     gap: 8px;
   }
 
-  .showcase .site-header-actions {
+  .showcase .site-header-actions,
+  .showcase .header-settings {
     gap: 8px;
   }
 
