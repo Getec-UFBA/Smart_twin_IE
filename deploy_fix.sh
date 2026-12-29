@@ -70,8 +70,10 @@ echo "[4/4] Iniciando deploy no Firebase..."
 
 # Temporariamente renomeia o .env do backend para evitar conflitos no Firebase Functions V2 durante o deploy
 if [ -f "$ENV_FILE" ]; then
-    mv "$ENV_FILE" "$BACKEND_DIR/.env.bak"
-    trap "mv '$BACKEND_DIR/.env.bak' '$ENV_FILE' 2>/dev/null || true" EXIT
+    # Fora de backend/, que é enviada inteira ao Google
+    ENV_BACKUP="$SCRIPT_DIR/.env.backend.bak"
+    mv "$ENV_FILE" "$ENV_BACKUP"
+    trap "mv '$ENV_BACKUP' '$ENV_FILE' 2>/dev/null || true" EXIT
 fi
 
 (
