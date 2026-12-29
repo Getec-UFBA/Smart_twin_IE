@@ -1,4 +1,4 @@
-# Smart Twin IE Platform (Smart Inspects)
+# Smart Twin IE
 
 Plataforma web do GETEC/UFBA para inspeção de edificações com drone. O site recebe fotos e ortomosaicos, encontra anomalias em coberturas com inteligência artificial, acompanha os reparos e gera o laudo em PDF.
 
@@ -7,88 +7,15 @@ A plataforma tem duas áreas:
 * **Projetos com IA:** inspeções analisadas pelo modelo de detecção, com anomalias, manutenção e laudo.
 * **Biblioteca:** arquivos de cada edificação, sem passar pela IA: inspeções por data, CAD, BIM, levantamentos fotogramétricos e documentos extras.
 
----
+![Página inicial, com as anomalias pendentes e as duas áreas do site](docs/guia/imagens/inicio.jpg)
 
-## Arquitetura do Sistema
+**Em produção:** [smart-twins-ie.web.app](https://smart-twins-ie.web.app)
 
-1. **`frontend/` (React + Vite):** o site. (Porta `5173`)
-2. **`backend/` (Node.js + Express + TypeScript):** API, permissões, laudos e acesso ao Firebase. (Porta `3001`)
-3. **`ai-service/` (Python + FastAPI + YOLO11x):** detecção de anomalias e conversão do laudo em PDF. (Porta `8001`)
-
----
-
-## Configuração das Variáveis de Ambiente (`.env`)
-
-A aplicação necessita de **dois arquivos `.env` separados** (um dentro da pasta `backend/` e outro dentro da pasta `frontend/`). O serviço `ai-service/` não necessita de arquivo `.env`.
-
-### Onde criar os arquivos `.env`:
-
-```text
-Smart_twin_IE/
-│
-├── backend/
-│   ├── .env                    <-- [CRIAR AQUI] Variáveis da API e credenciais do Firebase Admin
-│   └── ...
-│
-├── frontend/
-│   ├── .env                    <-- [CRIAR AQUI] Credenciais públicas do Firebase Web App
-│   └── ...
-│
-└── ai-service/                 (não requer arquivo .env)
-```
-
-### 1. Backend (`backend/.env`)
-Crie o arquivo em `backend/.env` com as seguintes chaves:
-
-- `FIREBASE_PROJECT_ID`
-- `FIREBASE_CLIENT_EMAIL`
-- `FIREBASE_PRIVATE_KEY`
-- `FIREBASE_STORAGE_BUCKET`
-- `JWT_SECRET` (não é mais usada pelo código, mas o deploy ainda exige)
-- `PYTHON_SERVICE_URL`
-- `AI_SERVICE_TOKEN` (chave entre backend e IA; obrigatória no deploy, opcional localmente. Gere com `openssl rand -hex 32`)
-- `PORT`
-
-### 2. Frontend (`frontend/.env`)
-Crie o arquivo em `frontend/.env` com as seguintes chaves:
-
-- `VITE_FIREBASE_API_KEY`
-- `VITE_FIREBASE_AUTH_DOMAIN`
-- `VITE_FIREBASE_PROJECT_ID`
-- `VITE_FIREBASE_STORAGE_BUCKET`
-- `VITE_FIREBASE_MESSAGING_SENDER_ID`
-- `VITE_FIREBASE_APP_ID`
-
----
-
-## Estrutura de Diretórios
-
-```text
-Smart_twin_IE/
-├── .devcontainer/        # Configuração do ambiente isolado de desenvolvimento (Docker)
-│   ├── Dockerfile        # Imagem base com Python 3.11, Node 22, GDAL, OpenCV e Puppeteer
-│   ├── devcontainer.json # Mapeamento de portas e extensões do VS Code
-│   └── post-create.sh    # Instalação automática de dependências no container
-├── frontend/             # Aplicação Web em React + Vite + TypeScript (Porta 5173)
-│   ├── .env              # [OBRIGATÓRIO] Variáveis do Firebase Web (Vite)
-│   ├── src/              # Componentes, páginas, serviços e contexto
-│   └── vite.config.ts    # Configurações do Vite e servidor local
-├── backend/              # API REST em Node.js + Express + TypeScript (Porta 3001)
-│   ├── .env              # [OBRIGATÓRIO] Credenciais do Firebase Admin e chave da IA
-│   ├── src/              # Rotas, controladores, serviços Firebase e PDF
-│   └── public/           # Arquivos estáticos
-├── ai-service/           # Microserviço de Inteligência Artificial em Python (Porta 8001)
-│   ├── main.py           # API FastAPI e rotas de inferência
-│   ├── ortho_processor.py# Processamento geoespacial de ortofotos (GDAL/Rasterio)
-│   ├── models/           # Modelos de detecção YOLO (.pt)
-│   └── requirements.txt  # Dependências Python
-├── docs/                 # Documentação técnica
-├── run_tests.sh          # Testes e verificação do padrão do código
-├── start.sh              # Script de inicialização unificada para Linux/macOS/DevContainer
-├── start.bat             # Script de inicialização unificada para Windows
-├── deploy_ai.sh          # Publicação da IA no Cloud Run
-└── deploy_fix.sh         # Publicação no Firebase (site, backend e regras)
-```
+| Parte | Pasta | Tecnologia | Porta local |
+| :--- | :--- | :--- | :--- |
+| Site | `frontend/` | React 19 + Vite | `5173` |
+| Backend: API, permissões e laudos | `backend/` | Node.js + Express + TypeScript | `3001` |
+| IA: detecção de anomalias e PDF | `ai-service/` | Python + FastAPI + YOLO11x | `8001` |
 
 ---
 
@@ -108,7 +35,16 @@ ls -lh ai-service/models
 
 Cada arquivo `.pt` deve ter cerca de 110 MB. Se tiver menos de 1 KB, é só a referência do Git LFS e a IA não inicia: rode `git lfs pull` de novo.
 
-Depois, crie os dois arquivos `.env` descritos acima.
+### Configurar os arquivos `.env`
+
+São dois: um do backend e um do site. A IA não precisa.
+
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+
+Preencha os dois com os dados do Firebase. Cada arquivo diz onde encontrar cada valor, e a lista completa está em [`docs/hospedagem.md`](docs/hospedagem.md#3-variáveis-de-ambiente). O `backend/.env` é confidencial: nunca o envie ao Git.
 
 ### Opção A: Utilizando DevContainer (Recomendado)
 
@@ -122,10 +58,7 @@ O projeto possui um ambiente pré-configurado via **Dev Containers (VS Code + Do
    ```bash
    ./start.sh
    ```
-6. Acesse os serviços localmente:
-   - **Frontend (React)**: [http://localhost:5173](http://localhost:5173)
-   - **Backend API**: [http://localhost:3001](http://localhost:3001)
-   - **AI Service**: [http://localhost:8001](http://localhost:8001)
+6. Abra o site em [http://localhost:5173](http://localhost:5173).
 
 **No macOS e no Windows**, esta é a opção indicada: tudo roda em Linux dentro do contêiner.
 
@@ -180,6 +113,23 @@ start.bat
 
 ---
 
+## Documentação
+
+| Documento | Conteúdo |
+| :--- | :--- |
+| [Guia do usuário (PDF)](docs/guia_do_usuario.pdf) | Como usar o site, com telas: inspeção, fotos, manutenção e laudo |
+| [`docs/modulos.md`](docs/modulos.md) | O que cada parte do código faz e onde mexer |
+| [`docs/fluxo_inspecao.md`](docs/fluxo_inspecao.md) | Da criação da inspeção ao laudo |
+| [`docs/api.md`](docs/api.md) | Rotas do backend e da IA |
+| [`docs/banco_de_dados.md`](docs/banco_de_dados.md) | Coleções, campos e regras de acesso |
+| [`docs/hospedagem.md`](docs/hospedagem.md) | Nuvem, variáveis de ambiente, publicação e problemas comuns |
+| [`docs/testes_e_ci.md`](docs/testes_e_ci.md) | Testes e verificação automática |
+| [`docs/convencoes.md`](docs/convencoes.md) | Padrão de código, comentários, commits e documentação |
+| [`LICENSE`](LICENSE) | Direitos e condições de uso |
+| [`SECURITY.md`](SECURITY.md) | Como relatar uma falha de segurança |
+
+---
+
 ## Testes Automatizados e CI/CD
 
 O repositório conta com uma suíte de testes unitários para todas as camadas e uma esteira de Integração Contínua (CI) configurada via **GitHub Actions** (`.github/workflows/ci.yml`).
@@ -219,49 +169,31 @@ Os pré-requisitos e a primeira publicação estão em [`docs/hospedagem.md`](do
 
 ---
 
-## Documentação
+## Estrutura de Diretórios
 
-| Documento | Conteúdo |
-| :--- | :--- |
-| [`docs/modulos.md`](docs/modulos.md) | O que cada parte do código faz e onde mexer |
-| [`docs/fluxo_inspecao.md`](docs/fluxo_inspecao.md) | Da criação da inspeção ao laudo |
-| [`docs/api.md`](docs/api.md) | Rotas do backend e da IA |
-| [`docs/banco_de_dados.md`](docs/banco_de_dados.md) | Coleções, campos e regras de acesso |
-| [`docs/hospedagem.md`](docs/hospedagem.md) | Nuvem, variáveis de ambiente, publicação e problemas comuns |
-| [`docs/testes_e_ci.md`](docs/testes_e_ci.md) | Testes e verificação automática |
-| [`docs/convencoes.md`](docs/convencoes.md) | Padrão de código, comentários, commits e documentação |
-| [`LICENSE`](LICENSE) | Direitos e condições de uso |
-| [`SECURITY.md`](SECURITY.md) | Como relatar uma falha de segurança |
-
----
-
-## Endereços de Produção (Hospedagem)
-
-| Componente | Endereço / URL | Plataforma | Observações |
-| :--- | :--- | :--- | :--- |
-| **Aplicação Web (Principal)** | [https://smart-twins-ie.web.app](https://smart-twins-ie.web.app) | Firebase Hosting | Domínio padrão de produção |
-| **Aplicação Web (Alternativa)** | [https://smart-twins-ie.firebaseapp.com](https://smart-twins-ie.firebaseapp.com) | Firebase Hosting | Domínio secundário do Firebase |
-| **Backend API (REST)** | `https://smart-twins-ie.web.app/api` | Firebase Cloud Functions V2 | Roteado via rewrite no Firebase Hosting (`southamerica-east1`) |
-| **Serviço de IA** | `https://ai-service-924973446777.us-central1.run.app` | Google Cloud Run | Microsserviço de inferência YOLO e ortofotos |
-
-* **ID do Projeto Firebase / Google Cloud:** `smart-twins-ie`
-
-### Consoles de Gerenciamento Web
-
-* **Google Cloud Console:** [console.cloud.google.com](https://console.cloud.google.com/welcome?project=smart-twins-ie)
-* **Google Cloud Run (ai-service):** [console.cloud.google.com/run](https://console.cloud.google.com/run/detail/us-central1/ai-service?project=smart-twins-ie)
-* **Cloud Logging (Logs em tempo real):** [console.cloud.google.com/logs](https://console.cloud.google.com/logs/query?project=smart-twins-ie)
-* **Cloud Build (Deploys Docker):** [console.cloud.google.com/cloud-build](https://console.cloud.google.com/cloud-build/builds?region=us-central1&project=smart-twins-ie)
-* **Firebase Console:** [console.firebase.google.com](https://console.firebase.google.com/project/smart-twins-ie/overview)
-* **Cloud Firestore:** [console.firebase.google.com/firestore](https://console.firebase.google.com/project/smart-twins-ie/firestore)
-* **Cloud Storage:** [console.firebase.google.com/storage](https://console.firebase.google.com/project/smart-twins-ie/storage)
-
----
-
-## Resumo das Portas e Serviços
-
-| Serviço | Diretório | Tecnologia | Porta |
-| :--- | :--- | :--- | :--- |
-| **Frontend Web** | `frontend/` | React 19 + Vite | `5173` |
-| **Backend API** | `backend/` | Node.js + Express + Firebase Admin | `3001` |
-| **AI Service** | `ai-service/` | Python + FastAPI + YOLO11x + GDAL | `8001` |
+```text
+Smart_twin_IE/
+├── .devcontainer/        # Configuração do ambiente isolado de desenvolvimento (Docker)
+│   ├── Dockerfile        # Imagem base com Python 3.11, Node 22, GDAL, OpenCV e Puppeteer
+│   ├── devcontainer.json # Mapeamento de portas e extensões do VS Code
+│   └── post-create.sh    # Instalação automática de dependências no container
+├── frontend/             # Aplicação Web em React + Vite + TypeScript (Porta 5173)
+│   ├── .env.example      # Modelo do .env: variáveis do Firebase Web
+│   ├── src/              # Componentes, páginas, serviços e contexto
+│   └── vite.config.ts    # Configurações do Vite e servidor local
+├── backend/              # API REST em Node.js + Express + TypeScript (Porta 3001)
+│   ├── .env.example      # Modelo do .env: credenciais do Firebase Admin e chave da IA
+│   ├── src/              # Rotas, controladores, serviços Firebase e PDF
+│   └── public/           # Arquivos estáticos
+├── ai-service/           # Microserviço de Inteligência Artificial em Python (Porta 8001)
+│   ├── main.py           # API FastAPI e rotas de inferência
+│   ├── ortho_processor.py# Processamento geoespacial de ortofotos (GDAL/Rasterio)
+│   ├── models/           # Modelos de detecção YOLO (.pt)
+│   └── requirements.txt  # Dependências Python
+├── docs/                 # Documentação técnica
+├── run_tests.sh          # Testes e verificação do padrão do código
+├── start.sh              # Script de inicialização unificada para Linux/macOS/DevContainer
+├── start.bat             # Script de inicialização unificada para Windows
+├── deploy_ai.sh          # Publicação da IA no Cloud Run
+└── deploy_fix.sh         # Publicação no Firebase (site, backend e regras)
+```

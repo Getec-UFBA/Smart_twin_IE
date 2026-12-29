@@ -103,7 +103,7 @@ As anomalias entram como pendentes assim que a análise termina. **Não há etap
 Na janela de manutenção, as anomalias aparecem agrupadas por tipo. Para cada tipo, registra-se:
 
 - situação: pendente ou resolvida;
-- data, responsável, custo e observações do reparo.
+- data, responsável e observações do reparo.
 
 Um tipo só aparece como resolvido quando todas as ocorrências dele estão resolvidas.
 
