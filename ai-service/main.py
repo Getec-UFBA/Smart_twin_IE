@@ -2,21 +2,20 @@
 
 """API do serviço de IA: detecção de anomalias em fotos e ortomosaicos e geração do laudo em PDF."""
 
-import asyncio
 import base64
+import json
 import os
-import uuid
+import subprocess
+import sys
 
 import cv2
-import httpx
 import numpy as np
-from fastapi import BackgroundTasks, FastAPI, File, Form, UploadFile
+from fastapi import FastAPI, File, UploadFile
 from fastapi.responses import JSONResponse, Response
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from ultralytics import YOLO
 
-from ortho_processor import OrthoProcessor
+from model_paths import BEST_MODEL_PATH, LAST_MODEL_PATH
 from service_auth import ServiceTokenMiddleware
 
 try:
@@ -30,112 +29,10 @@ app = FastAPI()
 app.add_middleware(ServiceTokenMiddleware)
 
 script_dir = os.path.dirname(os.path.realpath(__file__))
-outputs_dir = os.path.join(script_dir, "public/outputs")
-os.makedirs(outputs_dir, exist_ok=True)
-
-app.mount("/outputs", StaticFiles(directory=outputs_dir), name="outputs")
-
-# O ONNX, quando existe, é mais rápido em CPU
-ONNX_MODEL = os.path.join(script_dir, "models/best.onnx")
-PT_MODEL = os.path.join(script_dir, "models/best (3).pt")
-BEST_MODEL_PATH = os.getenv("BEST_MODEL_PATH", ONNX_MODEL if os.path.exists(ONNX_MODEL) else PT_MODEL)
-LAST_MODEL_PATH = os.getenv("LAST_MODEL_PATH", os.path.join(script_dir, "models/last (2).pt"))
 
 model_best = YOLO(BEST_MODEL_PATH)
 model_last = YOLO(LAST_MODEL_PATH)
 model = model_best
-ortho_processor = OrthoProcessor(BEST_MODEL_PATH)
-
-
-def callback_headers(callback_token: str = None):
-    """Cabeçalho com a assinatura que o backend exige nos callbacks."""
-    return {"X-Callback-Token": callback_token} if callback_token else {}
-
-
-async def send_status_ping(
-    callback_url: str, project_id: str, inspection_id: str, status: str, callback_token: str = None
-):
-    """Informa ao backend a etapa atual, para o usuário acompanhar o progresso."""
-    if not callback_url:
-        return
-    status_url = callback_url.replace("/ortho-callback", "/ortho-status")
-    try:
-        async with httpx.AsyncClient() as client:
-            await client.post(
-                status_url,
-                json={"projectId": project_id, "inspectionId": inspection_id, "status": status},
-                headers=callback_headers(callback_token),
-                timeout=5.0,
-            )
-    except Exception as e:
-        print(f"[IA] Falha ao enviar ping de status: {e}")
-
-
-async def run_ortho_processing_task(
-    temp_in: str,
-    request_id: str,
-    original_filename: str,
-    project_id: str,
-    inspection_id: str,
-    callback_url: str,
-    callback_token: str = None,
-):
-    """Analisa o ortomosaico em segundo plano e envia o resultado ao backend.
-
-    Em caso de falha, o erro vai no status. O arquivo recebido é sempre apagado no fim.
-    """
-    try:
-        print(f"[IA] Início do processamento para o projeto {project_id}")
-        await send_status_ping(callback_url, project_id, inspection_id, "Iniciando análise global...", callback_token)
-
-        async def on_progress(msg):
-            await send_status_ping(callback_url, project_id, inspection_id, msg, callback_token)
-
-        detections = await ortho_processor.process_ortho_async(temp_in, on_progress)
-
-        await send_status_ping(
-            callback_url, project_id, inspection_id, "Gerando GeoTIFF com marcações...", callback_token
-        )
-        annotated_filename = f"annotated_{request_id}_{original_filename}"
-        annotated_path = os.path.join(outputs_dir, annotated_filename)
-        ortho_processor.save_annotated_ortho(temp_in, annotated_path, detections)
-
-        await send_status_ping(callback_url, project_id, inspection_id, "Criando imagem de preview...", callback_token)
-        preview_filename = f"preview_{request_id}.jpg"
-        preview_path = os.path.join(outputs_dir, preview_filename)
-        ortho_processor.generate_preview(temp_in, preview_path, detections)
-
-        print("[IA] Processamento concluído. Enviando callback final.")
-        await send_status_ping(
-            callback_url, project_id, inspection_id, "Finalizando e salvando no Storage...", callback_token
-        )
-
-        if callback_url:
-            payload = {
-                "projectId": project_id,
-                "inspectionId": inspection_id,
-                "detections": detections,
-                "annotated_ortho_url": f"/outputs/{annotated_filename}",
-                "preview_url": f"/outputs/{preview_filename}",
-                "filename": original_filename,
-            }
-            async with httpx.AsyncClient() as client:
-                for i in range(3):
-                    try:
-                        resp = await client.post(
-                            callback_url, json=payload, headers=callback_headers(callback_token), timeout=60.0
-                        )
-                        print(f"[IA] Callback enviado. Status: {resp.status_code}")
-                        break
-                    except Exception as e:
-                        print(f"[IA] Erro no callback (tentativa {i + 1}): {e}")
-                        await asyncio.sleep(5)
-    except Exception as e:
-        print(f"[IA] Erro crítico: {e}")
-        await send_status_ping(callback_url, project_id, inspection_id, f"ERRO: {str(e)}", callback_token)
-    finally:
-        if os.path.exists(temp_in):
-            os.remove(temp_in)
 
 
 @app.post("/process-image/")
@@ -166,32 +63,16 @@ async def process_image(file: UploadFile = File(...)):
     )
 
 
-@app.post("/process-ortho/")
-async def process_ortho(
-    background_tasks: BackgroundTasks,
-    file: UploadFile = File(...),
-    projectId: str = Form(...),
-    inspectionId: str = Form(...),
-    callbackUrl: str = Form(None),
-    callbackToken: str = Form(None),
-):
-    """Recebe o ortomosaico e responde na hora; o resultado chega depois pelo callback."""
-    request_id = str(uuid.uuid4())
-    temp_in = os.path.join(script_dir, f"temp_in_{request_id}_{file.filename}")
-    with open(temp_in, "wb") as buffer:
-        buffer.write(await file.read())
+@app.post("/process-ortho/", status_code=202)
+async def process_ortho(task: dict):
+    """Abre a tarefa de ortomosaico em outro processo, só no uso local.
 
-    background_tasks.add_task(
-        run_ortho_processing_task,
-        temp_in,
-        request_id,
-        file.filename,
-        projectId,
-        inspectionId,
-        callbackUrl,
-        callbackToken,
+    Em produção, o backend inicia o Cloud Run Job direto: aqui a CPU é cortada depois da resposta.
+    """
+    subprocess.Popen(
+        [sys.executable, os.path.join(script_dir, "ortho_job.py")], env={**os.environ, "ORTHO_TASK": json.dumps(task)}
     )
-    return JSONResponse(status_code=202, content={"message": "Processamento iniciado."})
+    return {"message": "Processamento iniciado."}
 
 
 @app.get("/switch-model/{model_name}")
@@ -200,11 +81,9 @@ async def switch_model(model_name: str):
     global model
     if model_name.lower() == "best":
         model = model_best
-        ortho_processor.model = model
         return {"message": "Switched to 'best'."}
     elif model_name.lower() == "last":
         model = model_last
-        ortho_processor.model = model
         return {"message": "Switched to 'last'."}
     return {"message": "Invalid model."}
 

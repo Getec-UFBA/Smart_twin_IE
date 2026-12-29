@@ -9,9 +9,9 @@ from starlette.responses import JSONResponse
 
 
 class ServiceTokenMiddleware:
-    """Exige o cabeçalho X-Service-Token em todas as rotas HTTP, inclusive /outputs.
+    """Exige o cabeçalho X-Service-Token em todas as rotas HTTP.
 
-    Middleware ASGI puro: rejeita antes de ler o corpo e não interfere nas BackgroundTasks.
+    Middleware ASGI puro: rejeita antes de ler o corpo.
     """
 
     def __init__(self, app):

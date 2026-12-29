@@ -16,3 +16,6 @@ export const isCanceled = (error: unknown): boolean => {
   const { name, code } = errorDetails(error);
   return name === 'CanceledError' || name === 'AbortError' || code === 'ERR_CANCELED';
 };
+
+/** Motivo da recusa informado pela API, quando existe. */
+export const apiErrorMessage = (error: unknown): string | undefined => errorDetails(error).response?.data?.error;

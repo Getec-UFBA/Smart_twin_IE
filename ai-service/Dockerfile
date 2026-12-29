@@ -35,9 +35,6 @@ RUN playwright install --with-deps chromium
 # Copia o restante do código
 COPY . .
 
-# Cria a pasta de outputs se não existir
-RUN mkdir -p public/outputs
-
 # O Cloud Run usa a variável de ambiente PORT. Se não definida, usamos 8001
 ENV PORT=8001
 

@@ -59,16 +59,17 @@ Navegador
 
 Os valores padrão do Google não servem: a IA e o laudo em PDF precisam de mais memória.
 
-| | IA (Cloud Run) | Backend (Cloud Functions) |
-| :--- | :--- | :--- |
-| **Memória** | 8 GiB; mínimo de 4 GiB | 2 GiB |
-| **CPU** | 4; mínimo de 2 | 1 |
-| **Tempo limite** | 900 s | 540 s |
-| **Pedidos por máquina** | 1 | padrão |
-| **Onde mudar** | `deploy_ai.sh` | `backend/src/server.ts` |
+| | IA (Cloud Run) | Ortomosaicos (Cloud Run Job `ortho-job`) | Backend (Cloud Functions) |
+| :--- | :--- | :--- | :--- |
+| **Memória** | 8 GiB; mínimo de 4 GiB | 8 GiB | 2 GiB |
+| **CPU** | 4; mínimo de 2 | 4 | 1 |
+| **Tempo limite** | 900 s | 2 h, com uma repetição | 540 s |
+| **Pedidos por máquina** | 1 | uma análise | padrão |
+| **Onde mudar** | `deploy_ai.sh` | `deploy_ai.sh` | `backend/src/server.ts` |
 
-- **Memória da IA:** o ortomosaico é aberto em partes na memória. Com pouca, o serviço cai no meio da análise.
-- **Um pedido por máquina:** dois ortomosaicos juntos na mesma máquina estouram a memória. Com o limite em 1, o segundo ganha uma máquina só dele.
+- **Tarefa separada:** o serviço da IA só tem processador enquanto responde a um pedido. O ortomosaico leva vários minutos, então roda em uma tarefa, que tem a máquina inteira até o fim.
+- **Memória da tarefa:** o arquivo e a cópia marcada ficam na memória. Por isso o limite é de 1 GB por ortomosaico.
+- **Um pedido por máquina:** com o limite em 1, duas análises de fotos não disputam a mesma memória.
 - **Memória do backend:** se a IA estiver fora do ar, é o backend que gera o laudo, e o Chrome precisa desse espaço.
 
 ### Custo
@@ -80,7 +81,7 @@ O Cloud Run cobra pelo tempo em que está processando. Sem uso, vai a zero máqu
 | Alto desempenho | 8 GiB e 4 CPUs | `./scale_up_ai.sh` |
 | Econômico | 2 GiB e 1 CPU | `./scale_down_ai.sh` |
 
-O modo econômico fica abaixo do mínimo: volte ao de alto desempenho antes de analisar ortomosaicos. Cada `./deploy_ai.sh` também devolve a máquina para 8 GiB e 4 CPUs.
+Os dois modos valem para as fotos e o laudo; o ortomosaico usa a própria tarefa, sempre com 8 GiB. Cada `./deploy_ai.sh` também devolve a máquina para 8 GiB e 4 CPUs.
 
 ---
 
@@ -191,7 +192,7 @@ Para recriar a plataforma em outra conta ou montar um ambiente de testes. Troque
      --member="serviceAccount:NUMERO-DO-PROJETO-compute@developer.gserviceaccount.com" \
      --role="roles/secretmanager.secretAccessor"
    ```
-3. Baixe os modelos (`git lfs pull`) e publique com `./deploy_ai.sh`. Ele envia a pasta `ai-service/`, compila a imagem na nuvem e cria o serviço.
+3. Baixe os modelos (`git lfs pull`) e publique com `./deploy_ai.sh`. Ele envia a pasta `ai-service/`, compila a imagem na nuvem e cria o serviço e a tarefa de ortomosaicos. A tarefa roda com uma conta sem permissões, e a conta do backend recebe autorização só para iniciá-la.
 4. Copie o endereço mostrado no fim para `PYTHON_SERVICE_URL`, em `backend/.env`.
 
 O serviço aceita chamadas sem login do Google para o backend alcançá-lo; quem protege o acesso é o `AI_SERVICE_TOKEN`. Para limitar gastos, defina no console no máximo 3 instâncias.
@@ -213,7 +214,8 @@ A IA roda em contêiner porque a imagem, com PyTorch, YOLO, OpenCV e GDAL, passa
 | `Missing or insufficient permissions` | O navegador tentou acessar o Firestore direto, e as regras bloqueiam de propósito | Fazer o acesso pela API. **Não** liberar as regras |
 | A pessoa entra, mas não vê os botões de excluir ou a troca de papéis | O papel dela é `user` | Um administrador muda o papel em **Usuários**. Sem nenhum administrador, siga a [seção 5.2](#52-primeiro-administrador) |
 | Erro 404 ao enviar fotos ou criar projeto | O Storage não foi ativado | Ativar o Storage no Firebase |
-| A análise do ortomosaico para sem explicação | A IA caiu por falta de memória | Rodar `./scale_up_ai.sh` e conferir se o limite é de 1 pedido por máquina |
+| "Não foi possível iniciar a análise" do ortomosaico | A tarefa `ortho-job` não existe ou o backend não tem autorização | Rodar `./deploy_ai.sh` |
+| "A análise parou no meio" | A tarefa caiu, em geral por falta de memória | Ver os registros de `ortho-job` no Cloud Run; se for memória, aumentar em `deploy_ai.sh` |
 | Todas as análises falham com erro 401 | O `AI_SERVICE_TOKEN` do backend e o da IA são diferentes | Publicar os dois em seguida: `./deploy_fix.sh` e `./deploy_ai.sh` |
 | Erro ao gerar o laudo em PDF | Falta de memória no backend, quando a IA está fora do ar | Conferir a IA e manter `memory: '2GiB'` em `server.ts` |
 | O deploy diz que faltam segredos | Eles não estão no Secret Manager | Rodar `./deploy_fix.sh` |

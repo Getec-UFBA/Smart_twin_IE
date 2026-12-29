@@ -4,14 +4,10 @@ import { asyncRouter } from './asyncRouter';
 import { validate as isUuid } from 'uuid';
 import ProjectController from '../controllers/ProjectController';
 import { aiLimiter, reportLimiter } from '../middlewares/rateLimit';
-import { authenticateToken, authenticateAiCallback, authorizeRole } from '../middlewares/auth';
+import { authenticateToken, authorizeRole } from '../middlewares/auth';
 
 const projectRouter = asyncRouter();
 const projectController = new ProjectController();
-
-// Chamadas pelo serviço de IA, com assinatura temporária
-projectRouter.post('/ortho-callback', authenticateAiCallback, projectController.handleOrthoCallback);
-projectRouter.post('/ortho-status', authenticateAiCallback, projectController.handleOrthoStatus);
 
 // Exige autenticação em todas as rotas abaixo.
 // Membros criam e editam; só administradores excluem.
@@ -29,7 +25,7 @@ projectRouter.get('/:id', projectController.show);
 projectRouter.put('/:id', authorizeRole(['admin', 'user']), projectController.update);
 projectRouter.delete('/:id', authorizeRole(['admin']), projectController.delete);
 
-// Análise por IA (upload lido com o Busboy)
+// Análise por IA: as fotos vêm no pedido (Busboy); o ortomosaico já está no Storage
 projectRouter.post(
   '/process-images',
   aiLimiter,

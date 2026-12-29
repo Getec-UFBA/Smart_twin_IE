@@ -55,7 +55,6 @@ vi.mock('../../config/firebase', () => {
 
 import express from 'express';
 import routes from '../index';
-import { createCallbackToken } from '../../config/serviceAuth';
 
 let server: Server;
 let base: string;
@@ -290,25 +289,28 @@ describe('Permissões', () => {
   });
 });
 
-describe('Callbacks da IA', () => {
-  const body = { projectId: 'p1', inspectionId: 'i1', status: 'ok' };
-  const status = (token?: string, payload: unknown = body) =>
-    call('POST', '/projects/ortho-status', undefined, payload, token ? { 'X-Callback-Token': token } : {});
+describe('Ortomosaico (POST /projects/process-ortho)', () => {
+  const body = { projectId: 'p1', inspectionId: 'i1', storagePath: 'projects/p1/inspections/i1/ortho/x.tif', originalName: 'x.tif' };
 
-  it('aceita a assinatura da própria inspeção', async () => {
-    expect((await status(createCallbackToken('p1', 'i1'))).status).toBe(200);
-    expect(fake.docs['projects/p1'].inspections?.[0].orthoStatus).toBe('ok');
+  it('exige login e dados completos', async () => {
+    expect((await call('POST', '/projects/process-ortho', undefined, body)).status).toBe(401);
+    expect((await call('POST', '/projects/process-ortho', 'membro', { ...body, storagePath: { a: 1 } })).status).toBe(400);
+    expect((await call('POST', '/projects/process-ortho', 'membro', { ...body, inspectionId: 'i2' })).status).toBe(404);
   });
 
-  it('recusa sem assinatura, adulterada, de outra inspeção ou expirada', async () => {
-    const token = createCallbackToken('p1', 'i1');
-    expect((await status()).status).toBe(401);
-    expect((await status(token.replace(/^\d/, '9'))).status).toBe(401);
-    expect((await status(token, { ...body, inspectionId: 'i2' })).status).toBe(401);
-    expect((await call('POST', '/projects/ortho-callback', undefined, body)).status).toBe(401);
+  it.each([
+    'projects/p1/inspections/i1/ortho/x.tif',
+    'projects/p2/inspections/i1/ortho/entrada-11111111-1111-4111-8111-111111111111.tif',
+    'projects/p1/inspections/i1/ortho/../../../p2/entrada-11111111-1111-4111-8111-111111111111.tif',
+    'projects/p1/inspections/i1/ortho/entrada-11111111-1111-4111-8111-111111111111.exe',
+  ])('recusa arquivo fora da pasta de envio ou de outro tipo: %s', async storagePath => {
+    fake.docs['projects/p1'].inspections = [{ id: 'i1', images: [], inspectionDate: '2020-01-01' }];
+    expect((await call('POST', '/projects/process-ortho', 'membro', { ...body, storagePath })).status).toBe(400);
+    expect(fake.deletedFiles).toEqual([]);
+  });
 
-    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 7 * 60 * 60 * 1000);
-    expect((await status(token)).status).toBe(401);
-    now.mockRestore();
+  it.each(['ortho-status', 'ortho-callback'])('a rota antiga %s, aberta à IA, não existe mais', async route => {
+    expect((await call('POST', `/projects/${route}`, undefined, body)).status).toBe(401);
+    expect((await call('POST', `/projects/${route}`, 'membro', body)).status).toBe(404);
   });
 });

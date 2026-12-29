@@ -10,6 +10,11 @@ vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 
 const t = vi.hoisted(() => (key: string, opts?: { value?: string; resolved?: number; total?: number }) => (opts?.value ? `${key}:${opts.value}` : opts?.total ? `${key}:${opts.resolved}/${opts.total}` : key));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t }) }));
 
+const uploadTask = vi.hoisted(() => ({ on: vi.fn(), cancel: vi.fn() }));
+vi.mock('../../../config/firebase', () => ({ storage: {} }));
+vi.mock('firebase/storage', () => ({ ref: (_storage: unknown, path: string) => path, uploadBytesResumable: vi.fn(() => uploadTask) }));
+import { uploadBytesResumable } from 'firebase/storage';
+
 import ProjectView from '../index';
 
 const project = {
@@ -104,5 +109,46 @@ describe('ProjectView', () => {
     expect(photo()).toHaveAttribute('src', 'a.jpg');
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByAltText('Fullscreen')).not.toBeInTheDocument());
+  });
+
+  describe('ortomosaico', () => {
+    const withJob = (extra: object) => ({ ...project, inspections: [{ ...project.inspections[0], ...extra }] });
+    const send = async (name: string) => {
+      await openInspection();
+      fireEvent.click(await screen.findByText('project_view.process_new_data'));
+      fireEvent.click(screen.getByText('project_view.modal_p_type_ortho'));
+      fireEvent.change(document.getElementById('fileInput')!, { target: { files: [new File(['x'], name)] } });
+      fireEvent.click(screen.getByText('project_view.modal_start_process'));
+    };
+
+    it('envia direto ao Storage e acompanha na inspeção', async () => {
+      uploadTask.on.mockImplementation((_event, _progress, _error, complete) => complete());
+      const job = { id: 'j', originalName: 'voo.TIF', startedAt: '', status: 'parte 40 de 210', progress: 21 };
+      api.post.mockResolvedValue({ data: withJob({ orthoJob: job }) });
+      await send('voo.TIF');
+
+      expect(await screen.findByText('parte 40 de 210')).toBeInTheDocument();
+      const path = vi.mocked(uploadBytesResumable).mock.calls[0][0];
+      expect(path).toMatch(/^projects\/p1\/inspections\/i1\/ortho\/entrada-[0-9a-f-]{36}\.tif$/);
+      expect(api.post).toHaveBeenCalledWith('/projects/process-ortho', { projectId: 'p1', inspectionId: 'i1', storagePath: path, originalName: 'voo.TIF' });
+      expect(screen.queryByText('project_view.modal_cancel_process')).not.toBeInTheDocument();
+
+      api.get.mockResolvedValue({ data: withJob({ orthoJob: null, orthoResults: [{ url: 'a.tif', previewUrl: 'a.jpg', detections: [], originalName: 'voo.TIF' }] }) });
+      expect(await screen.findByText('project_view.download_tiff', {}, { timeout: 7000 })).toBeInTheDocument();
+      expect(screen.queryByText('parte 40 de 210')).not.toBeInTheDocument();
+    }, 10000);
+
+    it('recusa outro tipo de arquivo antes de enviar', async () => {
+      const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+      await send('planta.pdf');
+      await waitFor(() => expect(alert).toHaveBeenCalledWith('project_view.ortho_wrong_type'));
+      expect(uploadBytesResumable).not.toHaveBeenCalled();
+    });
+
+    it('mostra o motivo quando a análise falha', async () => {
+      api.get.mockResolvedValue({ data: withJob({ orthoError: 'O ortomosaico precisa ser colorido.' }) });
+      await openInspection();
+      expect(await screen.findByText(/precisa ser colorido/)).toBeInTheDocument();
+    });
   });
 });

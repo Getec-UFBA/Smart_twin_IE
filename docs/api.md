@@ -213,12 +213,12 @@ Todas as rotas começam com `/projects/:projectId/inspections`.
 
 ## 7. Análise por IA
 
-Envios em `multipart/form-data`, com os campos `projectId` e `inspectionId` e os arquivos. Inspeções com data futura são recusadas (`400`).
+Inspeções com data futura são recusadas (`400`).
 
 | Método e rota | Acesso | Descrição |
 | :--- | :--- | :--- |
-| `POST /projects/process-images` | Membro | Analisa uma ou mais fotos e já grava o resultado na inspeção. Fotos repetidas são ignoradas. |
-| `POST /projects/process-ortho` | Membro | Recebe um ortomosaico e responde `202`; a análise continua em segundo plano. |
+| `POST /projects/process-images` | Membro | Em `multipart/form-data`, com `projectId`, `inspectionId` e os arquivos. Analisa uma ou mais fotos e já grava o resultado na inspeção. Fotos repetidas são ignoradas. |
+| `POST /projects/process-ortho` | Membro | Inicia a análise de um ortomosaico já enviado ao Storage. Responde `202` com o projeto. |
 
 `process-images` responde quando termina:
 
@@ -230,16 +230,25 @@ Envios em `multipart/form-data`, com os campos `projectId` e `inspectionId` e os
 }
 ```
 
-O andamento do ortomosaico fica em `orthoStatus`, na inspeção.
+Corpo de `process-ortho`:
 
-### Retorno da IA
+```json
+{
+  "projectId": "...",
+  "inspectionId": "...",
+  "storagePath": "projects/<projeto>/inspections/<inspeção>/ortho/entrada-<uuid>.tif",
+  "originalName": "voo.tif"
+}
+```
 
-Chamadas só pelo serviço de IA, com a assinatura temporária no cabeçalho `X-Callback-Token` (válida por 6 horas e para uma única inspeção).
+Durante a análise, `GET /projects/:id` traz `orthoJob` na inspeção, com `status` (etapa) e `progress` (0 a 100). No fim, o resultado entra em `orthoResults`; se falhar, o motivo fica em `orthoError`.
 
-| Método e rota | Descrição |
+| Recusa | Motivo |
 | :--- | :--- |
-| `POST /projects/ortho-status` | Atualiza a etapa mostrada na tela. |
-| `POST /projects/ortho-callback` | Entrega as anomalias e os endereços das imagens geradas. |
+| `400` | Arquivo de outro tipo, fora da pasta de envio ou que não chegou ao Storage |
+| `409` | Já existe uma análise em andamento na inspeção |
+| `413` | Arquivo maior que 1 GB |
+| `502` | A tarefa não pôde ser iniciada |
 
 ### Revisão antes de salvar
 
@@ -281,15 +290,14 @@ Todas as rotas começam com `/projects/:projectId/library`. Os arquivos vão do 
 
 ## 9. Serviço de IA
 
-Chamado só pelo backend. Todas as rotas, inclusive `/outputs`, exigem `X-Service-Token` com o valor de `AI_SERVICE_TOKEN`; sem ele, a resposta é `401`. Localmente, sem a variável configurada, a chave não é exigida.
+Chamado só pelo backend. Todas as rotas exigem `X-Service-Token` com o valor de `AI_SERVICE_TOKEN`; sem ele, a resposta é `401`. Localmente, sem a variável configurada, a chave não é exigida.
 
 | Método e rota | Descrição |
 | :--- | :--- |
 | `POST /process-image/` | Analisa uma foto (campo `file`). A barra no final é obrigatória. |
-| `POST /process-ortho/` | Analisa um ortomosaico em segundo plano. Campos: `file`, `projectId`, `inspectionId`, `callbackUrl` e `callbackToken`. Responde `202`. |
+| `POST /process-ortho/` | Só no uso local: abre a tarefa de ortomosaico em outro processo e responde `202`. Em produção, o backend inicia o Cloud Run Job direto. |
 | `POST /generate-pdf` | Converte `{ "html": "..." }` em PDF A4. |
 | `GET /switch-model/{best ou last}` | Troca o modelo em uso, só naquela instância e até ela reiniciar. |
-| `GET /outputs/{arquivo}` | Imagens geradas, guardadas por pouco tempo. |
 
 ### Resposta de `/process-image/`
 

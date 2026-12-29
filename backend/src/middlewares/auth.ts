@@ -2,7 +2,6 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { auth, db } from '../config/firebase';
-import { isValidCallbackToken } from '../config/serviceAuth';
 
 export interface AuthRequest extends Request {
   userId?: string;
@@ -64,13 +63,4 @@ export const authorizeRole = (roles: Array<'admin' | 'user'>) => {
     }
     return next();
   };
-};
-
-/** Aceita apenas callbacks da IA assinados para o projeto e a inspeção informados. */
-export const authenticateAiCallback = (req: Request, res: Response, next: NextFunction) => {
-  const { projectId, inspectionId } = req.body || {};
-  if (!isValidCallbackToken(req.headers['x-callback-token'], projectId, inspectionId)) {
-    return res.status(401).json({ error: 'Callback não autorizado.' });
-  }
-  return next();
 };

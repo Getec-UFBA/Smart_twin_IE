@@ -12,14 +12,17 @@ interface ProcessingStatusProps {
   total: number;
   progress: number;
   status: string;
-  onCancel: () => void;
+  /** Sem ele, não mostra o botão de cancelar. */
+  onCancel?: () => void;
+  /** Texto de apoio; o padrão pede para manter a janela aberta. */
+  tip?: string;
 }
 
 // No ortomosaico, a barra vai até 40% no envio e o resto é a análise da IA
 const ORTHO_UPLOAD_LIMIT = 40;
 
 /** Espera do processamento: a foto em análise ou as etapas do ortomosaico, com a barra de progresso. */
-const ProcessingStatus: React.FC<ProcessingStatusProps> = ({ type, file, index, total, progress, status, onCancel }) => {
+const ProcessingStatus: React.FC<ProcessingStatusProps> = ({ type, file, index, total, progress, status, onCancel, tip }) => {
   const { t } = useTranslation();
   const photoRef = useRef<HTMLImageElement>(null);
   const percent = Math.round(progress);
@@ -58,9 +61,9 @@ const ProcessingStatus: React.FC<ProcessingStatusProps> = ({ type, file, index, 
       </div>
       <ProgressBar now={percent} aria-label={t('project_view.modal_upload_title')} />
       <p className="processing-tip">
-        {t(type === 'ortho' ? 'project_view.modal_process_ortho_tip' : 'project_view.modal_process_images_tip')}
+        {tip ?? t(type === 'ortho' ? 'project_view.modal_process_ortho_tip' : 'project_view.modal_process_images_tip')}
       </p>
-      {!done && (
+      {!done && onCancel && (
         <button type="button" className="btn btn-outline-danger" onClick={onCancel}>{t('project_view.modal_cancel_process')}</button>
       )}
     </div>

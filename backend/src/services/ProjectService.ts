@@ -5,7 +5,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { storage } from '../config/firebase';
 import ProjectRepository from '../repositories/ProjectRepository';
-import { IProject, IOAE, IInspection, IInspectionReportInfo, IDetection, IImage, IOrthoResult, ILibraryFile, IPhotogrammetryBatch } from '../models/IProject';
+import { IProject, IOAE, IInspection, IInspectionReportInfo, IDetection, IImage, ILibraryFile, IPhotogrammetryBatch } from '../models/IProject';
 
 interface ICreateRequest {
   userId: string;
@@ -242,23 +242,6 @@ class ProjectService {
     }));
   }
 
-  public async addOrthoResultsToInspection({ projectId, inspectionId, orthoResults }: { projectId: string; inspectionId: string; orthoResults: IOrthoResult[] }): Promise<IProject> {
-    // A manutenção localiza cada anomalia pelo ID
-    const orthoWithIds = orthoResults.map(ortho => ({
-      ...ortho,
-      detections: ortho.detections.map(det => ({
-        ...det,
-        id: det.id || uuidv4(),
-        status: det.status || 'pending'
-      }))
-    }));
-
-    return this.modifyInspection(projectId, inspectionId, inspection => ({
-      ...inspection,
-      orthoResults: [...(inspection.orthoResults || []), ...orthoWithIds],
-    }));
-  }
-
   public async updateDetectionMaintenance({
     projectId,
     inspectionId,
@@ -470,10 +453,6 @@ class ProjectService {
     const previewName = orthoName.replace('_annotated', '_preview').replace(/\..+$/, '.jpg');
     const previewPath = `projects/${projectId}/inspections/${inspectionId}/ortho/${previewName}`;
     await this.bucket.file(previewPath).delete().catch(() => {});
-  }
-
-  public async updateInspectionOrthoStatus(projectId: string, inspectionId: string, status: string | null): Promise<void> {
-    await this.modifyInspection(projectId, inspectionId, inspection => ({ ...inspection, orthoStatus: status }));
   }
 
   // Biblioteca: arquivos CAD

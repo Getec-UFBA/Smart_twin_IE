@@ -54,24 +54,27 @@ Uma inspeção com data futura fica agendada e só aceita imagens quando a data 
 
 ### Ortomosaico
 
-1. O site envia o arquivo para `POST /projects/process-ortho`.
-2. O backend responde na hora, e a análise continua em segundo plano.
-3. A tela consulta a inspeção a cada 5 segundos, por até 10 minutos, e mostra a etapa atual. Se demorar mais, a análise continua, e o resultado aparece ao reabrir o projeto.
+1. O site envia o arquivo (TIFF, JPG ou PNG, até 1 GB) direto ao Storage e chama `POST /projects/process-ortho`.
+2. O backend inicia uma tarefa separada, o Cloud Run Job `ortho-job`, e entrega a ela links temporários para ler o arquivo e gravar o resultado.
+3. A tarefa grava a etapa atual no Storage. A tela consulta o projeto a cada 5 segundos e mostra o andamento na inspeção.
+4. A página pode ser fechada: o resultado entra na inspeção na próxima vez que o projeto for aberto.
+
+Só há uma análise por vez em cada inspeção. A tarefa não acessa o banco nem chama o backend; por isso funciona igual no site local e no publicado.
 
 ---
 
 ## 4. Análise do ortomosaico
 
-Código: [`ai-service/ortho_processor.py`](../ai-service/ortho_processor.py). O modelo é um YOLO11x treinado para coberturas.
+Código: [`ai-service/ortho_job.py`](../ai-service/ortho_job.py) e [`ai-service/ortho_processor.py`](../ai-service/ortho_processor.py). O modelo é um YOLO11x treinado para coberturas.
 
 1. **Imagem inteira reduzida** para 2048 × 2048: encontra os defeitos grandes.
-2. **Partes de 1024 × 1024** na resolução original: encontram os defeitos pequenos. Cada parte se sobrepõe 250 pixels à vizinha, para um defeito na borda não ser cortado ao meio.
+2. **Partes de 1024 × 1024** na resolução original: encontram os defeitos pequenos. Cada parte se sobrepõe 250 pixels à vizinha, para um defeito na borda não ser cortado ao meio. Partes só com fundo preto ou branco são puladas.
 3. **Repetidas são removidas** (`_apply_nms`): quando duas marcações se sobrepõem demais, fica a de maior confiança.
 4. **Coordenadas**: a posição em pixels vira posição geográfica, com os dados gravados no GeoTIFF.
 5. **Imagens geradas**: o ortomosaico marcado e uma prévia JPG leve para o navegador.
-6. **Entrega**: a IA chama `POST /projects/ortho-callback`, e o backend copia as imagens para o Storage e grava as anomalias.
+6. **Entrega**: a tarefa grava as imagens e as anomalias no Storage, e o backend ([`OrthoService.ts`](../backend/src/services/OrthoService.ts)) as coloca na inspeção.
 
-Durante a análise, a IA informa cada etapa em `POST /projects/ortho-status`. Se algo falhar, a mensagem de erro aparece no mesmo lugar.
+Se algo falhar, o motivo aparece na inspeção. Sem notícia da tarefa por 20 minutos, o backend considera que ela caiu e libera um novo envio.
 
 ### Tipos de anomalia
 

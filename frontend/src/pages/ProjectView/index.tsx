@@ -4,7 +4,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
-import { isCanceled } from '../../services/errors';
+import { apiErrorMessage, isCanceled } from '../../services/errors';
 import { useAuth } from '../../contexts/AuthContext';
 import { Row, Col, Button, Form, Modal, Alert, Badge } from 'react-bootstrap';
 import './style.css';
@@ -23,6 +23,7 @@ import { formatDate } from '../Home/summary';
 import { countAnomalies } from './anomalies';
 import ProcessingStatus from './ProcessingStatus';
 import ProjectOverview from './ProjectOverview';
+import { ORTHO_EXTENSIONS, orthoFileProblem, uploadOrtho } from './orthoUpload';
 
 const isInspectionFuture = (dateStr?: string) => {
   if (!dateStr) return false;
@@ -61,8 +62,6 @@ const ProjectView: React.FC = () => {
   const [progress, setProgress] = useState(0);
   const [progressStatus, setProgressStatus] = useState('');
   const [processingIndex, setProcessingIndex] = useState(0);
-  const progressInterval = useRef<ReturnType<typeof setInterval> | null>(null);
-  const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   // Inspeção e janelas abertas
@@ -176,6 +175,19 @@ const ProjectView: React.FC = () => {
     return () => { active = false; };
   }, [id]);
 
+  // Enquanto houver ortomosaico em análise, consulta o andamento
+  const analysing = !!project?.inspections?.some(i => i.orthoJob);
+  useEffect(() => {
+    if (!analysing) return;
+    let active = true;
+    const interval = setInterval(() => {
+      api.get<IProject>(`/projects/${id}`)
+        .then(({ data }) => { if (active) setProject(data); })
+        .catch(err => console.error(err)); // Falha passageira: a próxima consulta tenta de novo
+    }, 5000);
+    return () => { active = false; clearInterval(interval); };
+  }, [analysing, id]);
+
   /** Busca de novo os dados, depois de uma alteração. */
   const fetchProject = async () => {
     try {
@@ -284,29 +296,10 @@ const ProjectView: React.FC = () => {
     }
   };
 
-  const startFakeProgress = (startFrom: number, max: number, speed: number) => {
-    if (progressInterval.current) clearInterval(progressInterval.current);
-    let current = startFrom;
-    progressInterval.current = setInterval(() => {
-      current += (max - current) * 0.1;
-      setProgress(Math.round(current));
-      if (current >= max - 1) {
-        if (progressInterval.current) clearInterval(progressInterval.current);
-      }
-    }, speed);
-  };
-
   const handleCancelProcessing = () => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
-    }
-    if (pollIntervalRef.current) {
-      clearInterval(pollIntervalRef.current);
-      pollIntervalRef.current = null;
-    }
-    if (progressInterval.current) {
-      clearInterval(progressInterval.current);
     }
     setProcessing(false);
     setProgress(0);
@@ -398,94 +391,41 @@ const ProjectView: React.FC = () => {
         }
 
       } else {
-        const formData = new FormData();
-        formData.append('ortho', selectedFiles[0]);
-        formData.append('projectId', project.id);
-        formData.append('inspectionId', activeInspection.id);
+        const file = selectedFiles[0];
+        const problem = orthoFileProblem(file);
+        if (problem) {
+          alert(t(problem));
+          setProcessing(false);
+          return;
+        }
 
-        const currentOrthoCount = activeInspection.orthoResults?.length || 0;
-
-        const config = {
-          signal: controller.signal,
-          onUploadProgress: (progressEvent: AxiosProgressEvent) => {
-            const percentCompleted = uploadPercent(progressEvent);
-            setProgress(percentCompleted * 0.4); 
-            if (percentCompleted === 100) {
-              setProgressStatus(t('project_view.progress_ai_start'));
-              startFakeProgress(40, 95, 2000);
-            } else {
-              setProgressStatus(t('project_view.progress_uploading', { percent: percentCompleted }));
-            }
-          },
-          timeout: 0
-        };
-
-        await api.post('/projects/process-ortho', formData, config);
-        
+        const storagePath = await uploadOrtho(file, project.id, activeInspection.id, controller.signal, percent => {
+          setProgress(percent * 0.4);
+          setProgressStatus(t('project_view.progress_uploading', { percent }));
+        });
         if (controller.signal.aborted) return;
 
-        setProgressStatus(t('project_view.progress_ai_receiving'));
-        setProgress(95);
-        
-        let attempts = 0;
-        const maxAttempts = 120; // 10 minutos, consultando a cada 5 segundos
-        
-        const pollInterval = setInterval(async () => {
-          attempts++;
-          try {
-            if (controller.signal.aborted) {
-              clearInterval(pollInterval);
-              pollIntervalRef.current = null;
-              return;
-            }
-            const response = await api.get<IProject>(`/projects/${project.id}`, { signal: controller.signal });
-            const updatedProject = response.data;
-            const updatedInspection = updatedProject.inspections?.find(i => i.id === activeInspection.id);
-            
-            if (updatedInspection?.orthoStatus) {
-              setProgressStatus(updatedInspection.orthoStatus);
-            }
-
-            const newOrthoCount = updatedInspection?.orthoResults?.length || 0;
-
-            if (newOrthoCount > currentOrthoCount) {
-              clearInterval(pollInterval);
-              pollIntervalRef.current = null;
-              setProject(updatedProject);
-              setProgress(100);
-              setProgressStatus(t('project_view.progress_ortho_success'));
-              setTimeout(() => {
-                setShowUploadModal(false);
-                setProcessing(false);
-                setProgress(0);
-              }, 2500);
-            } else if (attempts >= maxAttempts) {
-              clearInterval(pollInterval);
-              pollIntervalRef.current = null;
-              setProgressStatus(t('project_view.progress_timeout'));
-              setTimeout(() => {
-                setProcessing(false);
-                setShowUploadModal(false);
-              }, 6000);
-            }
-          } catch (err) {
-            if (isCanceled(err)) {
-              clearInterval(pollInterval);
-              pollIntervalRef.current = null;
-              return;
-            }
-            console.error('Polling error:', err);
-          }
-        }, 5000);
-        pollIntervalRef.current = pollInterval;
+        setProgressStatus(t('project_view.progress_ai_start'));
+        const { data } = await api.post<IProject>('/projects/process-ortho', {
+          projectId: project.id,
+          inspectionId: activeInspection.id,
+          storagePath,
+          originalName: file.name,
+        });
+        // Daqui em diante a análise segue sozinha, e o andamento aparece na inspeção
+        setProject(data);
+        setShowUploadModal(false);
+        setSelectedFiles([]);
+        setProcessing(false);
+        setProgress(0);
       }
     } catch (err) {
-      if (isCanceled(err)) {
+      if (isCanceled(err) || controller.signal.aborted) {
         console.log('Processamento cancelado pelo usuário.');
         return;
       }
       console.error('Erro no processamento:', err);
-      alert(t('project_view.error_process'));
+      alert(apiErrorMessage(err) || t('project_view.error_process'));
       setProcessing(false);
       setProgress(0);
     } finally {
@@ -664,6 +604,26 @@ const ProjectView: React.FC = () => {
               </p>
             )}
 
+            {activeInspection.orthoJob && (
+              <section className="view-section">
+                <h2>{activeInspection.orthoJob.originalName}</h2>
+                <ProcessingStatus
+                  type="ortho"
+                  index={0}
+                  total={1}
+                  progress={40 + (activeInspection.orthoJob.progress ?? 0) * 0.59}
+                  status={activeInspection.orthoJob.status || t('project_view.progress_ai_start')}
+                  tip={t('project_view.ortho_background_tip')}
+                />
+              </section>
+            )}
+
+            {activeInspection.orthoError && (
+              <p className="view-notice" role="alert">
+                <strong>{t('project_view.ortho_failed')}.</strong> {activeInspection.orthoError}
+              </p>
+            )}
+
             {!!activeInspection.orthoResults?.length && (
               <section className="view-section">
                 <h2>{t('project_view.ortho_section_title')}</h2>
@@ -760,6 +720,7 @@ const ProjectView: React.FC = () => {
                   id="fileInput"
                   type="file" 
                   multiple={processingType === 'images'} 
+                  accept={processingType === 'ortho' ? ORTHO_EXTENSIONS.join(',') : undefined}
                   className="d-none" 
                   onChange={e => {
                     if (!e.target.files) return;

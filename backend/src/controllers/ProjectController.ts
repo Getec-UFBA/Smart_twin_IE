@@ -1,6 +1,6 @@
 // © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
 
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import crypto, { randomUUID } from 'crypto';
 import path from 'path';
 import fs from 'fs/promises';
@@ -9,11 +9,11 @@ import { AuthRequest } from '../middlewares/auth';
 import ProjectService from '../services/ProjectService';
 import ProjectRepository from '../repositories/ProjectRepository';
 import ImageProcessingService from '../services/ImageProcessingService';
+import OrthoService, { OrthoRequestError } from '../services/OrthoService';
 import ReportService from '../services/ReportService';
-import { IDetection, IGeoDetection, IImage, IInspection, IInspectionReportInfo } from '../models/IProject';
+import { IDetection, IImage, IInspection, IInspectionReportInfo } from '../models/IProject';
 import uploadConfig from '../config/upload';
 import busboy from 'busboy';
-import { createCallbackToken } from '../config/serviceAuth';
 import { errorMessage } from '../utils/errors';
 
 /** Identifica o conteúdo do arquivo, para reconhecer fotos repetidas mesmo com outro nome. */
@@ -92,7 +92,8 @@ class ProjectController {
     if (!project) {
       return res.status(404).json({ error: 'Projeto não encontrado.' });
     }
-    return res.json(project);
+    // Recolhe os ortomosaicos que terminaram, mesmo que a página estivesse fechada
+    return res.json(await new OrthoService().sync(project));
   }
 
   public processImagesForResults = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -267,163 +268,28 @@ class ProjectController {
     }
   }
 
-  public processOrthoForResults = async (req: AuthRequest, res: Response): Promise<void> => {
-    console.log('[ProjectController] Iniciando processOrthoForResults via Busboy');
-    
-    try {
-      const bb = busboy({ headers: req.headers });
-      let uploadedFile: { path: string; originalname: string } | null = null;
-      const fields: Record<string, string> = {};
-      const filePromises: Promise<void>[] = [];
-
-      bb.on('field', (name: string, val: string) => {
-        fields[name] = val;
-      });
-
-      bb.on('file', (name: string, file: NodeJS.ReadableStream, info: busboy.FileInfo) => {
-        const { filename } = info;
-        const saveTo = path.join(uploadConfig.tempDirectory, `${randomUUID()}-${filename}`);
-        uploadedFile = { path: saveTo, originalname: filename };
-        
-        console.log(`[ProjectController] Recebendo arquivo orto: ${filename} -> ${saveTo}`);
-        const writeStream = fsSync.createWriteStream(saveTo);
-        file.pipe(writeStream);
-
-        const promise = new Promise<void>((resolve, reject) => {
-          writeStream.on('finish', resolve);
-          writeStream.on('error', reject);
-        });
-        filePromises.push(promise);
-      });
-
-      bb.on('finish', async () => {
-        try {
-          await Promise.all(filePromises);
-
-          const { projectId, inspectionId } = fields;
-          console.log(`[ProjectController] Upload completo do navegador para o Backend. Projeto: ${projectId}`);
-
-          if (!uploadedFile || !projectId || !inspectionId) {
-            if (!res.headersSent) res.status(400).json({ error: 'Dados incompletos no upload.' });
-            return;
-          }
-
-          const projectRepository = new ProjectRepository();
-          const project = await projectRepository.findById(projectId);
-          const inspection = project?.inspections?.find(i => i.id === inspectionId);
-          if (!project || !inspection) {
-            if (uploadedFile) await fs.unlink(uploadedFile.path).catch(() => {});
-            if (!res.headersSent) {
-              return res.status(404).json({ error: !project ? 'Projeto não encontrado.' : 'Inspeção não encontrada.' });
-            }
-            return;
-          }
-          if (isFutureDate(inspection.inspectionDate)) {
-            if (uploadedFile) await fs.unlink(uploadedFile.path).catch(() => {});
-            console.log('[ProjectController] Data futura! inspeção agendada');
-            if (!res.headersSent) {
-              return res.status(400).json({ error: 'Data futura! inspeção agendada' });
-            }
-            return;
-          }
-
-          // Responde já: a análise pode levar vários minutos
-          if (!res.headersSent) {
-            res.status(202).json({
-              message: 'Upload concluído com sucesso! O processamento foi iniciado em segundo plano pela IA. Você pode continuar usando o sistema normalmente.',
-            });
-          }
-
-          const imageProcessingService = new ImageProcessingService();
-          const host = req.get('host');
-          const protocol = host?.includes('localhost') ? req.protocol : 'https';
-          const hasApiPrefix = req.originalUrl.startsWith('/api/');
-          const callbackUrl = `${protocol}://${host}${hasApiPrefix ? '/api' : ''}/projects/ortho-callback`;
-
-          // Sem await: o resultado chega depois, por handleOrthoCallback
-          imageProcessingService.processOrtho(uploadedFile.path, projectId, inspectionId, callbackUrl, createCallbackToken(projectId, inspectionId))
-            .then(() => {
-              console.log(`[ProjectController] IA confirmou recebimento do projeto ${projectId}`);
-            })
-            .catch(err => {
-              console.error(`[ProjectController] FALHA crítica ao disparar IA:`, err.message);
-            })
-            .finally(() => {
-              if (uploadedFile) fs.unlink(uploadedFile.path).catch(() => {});
-            });
-
-        } catch (error) {
-          console.error('[Ortho Async Error]', error);
-          if (!res.headersSent) res.status(500).json({ error: 'Erro interno ao processar arquivo.' });
-        }
-      });
-
-      bb.on('error', (err: unknown) => {
-        console.error('[Busboy Error]', err);
-        if (!res.headersSent) res.status(500).json({ error: 'Erro no stream de upload.' });
-      });
-
-      if (req.rawBody) {
-        bb.end(req.rawBody);
-      } else {
-        req.pipe(bb);
-      }
-    } catch (err) {
-      console.error('[Ortho Controller Error]', err);
-      if (!res.headersSent) res.status(500).json({ error: 'Falha no controller.' });
+  /** Inicia a análise de um ortomosaico que o navegador já enviou ao Storage. */
+  public processOrthoForResults = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const { projectId, inspectionId, storagePath, originalName } = req.body || {};
+    if (![projectId, inspectionId, storagePath, originalName].every(value => typeof value === 'string' && value)) {
+      return res.status(400).json({ error: 'Dados incompletos no envio.' });
     }
-  }
 
-  public handleOrthoStatus = async (req: Request, res: Response): Promise<Response> => {
-    const { projectId, inspectionId, status } = req.body;
-    console.log(`[ProjectController] Status da IA para ${projectId}: ${status}`);
-
-    try {
-      const projectService = new ProjectService();
-      await projectService.updateInspectionOrthoStatus(projectId, inspectionId, status);
-      return res.status(200).json({ message: 'Status atualizado.' });
-    } catch {
-      return res.status(500).json({ error: 'Falha ao atualizar status.' });
+    const project = await new ProjectRepository().findById(projectId);
+    const inspection = project?.inspections?.find(i => i.id === inspectionId);
+    if (!project || !inspection) {
+      return res.status(404).json({ error: !project ? 'Projeto não encontrado.' : 'Inspeção não encontrada.' });
     }
-  }
-
-  public handleOrthoCallback = async (req: Request, res: Response): Promise<Response> => {
-    const { projectId, inspectionId, detections, annotated_ortho_url, preview_url, filename } = req.body;
-
-    console.log(`[ProjectController] Recebido callback para o projeto ${projectId}, inspeção ${inspectionId}`);
+    if (isFutureDate(inspection.inspectionDate)) {
+      return res.status(400).json({ error: 'Data futura! inspeção agendada' });
+    }
 
     try {
-      const imageProcessingService = new ImageProcessingService();
-      const projectService = new ProjectService();
-      const bucket = projectService.bucket;
-
-      const requestUuid = randomUUID();
-
-      // Os arquivos ficam só por um tempo no serviço de IA: copia para o Storage
-      const annotatedBuffer = await imageProcessingService.downloadFile(annotated_ortho_url);
-      const finalOrthoName = `${requestUuid}_annotated${path.extname(filename)}`;
-      const orthoStoragePath = `projects/${projectId}/inspections/${inspectionId}/ortho/${finalOrthoName}`;
-      await bucket.file(orthoStoragePath).save(annotatedBuffer, { metadata: { contentType: 'image/tiff' }, public: true });
-
-      const previewBuffer = await imageProcessingService.downloadFile(preview_url);
-      const finalPreviewName = `${requestUuid}_preview.jpg`;
-      const previewStoragePath = `projects/${projectId}/inspections/${inspectionId}/ortho/${finalPreviewName}`;
-      await bucket.file(previewStoragePath).save(previewBuffer, { metadata: { contentType: 'image/jpeg' }, public: true });
-
-      const orthoResult = {
-        url: `https://storage.googleapis.com/${bucket.name}/${orthoStoragePath}`,
-        previewUrl: `https://storage.googleapis.com/${bucket.name}/${previewStoragePath}`,
-        detections: detections.map((d: IGeoDetection) => ({ ...d, id: randomUUID() })),
-        originalName: filename,
-      };
-
-      await projectService.addOrthoResultsToInspection({ projectId, inspectionId, orthoResults: [orthoResult] });
-
-      console.log(`[ProjectController] Resultados do ortomosaico salvos com sucesso para ${projectId}`);
-      return res.status(200).json({ message: 'Callback processado com sucesso.' });
+      const updated = await new OrthoService().start(project, inspectionId, storagePath, originalName.slice(0, 200));
+      return res.status(202).json(updated);
     } catch (error) {
-      console.error('[Callback Error]', error);
-      return res.status(500).json({ error: 'Falha ao processar callback de ortomosaico.' });
+      if (error instanceof OrthoRequestError) return res.status(error.status).json({ error: error.message });
+      throw error;
     }
   }
 

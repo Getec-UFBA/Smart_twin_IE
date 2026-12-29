@@ -48,6 +48,15 @@ export interface IOrthoResult {
   hash?: string;
 }
 
+export interface IOrthoJob {
+  id: string;
+  originalName: string;
+  startedAt: string;
+  /** Etapa atual e andamento, de 0 a 100: lidos do Storage, não ficam no banco. */
+  status?: string;
+  progress?: number;
+}
+
 /** Dados do laudo informados na inspeção. Os vazios usam o valor do projeto, quando existe. */
 export interface IInspectionReportInfo {
   dronePilot?: string;
@@ -69,7 +78,10 @@ export interface IInspection {
   inspectionResponsible: string;
   images: IImage[];
   orthoResults?: IOrthoResult[];
-  orthoStatus?: string | null;
+  /** Ortomosaico em análise. */
+  orthoJob?: IOrthoJob | null;
+  /** Motivo da falha da última análise. */
+  orthoError?: string | null;
   isPast?: boolean;
   reportInfo?: IInspectionReportInfo;
 }

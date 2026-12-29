@@ -99,7 +99,8 @@ Cada documento é uma edificação, com tudo o que pertence a ela.
 | `reportInfo` | objeto | Dados do laudo: `dronePilot`, `observer`, `requester`, `unitResponsible`, `unitContact`, `buildingYear`, `builtArea`, `roofTypology` e `address`. |
 | `images` | lista | Fotos: `url`, `detections`, `originalName`, `hash` e `size`. |
 | `orthoResults` | lista | Ortomosaicos: `url`, `previewUrl`, `detections`, `originalName` e `hash`. |
-| `orthoStatus` | texto | Etapa da análise em andamento, ou `null`. |
+| `orthoJob` | objeto | Ortomosaico em análise (`id`, `originalName`, `source` e `startedAt`), ou `null`. |
+| `orthoError` | texto | Motivo da falha da última análise de ortomosaico, ou `null`. |
 
 ### 4.2. Anomalia em foto
 

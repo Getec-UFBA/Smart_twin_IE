@@ -2,13 +2,12 @@
 
 """Testes da chave entre o backend e o serviço de IA."""
 
-import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
 # Evita o carregamento real de pesos do modelo durante os testes
-with patch("ultralytics.YOLO"), patch("ortho_processor.OrthoProcessor"):
+with patch("ultralytics.YOLO"):
     from fastapi.testclient import TestClient
 
     import main
@@ -18,7 +17,6 @@ ROUTES = [
     ("POST", "/process-image/"),
     ("POST", "/process-ortho/"),
     ("POST", "/generate-pdf"),
-    ("GET", "/outputs/qualquer.jpg"),
     ("GET", "/docs"),
 ]
 
@@ -49,15 +47,3 @@ def test_em_producao_sem_token_configurado_nada_e_atendido(client, monkeypatch):
     monkeypatch.delenv("AI_SERVICE_TOKEN", raising=False)
     monkeypatch.setenv("K_SERVICE", "ai-service")
     assert client.get("/switch-model/best").status_code == 503
-
-
-def test_status_ping_envia_assinatura_do_callback():
-    """Envia a assinatura do backend junto com o andamento."""
-    http = MagicMock()
-    http.post = AsyncMock()
-    with patch.object(main.httpx, "AsyncClient") as async_client:
-        async_client.return_value.__aenter__.return_value = http
-        asyncio.run(main.send_status_ping("http://api/projects/ortho-callback", "p1", "i1", "ok", "assinatura"))
-
-    assert http.post.call_args.args[0] == "http://api/projects/ortho-status"
-    assert http.post.call_args.kwargs["headers"] == {"X-Callback-Token": "assinatura"}

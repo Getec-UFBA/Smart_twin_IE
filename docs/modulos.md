@@ -50,7 +50,9 @@ Python, FastAPI, Ultralytics (YOLO11x), Rasterio, Shapely, OpenCV e Playwright.
 
 | Arquivo | O que faz |
 | :--- | :--- |
-| [`main.py`](../ai-service/main.py) | Rotas: análise de fotos e ortomosaicos, laudo em PDF e troca de modelo. |
+| [`main.py`](../ai-service/main.py) | Rotas: análise de fotos, laudo em PDF e troca de modelo. |
+| [`ortho_job.py`](../ai-service/ortho_job.py) | Tarefa que analisa um ortomosaico do início ao fim. |
+| [`model_paths.py`](../ai-service/model_paths.py) | Caminhos dos modelos. |
 | [`ortho_processor.py`](../ai-service/ortho_processor.py) | Análise do ortomosaico em partes, coordenadas geográficas e imagens marcadas. |
 | [`service_auth.py`](../ai-service/service_auth.py) | Exige a chave `X-Service-Token` em todas as rotas. |
 | [`export_model.py`](../ai-service/export_model.py) | Converte o modelo para ONNX, mais rápido em CPU. Uso manual. |
@@ -159,7 +161,7 @@ Dentro de `ProjectView`: `ProjectOverview.tsx` é a visão geral, `ProcessingSta
 | `start.sh` e `start.bat` | Iniciam as três partes localmente. |
 | `run_tests.sh` | Testes e verificação do padrão do código. |
 | `scripts/test-deploy.sh` | Confere scripts, configuração e compilação antes de publicar. |
-| `deploy_ai.sh` | Publica a IA no Cloud Run. |
+| `deploy_ai.sh` | Publica a IA e a tarefa de ortomosaicos no Cloud Run. |
 | `deploy_fix.sh` | Envia os segredos e publica o site, o backend e as regras do Firebase. |
 | `scale_up_ai.sh` e `scale_down_ai.sh` | Aumentam e reduzem a máquina da IA. |
 | `firebase.json` | Configuração do Firebase. |

@@ -8,9 +8,19 @@ import shutil
 import cv2
 import numpy as np
 import rasterio
+import rasterio.errors
 from rasterio.windows import Window
 from shapely.geometry import box
 from ultralytics import YOLO
+
+
+class OrthoError(Exception):
+    """Problema no arquivo, com uma mensagem que pode ser mostrada ao usuário."""
+
+
+def _is_blank(data):
+    """Indica se a parte é só fundo preto ou branco, fora da área fotografada."""
+    return np.mean(data) < 1.0 or (data.dtype == np.uint8 and data.min() >= 250)
 
 
 def _to_uint8(data):
@@ -61,7 +71,10 @@ class OrthoProcessor:
             return
         print("[IA] Gerando ortomosaico anotado...")
         shutil.copy(input_path, output_path)
-        with rasterio.open(output_path, "r+") as dst:
+        with rasterio.open(input_path) as src:
+            # O GeoTIFF otimizado (COG) só aceita alteração com esta autorização
+            options = {"IGNORE_COG_LAYOUT_BREAK": "YES"} if src.driver == "GTiff" else {}
+        with rasterio.open(output_path, "r+", **options) as dst:
             for d in detections:
                 pb = d["pixel_box"]
                 margin = 100
@@ -118,16 +131,22 @@ class OrthoProcessor:
     async def process_ortho_async(self, tiff_path, on_progress=None):
         """Detecta as anomalias do ortomosaico e calcula a posição geográfica de cada uma.
 
-        `on_progress`, opcional, é uma função assíncrona que recebe a etapa atual em texto.
+        `on_progress`, opcional, é uma função assíncrona que recebe a etapa atual e o andamento, de 0 a 100.
         """
         raw_detections = []
-        with rasterio.open(tiff_path) as src:
+        try:
+            src = rasterio.open(tiff_path)
+        except rasterio.errors.RasterioIOError as e:
+            raise OrthoError("Não foi possível abrir o arquivo. Envie um TIFF ou JPG válido.") from e
+        with src:
+            if src.count < 3:
+                raise OrthoError("O ortomosaico precisa ser colorido, com 3 bandas (vermelho, verde e azul).")
             w, h, transform = src.width, src.height, src.transform
             print(f"[IA] Processando {w}x{h} pixels.")
 
             # Imagem inteira reduzida: encontra os defeitos grandes
             if on_progress:
-                await on_progress("IA: Realizando varredura global...")
+                await on_progress("Analisando a imagem inteira...", 3)
             global_sz = 2048
             img_data = src.read(
                 [1, 2, 3], out_shape=(3, global_sz, global_sz), resampling=rasterio.enums.Resampling.bilinear
@@ -160,12 +179,14 @@ class OrthoProcessor:
                 for x in x_steps:
                     count += 1
                     if count % 10 == 0 and on_progress:
-                        await on_progress(f"IA: Fatiando ortomosaico ({count}/{total})...")
+                        await on_progress(
+                            f"Analisando os detalhes: parte {count} de {total}", 5 + int(85 * count / total)
+                        )
 
                     win = Window(x, y, min(self.tile_size, w - x), min(self.tile_size, h - y))
                     img_data = src.read([1, 2, 3], window=win)
-                    if np.mean(img_data) < 1.0:
-                        continue  # Parte vazia, fora da área fotografada
+                    if _is_blank(img_data):
+                        continue
                     img_data = _to_uint8(img_data)
                     tile_img = np.moveaxis(img_data, 0, -1)
                     if tile_img.shape[0] != self.tile_size or tile_img.shape[1] != self.tile_size:
@@ -188,7 +209,7 @@ class OrthoProcessor:
                     gc.collect()
 
             if on_progress:
-                await on_progress("IA: Unificando detecções e calculando coordenadas...")
+                await on_progress("Reunindo as anomalias encontradas...", 90)
             filtered = self._apply_nms(raw_detections)
             final = []
             for d in filtered:

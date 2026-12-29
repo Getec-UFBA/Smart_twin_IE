@@ -30,27 +30,6 @@ class ImageProcessingService {
     }
   }
 
-  public async downloadFile(fileUrl: string): Promise<Buffer> {
-    try {
-      // O caminho vem do callback: só aceita arquivos de /outputs/ do próprio serviço de IA
-      const base = new URL(this.pythonServiceUrl);
-      const target = new URL(fileUrl, base);
-      if (target.origin !== base.origin || !target.pathname.startsWith('/outputs/')) {
-        throw new Error('Caminho de arquivo fora do serviço de IA.');
-      }
-
-      const response = await axios.get(target.href, {
-        responseType: 'arraybuffer',
-        headers: aiServiceHeaders(),
-        maxRedirects: 0,
-      });
-      return Buffer.from(response.data);
-    } catch (error) {
-      console.error(`Error downloading file from ${fileUrl}:`, error);
-      throw new Error('Failed to download file from Python service.');
-    }
-  }
-
   private async resizeImageIfNeeded(imagePath: string): Promise<string> {
     const optimizedPath = `${imagePath}_optimized.jpg`;
     try {
@@ -114,61 +93,6 @@ class ImageProcessingService {
       if (isOptimized && currentImagePath !== imagePath) {
         await fs.unlink(currentImagePath).catch(() => {});
       }
-    }
-  }
-
-  public async processOrtho(orthoPath: string, projectId: string, inspectionId: string, callbackUrl?: string, callbackToken?: string): Promise<{ message: string; request_id: string }> {
-    console.log(`[ImageProcessingService] Iniciando envio de ortomosaico para IA: ${path.basename(orthoPath)}`);
-    console.log(`[ImageProcessingService] URL da IA: ${this.pythonServiceUrl.substring(0, 20)}...`);
-    
-    try {
-      const stats = await fs.stat(orthoPath);
-      console.log(`[ImageProcessingService] Tamanho do arquivo: ${(stats.size / (1024 * 1024)).toFixed(2)} MB`);
-
-      const formData = new FormData();
-      formData.append('file', fsSync.createReadStream(orthoPath), {
-        filename: path.basename(orthoPath),
-      });
-      formData.append('projectId', projectId);
-      formData.append('inspectionId', inspectionId);
-      if (callbackUrl) {
-        formData.append('callbackUrl', callbackUrl);
-        if (callbackToken) formData.append('callbackToken', callbackToken);
-        console.log(`[ImageProcessingService] Callback configurado: ${callbackUrl}`);
-      }
-
-      // Sem a barra no final, a IA responde com redirecionamento 307 e o envio falha
-      const response = await axios.post(`${this.pythonServiceUrl}/process-ortho/`, formData, {
-        headers: {
-          ...formData.getHeaders(),
-          ...aiServiceHeaders(),
-        },
-        maxContentLength: Infinity,
-        maxBodyLength: Infinity,
-        timeout: 300000, // 5 minutos, só para o envio
-      });
-
-      console.log(`[ImageProcessingService] Resposta da IA: ${response.status} ${JSON.stringify(response.data)}`);
-      return response.data;
-    } catch (error) {
-      if (axios.isAxiosError(error)) {
-        console.error('[ImageProcessingService] Erro Axios ao chamar IA:', {
-          status: error.response?.status,
-          data: error.response?.data,
-          message: error.message,
-          code: error.code
-        });
-        
-        if (error.code === 'ECONNREFUSED') {
-          throw new Error('Não foi possível conectar ao serviço de IA. Verifique se a URL está correta.');
-        }
-        if (error.response?.status === 413) {
-          throw new Error('O arquivo do ortomosaico é grande demais para o serviço de IA.');
-        }
-      }
-      
-      console.error('Error triggering ortho processing with Python service:', error);
-      throw new Error('Failed to trigger orthomosaic processing with Python service.');
     }
   }
 
