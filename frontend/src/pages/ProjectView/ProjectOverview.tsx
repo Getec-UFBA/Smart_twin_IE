@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { IInspection, IProject } from '../../models/IProject';
 import BuildingPhoto from '../../components/BuildingPhoto';
+import ResolvedRing from '../../components/ResolvedRing';
 import { formatDate } from '../Home/summary';
 import { countAnomalies } from './anomalies';
 
@@ -34,50 +35,56 @@ const ProjectOverview: React.FC<ProjectOverviewProps> = ({ project, inspections,
 
   return (
     <>
-      <section className="overview-top">
-        <div className="overview-photo"><BuildingPhoto src={project.coverImageUrl} /></div>
+      <section className="overview-hero">
+        <BuildingPhoto src={project.coverImageUrl} />
         <div className="overview-status">
-          <h1>{inspections.length > 0 ? headline : t('project_view.first_inspection_title')}</h1>
           {inspections.length > 0 ? (
             <>
-              {total > 0 && (
-                <div className="overview-progress">
-                  <progress max={total} value={resolved} aria-label={t('project_view.resolved_of', { resolved, total })} />
-                  <span>{t('project_view.resolved_of', { resolved, total })}</span>
-                </div>
-              )}
-              <p>
-                {t('project_view.photos_count', { count: photos })}
-                {orthos > 0 && `, ${t('project_view.orthos_count', { count: orthos })}`}
-              </p>
+              <h1>{headline}</h1>
+              <div className="overview-progress">
+                {total > 0 && <ResolvedRing resolved={resolved} total={total} />}
+                <p>
+                  {total > 0 && <strong>{t('project_view.resolved_of', { resolved, total })}</strong>}
+                  {t('project_view.photos_count', { count: photos })}
+                  {orthos > 0 && `, ${t('project_view.orthos_count', { count: orthos })}`}
+                </p>
+              </div>
             </>
           ) : (
             <>
+              <h1>{t('project_view.first_inspection_title')}</h1>
               <p>{t('project_view.first_inspection_text')}</p>
-              <button type="button" className="btn btn-primary align-self-start mb-4" onClick={onCreate}>{t('project_view.modal_new_insp_title')}</button>
+              <button type="button" className="btn btn-primary" onClick={onCreate}>{t('project_view.modal_new_insp_title')}</button>
             </>
-          )}
-          {facts.length > 0 && (
-            <dl className="overview-facts">
-              {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-            </dl>
           )}
         </div>
       </section>
 
-      {types.length > 0 && (
-        <section className="view-section">
-          <h2>{t('project_view.pending_by_type')}</h2>
-          <ul className="type-bars">
-            {types.map(type => (
-              <li key={type.name}>
-                <span>{type.name}</span>
-                <i aria-hidden="true"><b style={{ width: `${(type.pending / types[0].pending) * 100}%` }} /></i>
-                <strong>{type.pending}</strong>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {(types.length > 0 || facts.length > 0) && (
+        <div className="overview-panels">
+          {types.length > 0 && (
+            <section className="panel">
+              <h2>{t('project_view.pending_by_type')}</h2>
+              <ul className="type-bars">
+                {types.map(type => (
+                  <li key={type.name}>
+                    <span>{type.name}</span>
+                    <strong>{type.pending}</strong>
+                    <i aria-hidden="true"><b style={{ width: `${(type.pending / types[0].pending) * 100}%` }} /></i>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {facts.length > 0 && (
+            <section className="panel">
+              <h2>{t('project_view.building_data')}</h2>
+              <dl className="building-data">
+                {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+              </dl>
+            </section>
+          )}
+        </div>
       )}
 
       {inspections.length > 0 && <section className="view-section">

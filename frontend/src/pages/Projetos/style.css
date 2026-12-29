@@ -20,12 +20,9 @@
   border: 1px solid var(--bs-border-color);
   border-radius: var(--radius);
   background: var(--bs-card-bg);
+  box-shadow: var(--shadow);
   color: var(--bs-body-color);
   text-decoration: none;
-}
-
-.project-link:hover {
-  border-color: var(--brand);
 }
 
 .project-photo {
@@ -66,15 +63,10 @@
   border-radius: 999px;
   margin-top: 8px;
   padding: 3px 10px;
-  background: #ffe3a6;
-  color: #4d3800;
+  background: var(--pending-bg);
+  color: var(--pending-text);
   font-size: 0.9rem;
   font-weight: 650;
-}
-
-body.dark .project-pending {
-  background: #4a3a12;
-  color: #ffdc8a;
 }
 
 .project-item .project-delete {

@@ -27,12 +27,15 @@
   border: 1px solid var(--bs-border-color);
   border-radius: var(--radius);
   background: var(--bs-card-bg);
+  box-shadow: var(--shadow);
   color: var(--bs-body-color);
   text-decoration: none;
+  transition: box-shadow 0.2s, border-color 0.2s;
 }
 
 .uh-area:hover {
   border-color: var(--brand);
+  box-shadow: var(--shadow-hover);
 }
 
 .uh-area strong {
@@ -63,7 +66,8 @@
 .uh-panels {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: 48px clamp(32px, 6vw, 96px);
+  gap: 20px;
+  align-items: start;
 }
 
 .uh-panels h2 {
@@ -105,8 +109,17 @@
 
 .uh-pending i {
   grid-column: 1 / -1;
+  overflow: hidden;
   height: 8px;
-  background: #e0a100;
+  border-radius: 999px;
+  background: var(--pending-bg);
+}
+
+.uh-pending b {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--pending);
 }
 
 .uh-pending a:hover strong,

@@ -1,6 +1,6 @@
 /* Cards de arquivo: menores que os de Projetos com IA, com os dados do prédio */
 .archive-total {
-  margin: -12px 0 16px;
+  margin: 0 0 16px;
   color: var(--bs-secondary-color);
 }
 
@@ -26,13 +26,10 @@
   border: 1px solid var(--bs-border-color);
   border-radius: var(--radius);
   background: var(--bs-card-bg);
+  box-shadow: var(--shadow);
   color: var(--bs-secondary-color);
   font-size: 0.95rem;
   text-decoration: none;
-}
-
-.archive-card:hover {
-  border-color: var(--brand);
 }
 
 .archive-photo {

@@ -75,7 +75,7 @@ const UserHome: React.FC<{ name?: string }> = ({ name }) => {
         </div>
       ) : (
         <div className="uh-panels">
-          <section>
+          <section className="panel">
             <h2>{summary.pendingTotal === 0 ? t('home.pending_empty') : t('home.pending_title', { count: summary.pendingTotal })}</h2>
             <ul className="uh-pending">
               {summary.pendingByProject.map(project => (
@@ -83,14 +83,14 @@ const UserHome: React.FC<{ name?: string }> = ({ name }) => {
                   <Link to={`/projetos/${project.id}`}>
                     <strong>{project.name}</strong>
                     <span>{project.pending}</span>
-                    <i style={{ width: `${(project.pending / maxPending) * 100}%` }} aria-hidden="true" />
+                    <i aria-hidden="true"><b style={{ width: `${(project.pending / maxPending) * 100}%` }} /></i>
                   </Link>
                 </li>
               ))}
             </ul>
           </section>
 
-          <section>
+          <section className="panel">
             <h2>{t('home.upcoming_title')}</h2>
             {inspectionList(summary.upcoming, t('home.upcoming_empty'))}
             <h2 className="uh-second">{t('home.recent_title')}</h2>

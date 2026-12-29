@@ -10,6 +10,8 @@ import {
   FaCog, FaChevronLeft, FaChevronRight, FaExclamationTriangle, FaMinus, FaPlus, FaSyncAlt, FaTools, FaTrash, FaUpload
 } from 'react-icons/fa';
 import type { IProject, IInspection, IInspectionReportInfo } from '../../models/IProject';
+import AnomalyTag from '../../components/AnomalyTag';
+import ResolvedRing from '../../components/ResolvedRing';
 import BuildingPhoto from '../../components/BuildingPhoto';
 import MaintenanceFeedback from '../../components/MaintenanceFeedback';
 import InspectionReportFields from '../../components/InspectionReportFields';
@@ -522,63 +524,65 @@ const ProjectView: React.FC = () => {
     <div className="project-view-container">
       {/* PROJETO E LISTA DE INSPEÇÕES */}
       <aside className="project-sidebar">
-        <div className="project-sidebar-head">
-          <Link to="/projetos" className="project-back">{t('projects.title')}</Link>
-          <div className="project-title-row">
-            <p className="project-title">{project.name}</p>
-            <button type="button" className="icon-button" onClick={openEditModal} title={t('project_view.edit_project')} aria-label={t('project_view.edit_project')}>
-              <FaCog aria-hidden="true" />
+        <div className="project-sidebar-inner">
+          <div className="project-sidebar-head">
+            <Link to="/projetos" className="project-back">{t('projects.title')}</Link>
+            <div className="project-title-row">
+              <p className="project-title">{project.name}</p>
+              <button type="button" className="icon-button" onClick={openEditModal} title={t('project_view.edit_project')} aria-label={t('project_view.edit_project')}>
+                <FaCog aria-hidden="true" />
+              </button>
+            </div>
+            <p className="project-address">{project.address || t('project_view.no_address')}</p>
+            {modules.length > 0 && (
+              <ul className="project-modules">
+                {modules.map(module => <li key={module}>{t(`projects.${module}`)}</li>)}
+              </ul>
+            )}
+          </div>
+
+          <div className="inspection-nav-head">
+            <span>{t('project_view.inspections_title')}</span>
+            <button type="button" className="link-button" onClick={() => setShowCreateInspectionModal(true)} aria-label={t('project_view.modal_new_insp_title')}>
+              <FaPlus size={12} aria-hidden="true" /> {t('project_view.new_button')}
             </button>
           </div>
-          <p className="project-address">{project.address || t('project_view.no_address')}</p>
-          {modules.length > 0 && (
-            <ul className="project-modules">
-              {modules.map(module => <li key={module}>{t(`projects.${module}`)}</li>)}
-            </ul>
-          )}
-        </div>
-
-        <div className="inspection-nav-head">
-          <span>{t('project_view.inspections_title')}</span>
-          <button type="button" className="link-button" onClick={() => setShowCreateInspectionModal(true)} aria-label={t('project_view.modal_new_insp_title')}>
-            <FaPlus size={12} aria-hidden="true" /> {t('project_view.new_button')}
-          </button>
-        </div>
-        <nav ref={inspectionNavRef} className="inspection-nav" aria-label={t('project_view.inspections_title')}>
-          <button
-            type="button"
-            className="inspection-item"
-            aria-current={!activeInspection || undefined}
-            onClick={() => setActiveInspection(null)}
-          >
-            <span className="inspection-thumb"><BuildingPhoto src={project.coverImageUrl} /></span>
-            <span className="inspection-info">
-              <strong>{t('project_view.overview')}</strong>
-              <span>{t('project_view.overview_hint')}</span>
-            </span>
-          </button>
-          {inspections.map(insp => (
+          <nav ref={inspectionNavRef} className="inspection-nav" aria-label={t('project_view.inspections_title')}>
             <button
               type="button"
-              key={insp.id}
               className="inspection-item"
-              aria-current={activeInspection?.id === insp.id || undefined}
-              onClick={() => setActiveInspection(insp)}
+              aria-current={!activeInspection || undefined}
+              onClick={() => setActiveInspection(null)}
             >
-              <span className="inspection-thumb">
-                <BuildingPhoto src={insp.images[0]?.url || insp.orthoResults?.[0]?.previewUrl} />
-              </span>
+              <span className="inspection-thumb"><BuildingPhoto src={project.coverImageUrl} /></span>
               <span className="inspection-info">
-                <strong>{insp.inspectionObjective}</strong>
-                <span>
-                  {formatDate(insp.inspectionDate)}, {isInspectionFuture(insp.inspectionDate)
-                    ? t('project_view.scheduled')
-                    : t('project_view.photos_count', { count: insp.images.length })}
-                </span>
+                <strong>{t('project_view.overview')}</strong>
+                <span>{t('project_view.overview_hint')}</span>
               </span>
             </button>
-          ))}
-        </nav>
+            {inspections.map(insp => (
+              <button
+                type="button"
+                key={insp.id}
+                className="inspection-item"
+                aria-current={activeInspection?.id === insp.id || undefined}
+                onClick={() => setActiveInspection(insp)}
+              >
+                <span className="inspection-thumb">
+                  <BuildingPhoto src={insp.images[0]?.url || insp.orthoResults?.[0]?.previewUrl} />
+                </span>
+                <span className="inspection-info">
+                  <strong>{insp.inspectionObjective}</strong>
+                  <span>
+                    {formatDate(insp.inspectionDate)}, {isInspectionFuture(insp.inspectionDate)
+                      ? t('project_view.scheduled')
+                      : t('project_view.photos_count', { count: insp.images.length })}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </nav>
+        </div>
       </aside>
 
       <div className="main-viewport">
@@ -592,7 +596,8 @@ const ProjectView: React.FC = () => {
           />
         ) : (
           <>
-            <header className="inspection-head">
+            <header className="inspection-head panel">
+              {activeAnomalies.total > 0 && <ResolvedRing resolved={activeAnomalies.total - activeAnomalies.pending} total={activeAnomalies.total} />}
               <h1>{activeInspection.inspectionObjective}</h1>
               <dl className="overview-facts">
                 <div><dt>{t('project_view.modal_insp_date')}</dt><dd>{formatDate(activeInspection.inspectionDate)}</dd></div>
@@ -684,14 +689,13 @@ const ProjectView: React.FC = () => {
                   {activeInspection.images.map((img, idx) => (
                     <li key={idx}>
                       <button type="button" className="photo-result" onClick={() => setExpandedImageIndex(idx)}>
-                        <img src={img.url} alt={t('project_view.photo_alt', { number: idx + 1 })} loading="lazy" />
-                        {img.detections && (
-                          <span>
-                            {img.detections.length > 0
-                              ? t('project_view.anomalies_found', { count: img.detections.length })
-                              : t('project_view.photo_clear')}
-                          </span>
-                        )}
+                        <span className="photo-frame">
+                          <img src={img.url} alt={t('project_view.photo_alt', { number: idx + 1 })} loading="lazy" />
+                          {img.detections && <AnomalyTag count={img.detections.length} />}
+                        </span>
+                        <span className="photo-name">
+                          {img.originalName || t('project_view.photo_position', { number: idx + 1, total: activeInspection.images.length })}
+                        </span>
                       </button>
                     </li>
                   ))}

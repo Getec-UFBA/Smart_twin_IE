@@ -173,7 +173,8 @@
     "photo_alt": "Foto {{number}} da inspeção",
     "photo_position": "Foto {{number}} de {{total}}",
     "new_button": "Nova",
-    "overview_hint": "Resumo do projeto"
+    "overview_hint": "Resumo do projeto",
+    "building_data": "Dados da edificação"
   },
   "project_results": {
     "title": "Resultados do Processamento",
@@ -193,7 +194,8 @@
     "error_invalid_ids": "ID do Projeto ou da Inspeção inválido.",
     "error_save_image": "Erro ao salvar imagem na inspeção.",
     "error_unknown_save": "Erro desconhecido ao salvar imagem.",
-    "select_insp_first": "Por favor, selecione uma inspeção primeiro."
+    "select_insp_first": "Por favor, selecione uma inspeção primeiro.",
+    "download": "Baixar imagem"
   },
   "register_user": {
     "title": "Crie sua conta",
@@ -243,7 +245,11 @@
     "loading": "Carregando imagens para revisão...",
     "no_images": "Nenhuma imagem encontrada para esta inspeção.",
     "validate_all": "Validar Todas",
-    "save_review": "Salvar Revisão"
+    "save_review": "Salvar Revisão",
+    "project": "Projeto",
+    "inspection": "Inspeção",
+    "select_project": "Selecione um projeto...",
+    "detection": "{{name}}, {{percent}}% de confiança"
   },
   "security_questions": {
     "pet": "Qual o nome do seu primeiro animal de estimação?",

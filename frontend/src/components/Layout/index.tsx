@@ -17,8 +17,6 @@ const Layout: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Resultados, painel e revisão de imagens ainda usam o visual antigo
-  const isOldStyle = /^\/(projetos\/[^/]+\/.|review\/)/.test(location.pathname);
   // Telas de visitante ocupam a largura toda
   const isShowcase = !user && ['/', '/login', '/register-user', '/forgot-password'].includes(location.pathname);
 
@@ -86,7 +84,7 @@ const Layout: React.FC = () => {
         </div>
       </header>
 
-      <Container as="main" fluid={!isOldStyle} className={`site-main app-skin ${isOldStyle ? '' : 'restyled'}`}>
+      <Container as="main" fluid className="site-main app-skin restyled">
         <Outlet />
       </Container>
 

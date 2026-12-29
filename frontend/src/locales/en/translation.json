@@ -173,7 +173,8 @@
     "photo_alt": "Inspection photo {{number}}",
     "photo_position": "Photo {{number}} of {{total}}",
     "new_button": "New",
-    "overview_hint": "Project summary"
+    "overview_hint": "Project summary",
+    "building_data": "Building details"
   },
   "project_results": {
     "title": "Processing Results",
@@ -193,7 +194,8 @@
     "error_invalid_ids": "Invalid Project or Inspection ID.",
     "error_save_image": "Error saving image to inspection.",
     "error_unknown_save": "Unknown error saving image.",
-    "select_insp_first": "Please select an inspection first."
+    "select_insp_first": "Please select an inspection first.",
+    "download": "Download image"
   },
   "register_user": {
     "title": "Create your account",
@@ -243,7 +245,11 @@
     "loading": "Loading images for review...",
     "no_images": "No images found for this inspection.",
     "validate_all": "Validate All",
-    "save_review": "Save Review"
+    "save_review": "Save Review",
+    "project": "Project",
+    "inspection": "Inspection",
+    "select_project": "Select a project...",
+    "detection": "{{name}}, {{percent}}% confidence"
   },
   "security_questions": {
     "pet": "What is the name of your first pet?",
