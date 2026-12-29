@@ -7,7 +7,6 @@
 .main-nav-link {
   display: flex;
   align-items: center;
-  gap: 8px;
   padding: 0 14px;
   border-bottom: 2px solid transparent;
   color: var(--bs-secondary-color);
@@ -47,16 +46,12 @@
   .main-nav-link {
     flex: 1 1 0;
     min-width: 0;
-    flex-direction: column;
-    gap: 3px;
-    padding: 9px 2px 7px;
+    justify-content: center;
+    min-height: 54px;
+    padding: 0 2px;
     border-bottom: 0;
     border-top: 2px solid transparent;
-    font-size: 0.68rem;
-  }
-
-  .main-nav-link svg {
-    font-size: 1.15rem;
+    font-size: 0.82rem;
   }
 
   .main-nav-link.active {

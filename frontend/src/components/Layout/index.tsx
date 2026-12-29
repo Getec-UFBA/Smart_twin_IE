@@ -7,7 +7,6 @@ import { ThemeContext } from '../../contexts/ThemeContext';
 import ThemeToggleSwitch from '../ThemeToggleSwitch';
 import LanguageSwitcher from '../LanguageSwitcher';
 import MainNav from '../MainNav';
-import { FaUserCircle, FaSignOutAlt, FaKey, FaUser } from 'react-icons/fa';
 import './style.css';
 import logoSite from '../../assets/images/logo_site (1).png';
 
@@ -44,7 +43,7 @@ const Layout: React.FC = () => {
                   {user.avatarUrl ? (
                     <Image src={user.avatarUrl} alt="" roundedCircle className="navbar-avatar" />
                   ) : (
-                    <FaUserCircle size={32} />
+                    <span className="navbar-initial" aria-hidden="true">{(user.name || user.email || '?')[0].toUpperCase()}</span>
                   )}
                 </Dropdown.Toggle>
 
@@ -57,10 +56,10 @@ const Layout: React.FC = () => {
                   </div>
 
                   <Dropdown.Item onClick={() => navigate('/profile')} className="user-dropdown-item">
-                    <FaUser /> {t('navbar.profile')}
+                    {t('navbar.profile')}
                   </Dropdown.Item>
                   <Dropdown.Item onClick={() => navigate('/change-password')} className="user-dropdown-item">
-                    <FaKey /> {t('navbar.change_password')}
+                    {t('navbar.change_password')}
                   </Dropdown.Item>
 
                   <Dropdown.Divider />
@@ -75,7 +74,7 @@ const Layout: React.FC = () => {
                   <Dropdown.Divider />
 
                   <Dropdown.Item onClick={logout} className="user-dropdown-item logout-item">
-                    <FaSignOutAlt /> {t('navbar.logout')}
+                    {t('navbar.logout')}
                   </Dropdown.Item>
                 </Dropdown.Menu>
               </Dropdown>

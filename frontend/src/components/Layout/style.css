@@ -70,6 +70,17 @@
   object-fit: cover;
 }
 
+.navbar-initial {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--bs-success);
+  color: #fff;
+  font-weight: 700;
+}
+
 .user-dropdown-setting {
   display: flex;
   align-items: center;
@@ -177,26 +188,12 @@
   transition: all 0.2s !important;
 }
 
-.user-dropdown-item svg {
-  font-size: 1rem;
-  color: var(--bs-secondary-color);
-  transition: color 0.2s;
-}
-
 .user-dropdown-item:hover {
   background-color: rgba(16, 185, 129, 0.08) !important;
   color: var(--brand) !important;
 }
 
-.user-dropdown-item:hover svg {
-  color: var(--brand);
-}
-
 .user-dropdown-item.logout-item:hover {
   background-color: rgba(220, 53, 69, 0.08) !important;
   color: #dc3545 !important;
-}
-
-.user-dropdown-item.logout-item:hover svg {
-  color: #dc3545;
 }

@@ -83,7 +83,7 @@ const Projetos: React.FC = () => {
     });
   }, [allProjects, searchTerm, selectedModules]);
 
-  // Inspecionados há menos tempo primeiro; o primeiro ganha destaque quando não há busca nem filtro
+  // Inspecionados há menos tempo primeiro
   const gallery = useMemo(() => {
     const today = todayISO();
     return filteredProjects
@@ -91,7 +91,6 @@ const Projetos: React.FC = () => {
       .sort((a, b) => (b.lastInspection || '').localeCompare(a.lastInspection || ''));
   }, [filteredProjects]);
   const isFiltering = searchTerm !== '' || Object.values(selectedModules).some(Boolean);
-  const hasLead = !isFiltering && gallery.length > 1;
 
   const uploadFile = (file: File, path: string): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -251,8 +250,8 @@ const Projetos: React.FC = () => {
         </div>
       ) : (
         <ul className="project-gallery">
-          {gallery.map(({ project, pending, lastInspection }, index) => (
-            <li key={project.id} className={`project-item ${hasLead && index === 0 ? 'is-lead' : ''}`}>
+          {gallery.map(({ project, pending, lastInspection }) => (
+            <li key={project.id} className="project-item">
               <Link to={`/projetos/${project.id}`} className="project-link">
                 <span className="project-photo"><BuildingPhoto src={project.coverImageUrl} /></span>
                 <span className="project-text">

@@ -2,6 +2,7 @@
 .project-gallery {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  grid-auto-rows: 1fr;
   gap: 24px;
   margin: 0;
   padding: 0;
@@ -80,41 +81,6 @@ body.dark .project-pending {
   top: 8px;
   right: 8px;
   background: var(--bs-card-bg);
-}
-
-/* Destaque: inspecionado por último */
-@media (min-width: 900px) {
-  .project-item.is-lead {
-    grid-column: 1 / -1;
-  }
-
-  .is-lead .project-link {
-    display: grid;
-    grid-template-columns: minmax(0, 8fr) minmax(0, 5fr);
-  }
-
-  .project-item.is-lead .project-delete {
-    right: auto;
-    left: 8px;
-  }
-
-  .is-lead .project-photo {
-    aspect-ratio: 16 / 9;
-  }
-
-  .is-lead .project-text {
-    justify-content: flex-end;
-    padding: clamp(24px, 3vw, 44px);
-    font-size: 1.05rem;
-  }
-
-  .is-lead .project-name {
-    margin-bottom: 10px;
-    font-size: clamp(2rem, 3.4vw, 3.2rem);
-    font-weight: 750;
-    letter-spacing: -0.025em;
-    line-height: 1;
-  }
 }
 
 /*
