@@ -7,6 +7,7 @@ import { ThemeContext } from '../../contexts/ThemeContext';
 import ThemeToggleSwitch from '../ThemeToggleSwitch';
 import LanguageSwitcher from '../LanguageSwitcher';
 import MainNav from '../MainNav';
+import SiteFooter from '../SiteFooter';
 import './style.css';
 import logoSite from '../../assets/images/logo_site (1).png';
 
@@ -25,7 +26,7 @@ const Layout: React.FC = () => {
       <header className="site-header">
         <div className="site-header-inner">
           <Link to="/" className="site-brand">
-            <Image src={logoSite} alt="" width="30" height="30" />
+            <Image src={logoSite} alt="" width="36" height="36" />
             <span>SMART TWIN-IE</span>
           </Link>
 
@@ -88,12 +89,7 @@ const Layout: React.FC = () => {
         <Outlet />
       </Container>
 
-      <footer className="site-footer">
-        <Container className="site-footer-inner">
-          <span><strong>SMART TWIN-IE</strong> · {t('footer.research_group')}</span>
-          <span>GETEC | UFBA · v1.0.0</span>
-        </Container>
-      </footer>
+      <SiteFooter />
     </div>
   );
 };

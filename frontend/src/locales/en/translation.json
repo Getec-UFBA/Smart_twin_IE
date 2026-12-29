@@ -325,20 +325,6 @@
     "save": "Save",
     "error_save": "Could not save the report details."
   },
-  "dashboard": {
-    "title": "Dashboard",
-    "general_info": "General Information",
-    "responsible": "Responsible",
-    "address": "Address",
-    "type": "Building type",
-    "active_modules": "Active Modules",
-    "module_progress": "Progress Monitoring",
-    "module_security": "Work Safety",
-    "module_maintenance": "Predictive Maintenance",
-    "loading": "Loading...",
-    "project_not_found": "Project not found.",
-    "error_loading": "Error loading project data."
-  },
   "maintenance_feedback": {
     "title": "Pathology Control and Maintenance",
     "inspection": "Inspection",
@@ -378,7 +364,10 @@
     "support": "Support",
     "privacy": "Privacy",
     "rights": "All rights reserved.",
-    "operational": "Operational systems"
+    "operational": "Operational systems",
+    "navigation": "Navigation",
+    "university": "Federal University of Bahia",
+    "version": "Version {{version}}"
   },
   "common": {
     "language": "Language"

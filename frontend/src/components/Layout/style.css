@@ -9,8 +9,8 @@
   position: sticky;
   top: 0;
   z-index: 1020;
-  background: var(--bs-card-bg);
-  border-bottom: 1px solid var(--bs-border-color);
+  background: var(--chrome);
+  border-bottom: 1px solid var(--chrome-line);
 }
 
 .site-header-inner {
@@ -25,11 +25,19 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: var(--bs-body-color);
+  color: #fff;
   font-size: 1.05rem;
   font-weight: 800;
   text-decoration: none;
   white-space: nowrap;
+}
+
+/* O logo é escuro: precisa de fundo claro para aparecer no verde */
+.site-brand img {
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: #fff;
+  object-fit: contain;
 }
 
 .site-header-actions {
@@ -40,7 +48,7 @@
 }
 
 .site-login-link {
-  color: var(--brand);
+  color: #fff;
   font-weight: 600;
   text-decoration: none;
 }
@@ -61,7 +69,7 @@
 
 .avatar-dropdown-toggle:hover,
 .avatar-dropdown-toggle:focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--chrome-accent);
 }
 
 .navbar-avatar {
@@ -76,8 +84,8 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--bs-success);
-  color: #fff;
+  background: #fff;
+  color: #0d3b26;
   font-weight: 700;
 }
 
@@ -90,9 +98,28 @@
   font-size: 0.9rem;
 }
 
-/* CONTEÚDO E RODAPÉ */
-.site-header,
-.site-footer {
+/* Idioma e tema soltos no cabeçalho (visitante) */
+.site-header-actions > .language-switcher {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: none;
+  color: #fff;
+}
+
+.site-header-actions > .language-switcher .lang-option {
+  opacity: 0.75;
+}
+
+.site-header-actions > .language-switcher .lang-option.active {
+  color: var(--chrome-accent);
+  opacity: 1;
+}
+
+.site-header-actions > .switch input:checked + .slider {
+  background-color: #2a9d6c;
+}
+
+/* CONTEÚDO */
+.site-header {
   font-family: var(--font-brand);
 }
 
@@ -100,22 +127,6 @@
   flex: 1;
   padding-top: 28px;
   padding-bottom: 48px;
-}
-
-.site-footer {
-  border-top: 1px solid var(--bs-border-color);
-  background: var(--bs-card-bg);
-  color: var(--bs-secondary-color);
-  font-size: 0.85rem;
-}
-
-.site-footer-inner {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 6px 24px;
-  padding-top: 18px;
-  padding-bottom: 18px;
 }
 
 /* TELAS DE VISITANTE */

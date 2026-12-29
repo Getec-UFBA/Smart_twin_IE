@@ -5,8 +5,6 @@ import Login from './pages/Login';
 import Home from './pages/Home';
 import Projetos from './pages/Projetos';
 import ProjectView from './pages/ProjectView';
-import OtherModules from './pages/OtherModules';
-import Dashboard from './pages/Dashboard';
 import RegisterUser from './pages/RegisterUser';
 import ForgotPassword from './pages/ForgotPassword';
 import Profile from './pages/Profile';
@@ -39,16 +37,6 @@ function App() {
         <Route path="projetos/:id" element={
           <ProtectedRoute>
             <ProjectView />
-          </ProtectedRoute>
-        } />
-        <Route path="projetos/outros-modulos" element={
-          <ProtectedRoute>
-            <OtherModules />
-          </ProtectedRoute>
-        } />
-        <Route path="projetos/:id/dashboard" element={ 
-          <ProtectedRoute>
-            <Dashboard />
           </ProtectedRoute>
         } />
         <Route path="profile" element={

@@ -325,20 +325,6 @@
     "save": "Salvar",
     "error_save": "Não foi possível salvar os dados do laudo."
   },
-  "dashboard": {
-    "title": "Dashboard",
-    "general_info": "Informações Gerais",
-    "responsible": "Responsável",
-    "address": "Endereço",
-    "type": "Tipo de obra",
-    "active_modules": "Módulos Ativos",
-    "module_progress": "Acompanhamento de Progresso",
-    "module_security": "Segurança do Trabalho",
-    "module_maintenance": "Manutenção Preditiva",
-    "loading": "Carregando...",
-    "project_not_found": "Projeto não encontrado.",
-    "error_loading": "Erro ao carregar os dados do projeto."
-  },
   "maintenance_feedback": {
     "title": "Controle de Patologias e Manutenção",
     "inspection": "Inspeção",
@@ -378,7 +364,10 @@
     "support": "Suporte",
     "privacy": "Privacidade",
     "rights": "Todos os direitos reservados.",
-    "operational": "Sistemas operacionais"
+    "operational": "Sistemas operacionais",
+    "navigation": "Navegação",
+    "university": "Universidade Federal da Bahia",
+    "version": "Versão {{version}}"
   },
   "common": {
     "language": "Idioma"

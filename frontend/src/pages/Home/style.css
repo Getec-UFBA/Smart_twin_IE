@@ -259,7 +259,7 @@
   background: #146c43;
 }
 
-.app-skin .landing-close h2,
+.app-skin.restyled .landing-close h2,
 .landing-close p {
   color: #fff;
 }
