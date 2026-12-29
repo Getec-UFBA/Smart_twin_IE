@@ -47,15 +47,9 @@
     "cta_button_guest": "Access Platform",
     "hello": "Hello, {{name}}",
     "hello_plain": "Hello",
-    "where_to": "What do you want to do?",
     "area_ai": "Upload photos and orthomosaics for the AI to detect anomalies, track maintenance and generate reports.",
-    "area_ai_open": "Open projects ({{count}})",
     "area_library": "Store and browse photos, CAD drawings, BIM models and documents. Nothing uploaded here is analyzed by AI.",
-    "area_library_open": "Open buildings ({{count}})",
-    "open": "Open",
-    "pending_title": "Pending anomalies",
-    "pending_total": "awaiting maintenance",
-    "pending_empty": "No pending anomalies.",
+    "pending_empty": "No pending anomalies",
     "upcoming_title": "Upcoming inspections",
     "upcoming_empty": "No inspections scheduled.",
     "recent_title": "Latest inspections",
@@ -69,7 +63,9 @@
     "ortho_caption": "Escola de Música (School of Music) in an orthomosaic made from drone photos.",
     "features_title": "What you do with your inspection images",
     "feature_ia_alt": "Stained roof slab seen from above",
-    "feature_analytics_alt": "Corrugated roof with damaged tiles, seen from above"
+    "feature_analytics_alt": "Corrugated roof with damaged tiles, seen from above",
+    "pending_title_one": "{{count}} anomaly awaits maintenance",
+    "pending_title_other": "{{count}} anomalies await maintenance"
   },
   "profile": {
     "personal_info": "Personal Information",
@@ -78,14 +74,15 @@
     "company_label": "Company / Institution",
     "company_placeholder": "Company name",
     "about_you": "About You",
-    "bio_label": "Biography",
+    "bio_label": "About you",
     "bio_placeholder": "Tell us a bit about your technical work...",
     "save_button": "Save Changes",
     "saving": "Saving...",
     "success_avatar": "Profile picture updated!",
     "success_profile": "Profile updated successfully!",
     "error_avatar": "Error updating avatar.",
-    "error_profile": "Error updating profile."
+    "error_profile": "Error updating profile.",
+    "change_photo": "Change photo"
   },
   "project_view": {
     "loading_center": "Loading Command Center...",
@@ -188,8 +185,8 @@
     "select_insp_first": "Please select an inspection first."
   },
   "register_user": {
-    "title": "User Registration",
-    "subtitle": "Create your account to access SMART TWIN-IE",
+    "title": "Create your account",
+    "subtitle": "Use it to create projects and upload inspection images.",
     "email_label": "Institutional Email",
     "role_label": "Access Level",
     "user_option": "User",
@@ -198,7 +195,8 @@
     "processing": "Processing...",
     "success_message": "User {{email}} registered successfully!",
     "error_pre_register": "Error registering user.",
-    "error_unknown": "Unknown error while registering user."
+    "error_unknown": "Unknown error while registering user.",
+    "create": "Create account"
   },
   "complete_registration": {
     "title": "Complete Registration",
@@ -217,12 +215,12 @@
     "error_unknown": "Unknown error while completing registration."
   },
   "change_password": {
-    "title": "Change Password",
+    "title": "Change password",
     "subtitle": "For your security, choose a strong password you don't use on other sites.",
     "old_password_label": "Current Password",
     "new_password_label": "New Password",
     "confirm_password_label": "Confirm new password",
-    "submit_button": "Change My Password",
+    "submit_button": "Change password",
     "changing": "Changing...",
     "success_message": "Password changed successfully!",
     "error_mismatch": "New passwords do not match.",
@@ -243,7 +241,7 @@
     "car": "What was the model of your first car?"
   },
   "forgot_password": {
-    "title": "Forgot My Password",
+    "title": "Forgot my password",
     "subtitle": "Enter your email to regain access to your account.",
     "email_label": "Email",
     "email_placeholder": "your@email.com",
@@ -263,14 +261,20 @@
     "error_email_not_found": "Email not found or no security question configured.",
     "error_passwords_dont_match": "Passwords do not match.",
     "error_reset_failed": "Error resetting password.",
-    "error_unknown": "Unknown error while resetting password."
+    "error_unknown": "Unknown error while resetting password.",
+    "lead": "Enter your email to receive the reset link.",
+    "send": "Send link",
+    "sending": "Sending...",
+    "sent_title": "Check your email",
+    "sent_text": "We sent the reset link to",
+    "sent_spam": "If you can't find it, check your spam folder."
   },
   "projects": {
     "title": "AI Projects",
     "subtitle": "Photos and orthomosaics uploaded here are analyzed by AI, which detects anomalies for maintenance and reports.",
-    "new_project": "New Project",
+    "new_project": "New project",
     "search_placeholder": "Search project or responsible...",
-    "filter_by": "FILTER BY:",
+    "filter_by": "Filter by module",
     "maintenance": "Maintenance",
     "progress": "Progress",
     "security": "Security",
@@ -299,7 +303,15 @@
     "error_create": "Error creating project.",
     "error_invalid_bim_format": "Invalid BIM file format. Only .rvt and .ifc files are accepted.",
     "error_invalid_cover_format": "Invalid cover image format. Only .jpg, .jpeg and .png images are accepted.",
-    "error_delete": "Error deleting project."
+    "error_delete": "Error deleting project.",
+    "last_inspection": "Last inspected on {{date}}",
+    "no_inspection": "No inspection yet",
+    "pending_one": "{{count}} pending anomaly",
+    "pending_other": "{{count}} pending anomalies",
+    "no_pending": "No pending anomalies",
+    "delete_label": "Delete {{name}}",
+    "empty_first_title": "No projects yet",
+    "empty_first_text": "Create the first one with \"New project\" and upload inspection photos for the AI to analyze."
   },
   "report_fields": {
     "title": "Report details",
@@ -377,7 +389,7 @@
   },
   "users": {
     "title": "Users",
-    "subtitle": "View profiles and details of all platform members",
+    "subtitle": "Who uses the platform and what each person can do.",
     "search_placeholder": "Search by name, email or company...",
     "filter_all": "All",
     "filter_admin": "Administrators",
@@ -385,7 +397,7 @@
     "total_users": "Total Users",
     "admins_count": "Administrators",
     "members_count": "Members",
-    "view_profile": "View Profile",
+    "view_profile": "View profile",
     "profile_details": "User Profile",
     "no_users_found": "No users found matching your search.",
     "empty_users": "No users registered yet.",
@@ -396,7 +408,7 @@
     "edit_my_profile": "Edit My Profile",
     "table_view": "Table",
     "cards_view": "Cards",
-    "new_user": "Register New User",
+    "new_user": "Register user",
     "all_profiles_info": "In this version, all users have access to view community member profiles.",
     "promote": "Make administrator",
     "demote": "Remove administrator",
@@ -444,6 +456,25 @@
     "ai_notice_title": "Inspection from AI Projects",
     "ai_notice_text": "Shown here for reference only. To upload more photos or see the anomalies, open the project.",
     "open_in_projects": "Open project",
-    "upload_notice": "Photos will only be stored, without AI analysis."
+    "upload_notice": "Photos will only be stored, without AI analysis.",
+    "filter_type": "Filter by type",
+    "all_types": "All",
+    "empty_title": "No buildings found",
+    "empty_text": "Add a building or adjust your search.",
+    "count_buildings_one": "{{count}} building",
+    "count_buildings_other": "{{count}} buildings",
+    "count_inspections_one": "{{count}} inspection",
+    "count_inspections_other": "{{count}} inspections",
+    "count_photos_one": "{{count}} photo",
+    "count_photos_other": "{{count}} photos",
+    "fact_year": "built in {{year}}",
+    "fact_roof": "roof: {{roof}}",
+    "fact_facade": "facade: {{facade}}",
+    "no_address": "No address provided",
+    "director": "Director: {{name}}",
+    "edit_label": "Edit {{name}}",
+    "delete_label": "Delete {{name}}",
+    "count_inspections_zero": "No inspections",
+    "count_photos_zero": "No photos"
   }
 }

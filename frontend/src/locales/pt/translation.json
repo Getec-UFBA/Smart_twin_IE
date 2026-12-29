@@ -47,15 +47,9 @@
     "cta_button_guest": "Acessar plataforma",
     "hello": "Olá, {{name}}",
     "hello_plain": "Olá",
-    "where_to": "O que você quer fazer?",
     "area_ai": "Envie fotos e ortomosaicos para a IA detectar anomalias, acompanhe a manutenção e gere laudos.",
-    "area_ai_open": "Abrir projetos ({{count}})",
     "area_library": "Guarde e consulte fotos, plantas CAD, modelos BIM e documentos. O que você envia aqui não passa pela IA.",
-    "area_library_open": "Abrir edificações ({{count}})",
-    "open": "Abrir",
-    "pending_title": "Anomalias pendentes",
-    "pending_total": "aguardando manutenção",
-    "pending_empty": "Nenhuma anomalia pendente.",
+    "pending_empty": "Nenhuma anomalia pendente",
     "upcoming_title": "Próximas inspeções",
     "upcoming_empty": "Nenhuma inspeção agendada.",
     "recent_title": "Últimas inspeções",
@@ -69,7 +63,9 @@
     "ortho_caption": "Escola de Música em ortomosaico feito com fotos de drone.",
     "features_title": "O que você faz com as imagens da inspeção",
     "feature_ia_alt": "Laje de cobertura com manchas, vista de cima",
-    "feature_analytics_alt": "Telhado ondulado com telhas danificadas, visto de cima"
+    "feature_analytics_alt": "Telhado ondulado com telhas danificadas, visto de cima",
+    "pending_title_one": "{{count}} anomalia aguarda manutenção",
+    "pending_title_other": "{{count}} anomalias aguardam manutenção"
   },
   "profile": {
     "personal_info": "Informações Pessoais",
@@ -78,14 +74,15 @@
     "company_label": "Empresa / Instituição",
     "company_placeholder": "Nome da empresa",
     "about_you": "Sobre Você",
-    "bio_label": "Biografia",
+    "bio_label": "Sobre você",
     "bio_placeholder": "Conte um pouco sobre sua atuação técnica...",
     "save_button": "Salvar Alterações",
     "saving": "Salvando...",
     "success_avatar": "Foto de perfil atualizada!",
     "success_profile": "Perfil atualizado com sucesso!",
     "error_avatar": "Erro ao atualizar o avatar.",
-    "error_profile": "Erro ao atualizar o perfil."
+    "error_profile": "Erro ao atualizar o perfil.",
+    "change_photo": "Trocar foto"
   },
   "project_view": {
     "loading_center": "Carregando Centro de Comando...",
@@ -188,8 +185,8 @@
     "select_insp_first": "Por favor, selecione uma inspeção primeiro."
   },
   "register_user": {
-    "title": "Cadastro de Usuário",
-    "subtitle": "Crie sua conta para acessar o SMART TWIN-IE",
+    "title": "Crie sua conta",
+    "subtitle": "Com ela você cria projetos e envia imagens para inspeção.",
     "email_label": "E-mail institucional",
     "role_label": "Nível de Acesso",
     "user_option": "Usuário",
@@ -198,7 +195,8 @@
     "processing": "Processando...",
     "success_message": "Usuário {{email}} cadastrado com sucesso!",
     "error_pre_register": "Erro ao cadastrar usuário.",
-    "error_unknown": "Erro desconhecido ao cadastrar usuário."
+    "error_unknown": "Erro desconhecido ao cadastrar usuário.",
+    "create": "Criar conta"
   },
   "complete_registration": {
     "title": "Finalizar Cadastro",
@@ -217,12 +215,12 @@
     "error_unknown": "Erro desconhecido ao finalizar o cadastro."
   },
   "change_password": {
-    "title": "Alterar Senha",
+    "title": "Alterar senha",
     "subtitle": "Para sua segurança, escolha uma senha forte que você não use em outros sites.",
     "old_password_label": "Senha Atual",
     "new_password_label": "Nova Senha",
     "confirm_password_label": "Confirme a nova senha",
-    "submit_button": "Alterar Minha Senha",
+    "submit_button": "Alterar senha",
     "changing": "Alterando...",
     "success_message": "Senha alterada com sucesso!",
     "error_mismatch": "As novas senhas não coincidem.",
@@ -243,9 +241,9 @@
     "car": "Qual era o modelo do seu primeiro carro?"
   },
   "forgot_password": {
-    "title": "Esqueci Minha Senha",
+    "title": "Esqueci minha senha",
     "subtitle": "Informe seu email para recuperar o acesso à sua conta.",
-    "email_label": "Email",
+    "email_label": "E-mail",
     "email_placeholder": "seu@email.com",
     "continue_button": "Continuar",
     "security_question_title": "Pergunta de Segurança",
@@ -263,14 +261,20 @@
     "error_email_not_found": "Email não encontrado ou sem pergunta de segurança configurada.",
     "error_passwords_dont_match": "As senhas não coincidem.",
     "error_reset_failed": "Erro ao redefinir a senha.",
-    "error_unknown": "Erro desconhecido ao redefinir a senha."
+    "error_unknown": "Erro desconhecido ao redefinir a senha.",
+    "lead": "Informe seu e-mail para receber o link de redefinição.",
+    "send": "Enviar link",
+    "sending": "Enviando...",
+    "sent_title": "Verifique seu e-mail",
+    "sent_text": "Enviamos o link de redefinição para",
+    "sent_spam": "Se não encontrar, olhe a caixa de spam."
   },
   "projects": {
     "title": "Projetos com IA",
     "subtitle": "As fotos e os ortomosaicos enviados aqui são analisados pela IA, que detecta anomalias para manutenção e laudo.",
-    "new_project": "Novo Projeto",
+    "new_project": "Novo projeto",
     "search_placeholder": "Buscar projeto ou responsável...",
-    "filter_by": "FILTRAR POR:",
+    "filter_by": "Filtrar por módulo",
     "maintenance": "Manutenção",
     "progress": "Progresso",
     "security": "Segurança",
@@ -299,7 +303,15 @@
     "error_create": "Erro ao criar o projeto.",
     "error_invalid_bim_format": "Formato de arquivo BIM inválido. Apenas arquivos .rvt e .ifc são aceitos.",
     "error_invalid_cover_format": "Formato de imagem de capa inválido. Apenas imagens .jpg, .jpeg e .png são aceitas.",
-    "error_delete": "Erro ao excluir o projeto."
+    "error_delete": "Erro ao excluir o projeto.",
+    "last_inspection": "Última inspeção em {{date}}",
+    "no_inspection": "Ainda sem inspeção",
+    "pending_one": "{{count}} anomalia pendente",
+    "pending_other": "{{count}} anomalias pendentes",
+    "no_pending": "Nenhuma anomalia pendente",
+    "delete_label": "Excluir {{name}}",
+    "empty_first_title": "Nenhum projeto ainda",
+    "empty_first_text": "Crie o primeiro com \"Novo projeto\" e envie as fotos da inspeção para a IA analisar."
   },
   "report_fields": {
     "title": "Dados do laudo",
@@ -377,7 +389,7 @@
   },
   "users": {
     "title": "Usuários",
-    "subtitle": "Visualize o perfil e informações de todos os membros da plataforma",
+    "subtitle": "Quem usa a plataforma e o que cada pessoa pode fazer.",
     "search_placeholder": "Buscar por nome, e-mail ou empresa...",
     "filter_all": "Todos",
     "filter_admin": "Administradores",
@@ -385,7 +397,7 @@
     "total_users": "Total de Usuários",
     "admins_count": "Administradores",
     "members_count": "Membros",
-    "view_profile": "Ver Perfil",
+    "view_profile": "Ver perfil",
     "profile_details": "Perfil do Usuário",
     "no_users_found": "Nenhum usuário encontrado com os filtros aplicados.",
     "empty_users": "Nenhum usuário cadastrado.",
@@ -396,7 +408,7 @@
     "edit_my_profile": "Editar Meu Perfil",
     "table_view": "Tabela",
     "cards_view": "Cards",
-    "new_user": "Cadastrar Novo Usuário",
+    "new_user": "Cadastrar usuário",
     "all_profiles_info": "Nesta versão, todos os usuários têm acesso para consultar os perfis da comunidade.",
     "promote": "Tornar administrador",
     "demote": "Remover administrador",
@@ -444,6 +456,25 @@
     "ai_notice_title": "Inspeção de Projetos com IA",
     "ai_notice_text": "Aqui ela aparece só para consulta. Para enviar mais fotos ou ver as anomalias, abra o projeto.",
     "open_in_projects": "Abrir projeto",
-    "upload_notice": "As fotos serão apenas guardadas, sem análise da IA."
+    "upload_notice": "As fotos serão apenas guardadas, sem análise da IA.",
+    "filter_type": "Filtrar por tipo",
+    "all_types": "Todos",
+    "empty_title": "Nenhuma edificação encontrada",
+    "empty_text": "Cadastre uma edificação ou ajuste a busca.",
+    "count_buildings_one": "{{count}} edificação",
+    "count_buildings_other": "{{count}} edificações",
+    "count_inspections_one": "{{count}} inspeção",
+    "count_inspections_other": "{{count}} inspeções",
+    "count_photos_one": "{{count}} foto",
+    "count_photos_other": "{{count}} fotos",
+    "fact_year": "construído em {{year}}",
+    "fact_roof": "telhado: {{roof}}",
+    "fact_facade": "fachada: {{facade}}",
+    "no_address": "Endereço não informado",
+    "director": "Direção: {{name}}",
+    "edit_label": "Editar {{name}}",
+    "delete_label": "Excluir {{name}}",
+    "count_inspections_zero": "Sem inspeções",
+    "count_photos_zero": "Sem fotos"
   }
 }

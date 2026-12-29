@@ -14,6 +14,20 @@ const countPending = (inspection: IInspection) =>
     .flatMap((item): { status?: string }[] => item.detections || [])
     .filter(detection => detection.status !== 'resolved').length;
 
+/** Data de hoje em Salvador/Brasília, no formato AAAA-MM-DD. */
+export const todayISO = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+
+export const formatDate = (date?: string) => (date ? date.split('-').reverse().join('/') : '');
+
+/** Situação do projeto na IA: anomalias pendentes e data da última inspeção já feita. */
+export function projectStatus(project: IProject, today: string) {
+  const inspections = (project.inspections || []).filter(inspection => !inspection.isPast);
+  return {
+    pending: inspections.reduce((sum, inspection) => sum + countPending(inspection), 0),
+    lastInspection: inspections.map(inspection => inspection.inspectionDate || '').filter(date => date && date <= today).sort().pop(),
+  };
+}
+
 /** Resumo da página inicial, só com o que é de Projetos com IA. `today` no formato AAAA-MM-DD. */
 export function summarize(projects: IProject[], today: string) {
   const aiProjects = projects.filter(project => !project.onlyLibrary);
@@ -29,11 +43,7 @@ export function summarize(projects: IProject[], today: string) {
   const recent = inspections.filter(item => item.inspection.inspectionDate < today).sort(byDate).reverse();
 
   const pendingByProject = aiProjects
-    .map(({ id, name }) => ({
-      id,
-      name,
-      pending: inspections.filter(item => item.projectId === id).reduce((sum, item) => sum + countPending(item.inspection), 0),
-    }))
+    .map(project => ({ id: project.id, name: project.name, pending: projectStatus(project, today).pending }))
     .filter(project => project.pending > 0)
     .sort((a, b) => b.pending - a.pending);
 

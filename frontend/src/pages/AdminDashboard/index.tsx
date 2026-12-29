@@ -3,12 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Modal, Button, Badge } from 'react-bootstrap';
 import { 
-  FaUsers, 
+  FaUserShield, 
   FaUser, 
   FaEnvelope, 
   FaBuilding, 
   FaSearch, 
-  FaUserShield, 
   FaCalendarAlt, 
   FaThLarge, 
   FaList, 
@@ -157,127 +156,48 @@ const AdminDashboard: React.FC = () => {
   };
 
   return (
-    <div className="users-dashboard-container animate-fade-in">
-      {/* HEADER DA PÁGINA */}
-      <header className="users-header">
-        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-          <div>
-            <div className="d-flex align-items-center gap-2">
-              <FaUsers className="text-primary fs-2" />
-              <h1 className="mb-0">{t('users.title', 'Usuários')}</h1>
-            </div>
-            <p className="users-subtitle mt-1 mb-0">
-              {t('users.subtitle', 'Visualize o perfil e informações de todos os membros da plataforma')}
-            </p>
-          </div>
-
-          <div className="d-flex align-items-center gap-2">
-            {isAdmin && (
-              <Button 
-                variant="primary" 
-                className="d-flex align-items-center gap-2 new-user-btn"
-                onClick={() => navigate('/register-user')}
-              >
-                <FaUserPlus />
-                <span>{t('users.new_user', 'Cadastrar Novo Usuário')}</span>
-              </Button>
-            )}
-          </div>
+    <div>
+      <div className="page-head">
+        <div>
+          <h1>{t('users.title', 'Usuários')}</h1>
+          <p className="page-lead">{t('users.subtitle', 'Quem usa a plataforma e o que cada pessoa pode fazer.')}</p>
         </div>
-      </header>
-
-      {/* CARDS DE ESTATÍSTICAS */}
-      <div className="users-stats-grid">
-        <div className="stat-card">
-          <div className="stat-icon-wrapper total">
-            <FaUsers />
-          </div>
-          <div className="stat-info">
-            <span className="stat-label">{t('users.total_users', 'Total de Usuários')}</span>
-            <h3 className="stat-value">{stats.total}</h3>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon-wrapper admins">
-            <FaUserShield />
-          </div>
-          <div className="stat-info">
-            <span className="stat-label">{t('users.admins_count', 'Administradores')}</span>
-            <h3 className="stat-value">{stats.admins}</h3>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon-wrapper members">
-            <FaUser />
-          </div>
-          <div className="stat-info">
-            <span className="stat-label">{t('users.members_count', 'Membros')}</span>
-            <h3 className="stat-value">{stats.members}</h3>
-          </div>
-        </div>
+        {isAdmin && (
+          <Button onClick={() => navigate('/register-user')}>
+            <FaUserPlus className="me-2" aria-hidden="true" />{t('users.new_user', 'Cadastrar usuário')}
+          </Button>
+        )}
       </div>
 
-      {/* AVISO INFORMATIVO */}
-      <div className="access-info-banner">
-        <FaInfoCircle className="info-icon" />
-        <span>{t('users.all_profiles_info', 'Nesta versão, todos os usuários têm acesso para consultar os perfis da comunidade.')}</span>
-      </div>
-
-      {/* BARRA DE PESQUISA, FILTROS E MODOS DE VISUALIZAÇÃO */}
-      <div className="users-toolbar-card">
-        <div className="search-box">
-          <FaSearch className="search-icon" />
-          <input 
-            type="text"
+      <div className="list-tools">
+        <label className="list-search">
+          <FaSearch aria-hidden="true" />
+          <input
+            type="search"
+            aria-label={t('users.search_placeholder', 'Buscar por nome, e-mail ou empresa...')}
             placeholder={t('users.search_placeholder', 'Buscar por nome, e-mail ou empresa...')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
-          {searchTerm && (
-            <button className="clear-search-btn" onClick={() => setSearchTerm('')}>×</button>
-          )}
+        </label>
+        <div className="list-filters" role="group">
+          <button type="button" aria-pressed={roleFilter === 'all'} onClick={() => setRoleFilter('all')}>
+            {t('users.filter_all', 'Todos')} ({stats.total})
+          </button>
+          <button type="button" aria-pressed={roleFilter === 'admin'} onClick={() => setRoleFilter('admin')}>
+            {t('users.filter_admin', 'Administradores')} ({stats.admins})
+          </button>
+          <button type="button" aria-pressed={roleFilter === 'user'} onClick={() => setRoleFilter('user')}>
+            {t('users.filter_user', 'Usuários')} ({stats.members})
+          </button>
         </div>
-
-        <div className="toolbar-controls">
-          <div className="role-filters">
-            <button 
-              className={`filter-chip ${roleFilter === 'all' ? 'active' : ''}`}
-              onClick={() => setRoleFilter('all')}
-            >
-              {t('users.filter_all', 'Todos')} ({stats.total})
-            </button>
-            <button 
-              className={`filter-chip ${roleFilter === 'admin' ? 'active' : ''}`}
-              onClick={() => setRoleFilter('admin')}
-            >
-              {t('users.filter_admin', 'Administradores')} ({stats.admins})
-            </button>
-            <button 
-              className={`filter-chip ${roleFilter === 'user' ? 'active' : ''}`}
-              onClick={() => setRoleFilter('user')}
-            >
-              {t('users.filter_user', 'Usuários')} ({stats.members})
-            </button>
-          </div>
-
-          <div className="view-mode-toggle">
-            <button 
-              className={`view-btn ${viewMode === 'cards' ? 'active' : ''}`}
-              onClick={() => setViewMode('cards')}
-              title={t('users.cards_view', 'Cards')}
-            >
-              <FaThLarge />
-            </button>
-            <button 
-              className={`view-btn ${viewMode === 'table' ? 'active' : ''}`}
-              onClick={() => setViewMode('table')}
-              title={t('users.table_view', 'Tabela')}
-            >
-              <FaList />
-            </button>
-          </div>
+        <div className="users-view">
+          <button type="button" className="icon-button" aria-pressed={viewMode === 'cards'} aria-label={t('users.cards_view', 'Cards')} title={t('users.cards_view', 'Cards')} onClick={() => setViewMode('cards')}>
+            <FaThLarge aria-hidden="true" />
+          </button>
+          <button type="button" className="icon-button" aria-pressed={viewMode === 'table'} aria-label={t('users.table_view', 'Tabela')} title={t('users.table_view', 'Tabela')} onClick={() => setViewMode('table')}>
+            <FaList aria-hidden="true" />
+          </button>
         </div>
       </div>
 
@@ -292,9 +212,8 @@ const AdminDashboard: React.FC = () => {
           <FaInfoCircle /> {error}
         </div>
       ) : filteredUsers.length === 0 ? (
-        <div className="users-empty-state">
-          <FaUsers className="empty-icon" />
-          <h4>{t('users.no_users_found', 'Nenhum usuário encontrado')}</h4>
+        <div className="empty-note">
+          <h2>{t('users.no_users_found', 'Nenhum usuário encontrado')}</h2>
           <p className="text-muted">Tente ajustar seus termos de busca ou filtros.</p>
         </div>
       ) : viewMode === 'cards' ? (
@@ -308,7 +227,6 @@ const AdminDashboard: React.FC = () => {
                 className={`user-profile-card ${isSelf ? 'is-self' : ''}`}
                 onClick={() => setSelectedUser(u)}
               >
-                <div className="card-top-accent"></div>
                 <div className="user-card-body">
                   <div className="avatar-section">
                     {u.avatarUrl ? (
@@ -371,7 +289,7 @@ const AdminDashboard: React.FC = () => {
         </div>
       ) : (
         /* VISUALIZAÇÃO EM TABELA */
-        <div className="users-table-card">
+        <div>
           <div className="table-responsive">
             <table className="users-table">
               <thead>
@@ -399,21 +317,21 @@ const AdminDashboard: React.FC = () => {
                             </div>
                           )}
                           <div>
-                            <span className="fw-semibold text-body">
+                            <span className="fw-semibold">
                               {u.name || u.email.split('@')[0]}
                             </span>
                             {isSelf && <Badge bg="primary" className="ms-2">Você</Badge>}
                           </div>
                         </div>
                       </td>
-                      <td className="text-secondary">{u.email}</td>
-                      <td className="text-secondary">{u.company || '---'}</td>
+                      <td className="users-cell">{u.email}</td>
+                      <td className="users-cell">{u.company || '---'}</td>
                       <td>
                         <span className={`role-badge ${u.role}`}>
                           {u.role === 'admin' ? t('register_user.admin_option', 'Administrador') : t('register_user.user_option', 'Usuário')}
                         </span>
                       </td>
-                      <td className="text-secondary">{formatDate(u.createdAt)}</td>
+                      <td className="users-cell">{formatDate(u.createdAt)}</td>
                       <td className="text-end">
                         <Button 
                           variant="outline-primary" 

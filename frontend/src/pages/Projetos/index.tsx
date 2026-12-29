@@ -1,22 +1,22 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Container, Row, Col, Button, Modal, Form, Card, ProgressBar } from 'react-bootstrap';
+import { Row, Col, Button, Modal, Form, ProgressBar } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../config/firebase';
-import { 
-  FaSearch, FaTools, FaShieldAlt, FaChartLine, 
-  FaFolderOpen, FaPlus, FaTrashAlt 
-} from 'react-icons/fa';
+import { FaSearch, FaPlus, FaTrashAlt } from 'react-icons/fa';
+import BuildingPhoto from '../../components/BuildingPhoto';
+import { formatDate, projectStatus, todayISO } from '../Home/summary';
 import './style.css';
 import type { IProject } from '../../models/IProject';
+
+const MODULES = ['maintenance', 'progress', 'security'] as const;
 
 const Projetos: React.FC = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [allProjects, setAllProjects] = useState<IProject[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -82,6 +82,16 @@ const Projetos: React.FC = () => {
       return searchMatch && moduleMatch;
     });
   }, [allProjects, searchTerm, selectedModules]);
+
+  // Inspecionados há menos tempo primeiro; o primeiro ganha destaque quando não há busca nem filtro
+  const gallery = useMemo(() => {
+    const today = todayISO();
+    return filteredProjects
+      .map(project => ({ project, ...projectStatus(project, today) }))
+      .sort((a, b) => (b.lastInspection || '').localeCompare(a.lastInspection || ''));
+  }, [filteredProjects]);
+  const isFiltering = searchTerm !== '' || Object.values(selectedModules).some(Boolean);
+  const hasLead = !isFiltering && gallery.length > 1;
 
   const uploadFile = (file: File, path: string): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -196,125 +206,85 @@ const Projetos: React.FC = () => {
   };
 
   return (
-    <div className="projects-container">
-      <Container>
-        <div className="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
-          <div>
-            <h1 className="page-header-title mb-0">{t('projects.title')}</h1>
-            <p className="page-lead">{t('projects.subtitle')}</p>
-          </div>
-          {user && (
-            <Button className="btn-primary d-flex align-items-center gap-2" onClick={() => setShowCreateModal(true)}>
-              <FaPlus /> {t('projects.new_project')}
-            </Button>
-          )}
+    <div>
+      <div className="page-head">
+        <div>
+          <h1>{t('projects.title')}</h1>
+          <p className="page-lead">{t('projects.subtitle')}</p>
         </div>
+        {user && (
+          <Button onClick={() => setShowCreateModal(true)}>
+            <FaPlus className="me-2" aria-hidden="true" />{t('projects.new_project')}
+          </Button>
+        )}
+      </div>
 
-        {/* BARRA DE BUSCA E FILTROS */}
-        <div className="search-filter-section">
-          <Row className="align-items-center">
-            <Col lg={5} className="mb-3 mb-lg-0">
-              <div className="position-relative">
-                <div className="search-icon-wrapper">
-                  <FaSearch />
-                </div>
-                <Form.Control
-                  className="modern-search-input"
-                  placeholder={t('projects.search_placeholder')}
-                  value={searchTerm}
-                  onChange={e => setSearchTerm(e.target.value)}
-                />
-              </div>
-            </Col>
-            <Col lg={7}>
-              <div className="filter-pills justify-content-lg-end">
-                <span className="small fw-bold text-muted me-2 align-self-center">{t('projects.filter_by')}</span>
-                <button
-                  type="button"
-                  aria-pressed={selectedModules.maintenance}
-                  className={`filter-pill ${selectedModules.maintenance ? 'active' : ''}`}
-                  onClick={() => toggleModuleFilter('maintenance')}
-                >
-                  <FaTools className="me-2" /> {t('projects.maintenance')}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={selectedModules.progress}
-                  className={`filter-pill ${selectedModules.progress ? 'active' : ''}`}
-                  onClick={() => toggleModuleFilter('progress')}
-                >
-                  <FaChartLine className="me-2" /> {t('projects.progress')}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={selectedModules.security}
-                  className={`filter-pill ${selectedModules.security ? 'active' : ''}`}
-                  onClick={() => toggleModuleFilter('security')}
-                >
-                  <FaShieldAlt className="me-2" /> {t('projects.security')}
-                </button>
-              </div>
-            </Col>
-          </Row>
+      <div className="list-tools">
+        <label className="list-search">
+          <FaSearch aria-hidden="true" />
+          <input
+            type="search"
+            aria-label={t('projects.search_placeholder')}
+            placeholder={t('projects.search_placeholder')}
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+          />
+        </label>
+        <div className="list-filters" role="group" aria-label={t('projects.filter_by')}>
+          {MODULES.map(module => (
+            <button key={module} type="button" aria-pressed={selectedModules[module]} onClick={() => toggleModuleFilter(module)}>
+              {t(`projects.${module}`)}
+            </button>
+          ))}
         </div>
+      </div>
 
-        {/* LISTA DE PROJETOS */}
-        <Row className="g-4">
-          {loadingProjects ? [1, 2, 3].map(n => (
-            <Col lg={4} md={6} key={n}><div className="skeleton" style={{ height: 340 }} /></Col>
-          )) : filteredProjects.length > 0 ? filteredProjects.map(project => (
-            <Col lg={4} md={6} key={project.id}>
-              <Card className="project-card">
-                <div className="project-card-img-wrapper">
-                  <Card.Img variant="top" src={project.coverImageUrl} />
-                  <div className="project-card-overlay">
-                    {project.modules.maintenance && <div className="module-badge" title={t('projects.maintenance')}><FaTools /></div>}
-                    {project.modules.progress && <div className="module-badge" title={t('projects.progress')}><FaChartLine /></div>}
-                    {project.modules.security && <div className="module-badge" title={t('projects.security')}><FaShieldAlt /></div>}
-                  </div>
-                </div>
-                <Card.Body>
-                  <Card.Title className="text-truncate">{project.name}</Card.Title>
-                  <Card.Text className="text-muted small mb-4">{project.responsible}</Card.Text>
-                  <div className="d-flex gap-2 mt-auto">
-                    <Button 
-                      variant="primary" 
-                      className="flex-grow-1"
-                      onClick={() => navigate(`/projetos/${project.id}`)}
-                    >
-                      {t('projects.open_project')}
-                    </Button>
-                    {user?.role === 'admin' && (
-                      <Button 
-                        variant="outline-danger" 
-                        onClick={() => {
-                          setProjectToDelete(project);
-                          setShowDeleteModal(true);
-                        }}
-                      >
-                        <FaTrashAlt />
-                      </Button>
-                    )}
-                  </div>
-                </Card.Body>
-              </Card>
-            </Col>
-          )) : (
-            <Col xs={12}>
-              <div className="empty-state-card">
-                <FaFolderOpen className="empty-state-icon" />
-                <h4 className="fw-bold">{t('projects.empty_state_title')}</h4>
-                <p>{t('projects.empty_state_subtitle')}</p>
-                {searchTerm && (
-                  <Button variant="link" className="text-success p-0" onClick={() => setSearchTerm('')}>
-                    {t('projects.clear_search')}
-                  </Button>
-                )}
-              </div>
-            </Col>
-          )}
-        </Row>
-      </Container>
+      {loadingProjects ? (
+        <div className="project-gallery" aria-busy="true">
+          {[1, 2, 3].map(n => <div key={n} className="skeleton" style={{ aspectRatio: '4 / 3' }} />)}
+        </div>
+      ) : gallery.length === 0 ? (
+        <div className="empty-note">
+          <h2>{t(isFiltering ? 'projects.empty_state_title' : 'projects.empty_first_title')}</h2>
+          <p>{t(isFiltering ? 'projects.empty_state_subtitle' : 'projects.empty_first_text')}</p>
+          {searchTerm && <button type="button" className="link-button" onClick={() => setSearchTerm('')}>{t('projects.clear_search')}</button>}
+        </div>
+      ) : (
+        <ul className="project-gallery">
+          {gallery.map(({ project, pending, lastInspection }, index) => (
+            <li key={project.id} className={`project-item ${hasLead && index === 0 ? 'is-lead' : ''}`}>
+              <Link to={`/projetos/${project.id}`} className="project-link">
+                <span className="project-photo"><BuildingPhoto src={project.coverImageUrl} /></span>
+                <span className="project-text">
+                  <strong className="project-name">{project.name}</strong>
+                  <span className="project-responsible">{project.responsible}</span>
+                  <span className="project-status">
+                    {lastInspection ? t('projects.last_inspection', { date: formatDate(lastInspection) }) : t('projects.no_inspection')}
+                  </span>
+                  {pending > 0 ? (
+                    <span className="project-pending">{t('projects.pending', { count: pending })}</span>
+                  ) : lastInspection && (
+                    <span className="project-status">{t('projects.no_pending')}</span>
+                  )}
+                </span>
+              </Link>
+              {user?.role === 'admin' && (
+                <button
+                  type="button"
+                  className="icon-button danger project-delete"
+                  aria-label={t('projects.delete_label', { name: project.name })}
+                  onClick={() => {
+                    setProjectToDelete(project);
+                    setShowDeleteModal(true);
+                  }}
+                >
+                  <FaTrashAlt aria-hidden="true" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {/* MODAL CRIAR PROJETO */}
       <Modal show={showCreateModal} onHide={() => !isUploading && setShowCreateModal(false)} size="lg" centered>

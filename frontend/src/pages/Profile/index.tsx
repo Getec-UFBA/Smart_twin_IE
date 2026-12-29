@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Form, Button, Image } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../config/firebase';
-import { FaUser, FaBuilding, FaInfoCircle, FaCamera, FaSave, FaCheckCircle, FaExclamationCircle } from 'react-icons/fa';
+import { FaUser, FaBuilding, FaCamera, FaCheckCircle, FaExclamationCircle } from 'react-icons/fa';
+import '../../components/AuthShell/style.css';
 import './style.css';
 
 const Profile: React.FC = () => {
@@ -78,97 +78,50 @@ const Profile: React.FC = () => {
   };
 
   return (
-    <div className="profile-container">
-      <div className="profile-card">
-        {/* HEADER DO PERFIL */}
-        <header className="profile-header">
-          <div className="avatar-wrapper">
-            <Image 
-              src={avatarUrl || 'https://via.placeholder.com/150'} 
-              className="avatar-image" 
-            />
-            <label htmlFor="avatar-upload" className="avatar-edit-btn">
-              <FaCamera />
-              <input 
-                id="avatar-upload" 
-                type="file" 
-                className="d-none" 
-                onChange={handleAvatarChange} 
-              />
-            </label>
-          </div>
-          <h2 className="profile-name-display">{name || t('profile.name_placeholder')}</h2>
-          <span className="profile-email-display">{user?.email}</span>
-        </header>
-
-        {/* CONTEÚDO DO PERFIL */}
-        <div className="profile-content">
-          {error && (
-            <div className="status-alert error">
-              <FaExclamationCircle /> {error}
-            </div>
-          )}
-          {success && (
-            <div className="status-alert success">
-              <FaCheckCircle /> {success}
-            </div>
-          )}
-
-          <Form onSubmit={handleSubmit} className="registration-form">
-            <div className="form-section-title">{t('profile.personal_info')}</div>
-            
-            <div className="input-group-custom">
-              <label>{t('profile.full_name')}</label>
-              <div className="input-wrapper">
-                <FaUser className="input-icon" />
-                <Form.Control 
-                  type="text" 
-                  placeholder={t('profile.name_placeholder')}
-                  value={name} 
-                  onChange={e => setName(e.target.value)} 
-                />
-              </div>
-            </div>
-
-            <div className="input-group-custom">
-              <label>{t('profile.company_label')}</label>
-              <div className="input-wrapper">
-                <FaBuilding className="input-icon" />
-                <Form.Control 
-                  type="text" 
-                  placeholder={t('profile.company_placeholder')}
-                  value={company} 
-                  onChange={e => setCompany(e.target.value)} 
-                />
-              </div>
-            </div>
-
-            <div className="form-section-title">{t('profile.about_you')}</div>
-
-            <div className="input-group-custom">
-              <label>{t('profile.bio_label')}</label>
-              <div className="input-wrapper">
-                <FaInfoCircle className="input-icon" style={{ top: '16px', transform: 'none' }} />
-                <Form.Control 
-                  as="textarea" 
-                  rows={4} 
-                  placeholder={t('profile.bio_placeholder')}
-                  value={bio} 
-                  onChange={e => setBio(e.target.value)} 
-                  style={{ paddingLeft: '44px' }}
-                />
-              </div>
-            </div>
-
-            <Button 
-              type="submit" 
-              className="btn-save-profile w-100" 
-              disabled={loading}
-            >
-              {loading ? t('profile.saving') : <><FaSave /> {t('profile.save_button')}</>}
-            </Button>
-          </Form>
+    <div className="profile-page">
+      <aside className="profile-id">
+        <div className="profile-avatar">
+          {avatarUrl ? <img src={avatarUrl} alt="" /> : <span aria-hidden="true">{(name || user?.email || '?')[0].toUpperCase()}</span>}
         </div>
+        <label className="profile-avatar-button">
+          <FaCamera aria-hidden="true" /> {t('profile.change_photo')}
+          <input type="file" accept="image/*" className="visually-hidden" onChange={handleAvatarChange} />
+        </label>
+      </aside>
+
+      <div className="form-page">
+        <h1>{name || t('profile.name_placeholder')}</h1>
+        <p className="page-lead">{user?.email}</p>
+
+        <form onSubmit={handleSubmit}>
+          {error && <div className="status-alert error" role="alert"><FaExclamationCircle /> {error}</div>}
+          {success && <div className="status-alert success" role="status"><FaCheckCircle /> {success}</div>}
+
+          <div className="input-group-custom">
+            <label htmlFor="name">{t('profile.full_name')}</label>
+            <div className="input-wrapper">
+              <FaUser className="input-icon" />
+              <input id="name" type="text" placeholder={t('profile.name_placeholder')} value={name} onChange={e => setName(e.target.value)} />
+            </div>
+          </div>
+
+          <div className="input-group-custom">
+            <label htmlFor="company">{t('profile.company_label')}</label>
+            <div className="input-wrapper">
+              <FaBuilding className="input-icon" />
+              <input id="company" type="text" placeholder={t('profile.company_placeholder')} value={company} onChange={e => setCompany(e.target.value)} />
+            </div>
+          </div>
+
+          <div className="input-group-custom">
+            <label htmlFor="bio">{t('profile.bio_label')}</label>
+            <textarea id="bio" className="profile-bio" rows={5} placeholder={t('profile.bio_placeholder')} value={bio} onChange={e => setBio(e.target.value)} />
+          </div>
+
+          <button type="submit" className="form-submit" disabled={loading}>
+            {t(loading ? 'profile.saving' : 'profile.save_button')}
+          </button>
+        </form>
       </div>
     </div>
   );

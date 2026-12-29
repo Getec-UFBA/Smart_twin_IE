@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
+import AuthShell from '../../components/AuthShell';
 import PasswordInput from '../../components/PasswordInput';
-import { FaEnvelope } from 'react-icons/fa';
+import { FaEnvelope, FaExclamationCircle } from 'react-icons/fa';
 import roof from '../../assets/images/ortho/roof.webp';
-import './style.css';
 
 const Login: React.FC = () => {
   const { t } = useTranslation();
@@ -32,14 +32,9 @@ const Login: React.FC = () => {
   };
 
   return (
-    <div className="login-page">
-      <img className="login-photo" src={roof} alt="" />
-      <div className="login-panel">
-        <h1>{t('login.welcome')}</h1>
-        <p className="login-subtitle">{t('login.subtitle')}</p>
-
-        <form onSubmit={handleSubmit} className="login-form">
-          {error && <div className="error-message" role="alert">{error}</div>}
+    <AuthShell title={t('login.welcome')} subtitle={t('login.subtitle')} photo={roof}>
+        <form onSubmit={handleSubmit}>
+          {error && <div className="status-alert error" role="alert"><FaExclamationCircle /> {error}</div>}
           
           <div className="input-group-custom">
             <label htmlFor="email">{t('login.email')}</label>
@@ -65,12 +60,12 @@ const Login: React.FC = () => {
             required
           />
 
-          <button type="submit" className="login-button" disabled={loading}>
+          <button type="submit" className="form-submit" disabled={loading}>
             {loading ? t('login.entering') : t('login.enter')}
           </button>
         </form>
 
-        <footer className="login-footer-links">
+        <footer className="form-links">
           <p>
             {t('login.no_password')} <Link to="/register-user">{t('login.sign_up')}</Link>
           </p>
@@ -78,8 +73,7 @@ const Login: React.FC = () => {
             <Link to="/forgot-password">{t('login.forgot_password')}</Link>
           </p>
         </footer>
-      </div>
-    </div>
+    </AuthShell>
   );
 };
 

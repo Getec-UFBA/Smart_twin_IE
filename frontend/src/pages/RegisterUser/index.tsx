@@ -5,9 +5,10 @@ import { createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { getSignUpAuth } from '../../config/firebase';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../services/api';
+import AuthShell from '../../components/AuthShell';
 import PasswordInput from '../../components/PasswordInput';
-import { FaUser, FaEnvelope, FaBuilding, FaUserPlus, FaExclamationCircle } from 'react-icons/fa';
-import './style.css';
+import { FaUser, FaEnvelope, FaBuilding, FaExclamationCircle } from 'react-icons/fa';
+import slab from '../../assets/images/ortho/slab.webp';
 
 const RegisterUser: React.FC = () => {
   const { t } = useTranslation();
@@ -70,27 +71,18 @@ const RegisterUser: React.FC = () => {
   };
 
   return (
-    <div className="register-user-container">
-      <div className="register-user-box">
-        {/* Título e Subtítulo estilizados */}
-        <h2>{t('register_user.title')}</h2>
-        <p className="register-user-subtitle">{t('register_user.subtitle')}</p>
-        
-        <form onSubmit={handleSubmit} className="register-form">
-          {/* Passo 6: Alerta de erro estilizado */}
-          {error && (
-            <div className="status-alert error d-flex align-items-center gap-2 justify-content-center">
-              <FaExclamationCircle /> {error}
-            </div>
-          )}
-          
+    <AuthShell title={t(currentUser ? 'users.new_user' : 'register_user.title')} subtitle={currentUser ? undefined : t('register_user.subtitle')} photo={slab}>
+        <form onSubmit={handleSubmit}>
+          {error && <div className="status-alert error" role="alert"><FaExclamationCircle /> {error}</div>}
+
           {/* Passo 4: Campos com ícones */}
           <div className="input-group-custom">
-            <label>{t('profile.full_name')}</label>
+            <label htmlFor="name">{t('profile.full_name')}</label>
             <div className="input-wrapper">
               <FaUser className="input-icon" />
               <input 
                 type="text" 
+                id="name"
                 placeholder={t('profile.name_placeholder')} 
                 value={name} 
                 onChange={e => setName(e.target.value)} 
@@ -100,11 +92,12 @@ const RegisterUser: React.FC = () => {
           </div>
 
           <div className="input-group-custom">
-            <label>{t('login.email')}</label>
+            <label htmlFor="email">{t('login.email')}</label>
             <div className="input-wrapper">
               <FaEnvelope className="input-icon" />
               <input 
                 type="email" 
+                id="email"
                 placeholder="seu@email.com" 
                 value={email} 
                 onChange={e => setEmail(e.target.value)} 
@@ -114,11 +107,12 @@ const RegisterUser: React.FC = () => {
           </div>
 
           <div className="input-group-custom">
-            <label>{t('profile.company_label')}</label>
+            <label htmlFor="company">{t('profile.company_label')}</label>
             <div className="input-wrapper">
               <FaBuilding className="input-icon" />
               <input 
                 type="text" 
+                id="company"
                 placeholder={t('profile.company_placeholder')} 
                 value={company} 
                 onChange={e => setCompany(e.target.value)} 
@@ -145,12 +139,11 @@ const RegisterUser: React.FC = () => {
             required
           />
 
-          <button type="submit" className="register-button" disabled={loading}>
-            {loading ? t('register_user.processing') : <><FaUserPlus /> {t('login.finish_registration')}</>}
+          <button type="submit" className="form-submit" disabled={loading}>
+            {loading ? t('register_user.processing') : t('register_user.create')}
           </button>
         </form>
-      </div>
-    </div>
+    </AuthShell>
   );
 };
 

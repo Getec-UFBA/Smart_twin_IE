@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { Container, Button, Modal, Form, Badge, ProgressBar, Row, Col } from 'react-bootstrap';
 import { 
   FaArrowLeft, 
-  FaFolder, 
   FaCalendarAlt, 
   FaPlus, 
   FaTrashAlt, 
@@ -34,6 +33,8 @@ import { storage } from '../../config/firebase';
 import type { IProject, IInspection, IInspectionReportInfo, IImage, ILibraryFile, IPhotogrammetryBatch } from '../../models/IProject';
 import EditLibraryProjectModal from '../../components/EditLibraryProjectModal';
 import InspectionReportFields from '../../components/InspectionReportFields';
+import { formatDate } from '../Home/summary';
+import BuildingPhoto from '../../components/BuildingPhoto';
 import './style.css';
 
 const generateId = () => Date.now().toString(36) + Math.random().toString(36).substring(2, 9);
@@ -745,7 +746,7 @@ const BibliotecaView: React.FC = () => {
 
   return (
     <div className="biblioteca-view-container animate-fade-in">
-      <Container fluid className="px-lg-5">
+      <Container fluid className="p-0">
         {/* TOPO: EDIFICAÇÃO X */}
         <div className="bib-view-top-bar mb-4">
           <nav className="bib-breadcrumb" aria-label="Você está em">
@@ -754,136 +755,44 @@ const BibliotecaView: React.FC = () => {
             <span aria-current="page">{project.name}</span>
           </nav>
 
-          <div className="project-quick-info mt-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-            <div>
-              <div className="d-flex align-items-center gap-2 flex-wrap">
-                <FaFolder className="fs-3" style={{ color: 'var(--brand)' }} />
-                <h2 className="mb-0 fw-bold">{project.name}</h2>
-                <Badge bg="primary" className="ms-2">{project.type}</Badge>
-                {project.buildingAcronym && (
-                  <Badge bg="secondary" className="ms-1">{project.buildingAcronym}</Badge>
-                )}
-              </div>
-              <p className="text-muted mb-0 mt-1">
-                {project.address} &bull; Responsável: {project.responsible || 'Engenharia'}
-                {project.unitDirector && <span> &bull; Direção: {project.unitDirector}</span>}
-              </p>
-              {(project.buildingYear || project.builtArea || project.facadeTypology || project.roofTypology) && (
-                <div className="d-flex flex-wrap gap-2 mt-2">
-                  {project.buildingYear && (
-                    <span className="badge bg-light text-dark border px-2 py-1">
-                      <strong>Ano:</strong> {project.buildingYear}
-                    </span>
-                  )}
-                  {project.builtArea && (
-                    <span className="badge bg-light text-dark border px-2 py-1">
-                      <strong>Área:</strong> {project.builtArea} m²
-                    </span>
-                  )}
-                  {project.facadeTypology && (
-                    <span className="badge bg-light text-dark border px-2 py-1">
-                      <strong>Fachada:</strong> {project.facadeTypology}
-                    </span>
-                  )}
-                  {project.roofTypology && (
-                    <span className="badge bg-light text-dark border px-2 py-1">
-                      <strong>Telhado/Cobertura:</strong> {project.roofTypology}
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <Button
-                variant="outline-primary"
-                className="d-flex align-items-center gap-2"
-                onClick={() => setShowEditProjectModal(true)}
-              >
-                <FaEdit /> Editar Edificação
-              </Button>
+          <div className="building-head">
+            <div className="building-photo-box"><BuildingPhoto src={project.coverImageUrl} /></div>
+            <div className="building-info">
+              <h1>{project.name}</h1>
+              <p className="page-lead">{project.address}</p>
+              <dl className="building-facts">
+                {([
+                  ['Tipo', project.type],
+                  ['Sigla', project.buildingAcronym],
+                  ['Responsável', project.responsible],
+                  ['Direção', project.unitDirector],
+                  ['Ano', project.buildingYear],
+                  ['Área', project.builtArea && `${project.builtArea} m²`],
+                  ['Fachada', project.facadeTypology],
+                  ['Telhado', project.roofTypology],
+                ] as const).filter(([, value]) => value).map(([label, value]) => (
+                  <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                ))}
+              </dl>
+              <button type="button" className="link-button" onClick={() => setShowEditProjectModal(true)}>
+                <FaEdit className="me-1" aria-hidden="true" /> Editar edificação
+              </button>
             </div>
           </div>
         </div>
 
-        {/* 4 PILARES DA EDIFICAÇÃO (IMAGE.PNG) */}
-        <div className="pillars-nav-bar mb-4">
-          <div className="pillars-grid">
-            {/* PILAR 1 */}
-            <button 
-              className={`pillar-btn ${activeTab === 'inspections' ? 'active' : ''}`}
-              onClick={() => setActiveTab('inspections')}
-            >
-              <div className="pillar-icon"><FaCalendarAlt style={{ color: 'var(--brand)' }} /></div>
-              <div className="pillar-text">
-                <span className="pillar-title">Inspeções</span>
-                <span className="pillar-sub">(separadas por data)</span>
-              </div>
-              <Badge bg="secondary" className="ms-auto pill-count">
-                {inspectionsList.length}
-              </Badge>
+        <div className="list-filters building-tabs" role="group" aria-label="Conteúdo da edificação">
+          {([
+            ['inspections', 'Inspeções', inspectionsList.length],
+            ['cad', 'Projetos CAD', project.cadFiles?.length || 0],
+            ['bim', 'Projetos BIM', allBimFiles.length],
+            ['photogrammetry', 'Produtos fotogramétricos', allPhotogrammetryBatches.length],
+            ['extra', 'Documentos extra', project.extraFiles?.length || 0],
+          ] as const).map(([tab, label, count]) => (
+            <button key={tab} type="button" aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)}>
+              {label} ({count})
             </button>
-
-            {/* PILAR 2 */}
-            <button 
-              className={`pillar-btn ${activeTab === 'cad' ? 'active' : ''}`}
-              onClick={() => setActiveTab('cad')}
-            >
-              <div className="pillar-icon"><FaDraftingCompass style={{ color: 'var(--brand)' }} /></div>
-              <div className="pillar-text">
-                <span className="pillar-title">Projetos CAD</span>
-                <span className="pillar-sub">Plantas e Desenhos</span>
-              </div>
-              <Badge bg="secondary" className="ms-auto pill-count">
-                {project.cadFiles?.length || 0}
-              </Badge>
-            </button>
-
-            {/* PILAR 3 */}
-            <button 
-              className={`pillar-btn ${activeTab === 'bim' ? 'active' : ''}`}
-              onClick={() => setActiveTab('bim')}
-            >
-              <div className="pillar-icon"><FaCube style={{ color: 'var(--brand)' }} /></div>
-              <div className="pillar-text">
-                <span className="pillar-title">Projetos BIM</span>
-                <span className="pillar-sub">Modelos Digitais</span>
-              </div>
-              <Badge bg="secondary" className="ms-auto pill-count">
-                {allBimFiles.length}
-              </Badge>
-            </button>
-
-            {/* PILAR 4 */}
-            <button 
-              className={`pillar-btn ${activeTab === 'photogrammetry' ? 'active' : ''}`}
-              onClick={() => setActiveTab('photogrammetry')}
-            >
-              <div className="pillar-icon"><FaMapMarkedAlt style={{ color: 'var(--brand)' }} /></div>
-              <div className="pillar-text">
-                <span className="pillar-title">Produtos fotogramétricos</span>
-                <span className="pillar-sub">(separados por data)</span>
-              </div>
-              <Badge bg="secondary" className="ms-auto pill-count">
-                {allPhotogrammetryBatches.length}
-              </Badge>
-            </button>
-
-            {/* PILAR 5 */}
-            <button 
-              className={`pillar-btn ${activeTab === 'extra' ? 'active' : ''}`}
-              onClick={() => setActiveTab('extra')}
-            >
-              <div className="pillar-icon"><FaFileAlt style={{ color: 'var(--brand)' }} /></div>
-              <div className="pillar-text">
-                <span className="pillar-title">Documentos extra</span>
-                <span className="pillar-sub">Laudos, Relatórios e Anexos</span>
-              </div>
-              <Badge bg="secondary" className="ms-auto pill-count">
-                {project.extraFiles?.length || 0}
-              </Badge>
-            </button>
-          </div>
+          ))}
         </div>
 
         {/* ========================================================= */}
@@ -894,7 +803,7 @@ const BibliotecaView: React.FC = () => {
             {/* SELETOR DE INSPEÇÕES POR DATA */}
             <div className="past-inspections-selector-card mb-4">
               <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                <span className="fw-bold text-uppercase small text-muted">
+                <span className="fw-bold">
                   <FaCalendarAlt className="me-2" style={{ color: 'var(--brand)' }} />
                   Inspeções da Edificação ({inspectionsList.length})
                 </span>
@@ -923,7 +832,7 @@ const BibliotecaView: React.FC = () => {
                         <div className="pill-content">
                           <div className="pill-title">{insp.inspectionObjective}</div>
                           <div className="pill-sub">
-                            <span>{insp.inspectionDate}</span>
+                            <span>{formatDate(insp.inspectionDate)}</span>
                             <span>&bull;</span>
                             <span>{insp.images?.length || 0} fotos</span>
                           </div>
@@ -943,7 +852,7 @@ const BibliotecaView: React.FC = () => {
                   <div>
                     <h3 className="mb-1 fw-bold">{activeInspection.inspectionObjective}</h3>
                     <div className="d-flex flex-wrap gap-3 text-secondary small align-items-center">
-                      <span><strong>Data:</strong> {activeInspection.inspectionDate}</span>
+                      <span><strong>Data:</strong> {formatDate(activeInspection.inspectionDate)}</span>
                       <span><strong>Tipo:</strong> {activeInspection.inspectionType}</span>
                       <span><strong>Responsável:</strong> {activeInspection.inspectionResponsible}</span>
                       <span><strong>Total de Fotos:</strong> {activeInspection.images?.length || 0}</span>
@@ -1317,7 +1226,7 @@ const BibliotecaView: React.FC = () => {
             {/* SELETOR DE LOTES POR DATA */}
             <div className="past-inspections-selector-card mb-4">
               <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                <span className="fw-bold text-uppercase small text-muted">
+                <span className="fw-bold">
                   <FaMapMarkedAlt className="me-2" style={{ color: 'var(--brand)' }} />
                   Levantamentos Fotogramétricos ({allPhotogrammetryBatches.length})
                 </span>

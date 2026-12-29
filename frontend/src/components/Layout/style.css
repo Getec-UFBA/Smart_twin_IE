@@ -80,6 +80,11 @@
 }
 
 /* CONTEÚDO E RODAPÉ */
+.site-header,
+.site-footer {
+  font-family: var(--font-brand);
+}
+
 .site-main {
   flex: 1;
   padding-top: 28px;
@@ -102,14 +107,11 @@
   padding-bottom: 18px;
 }
 
-/* TELAS DE APRESENTAÇÃO */
-.showcase {
-  font-family: 'Archivo Variable', system-ui, sans-serif;
-}
-
-.showcase .site-main {
+/* TELAS DE VISITANTE */
+.showcase .site-main.restyled {
   display: flex;
   flex-direction: column;
+  max-width: none;
   padding: 0;
 }
 
