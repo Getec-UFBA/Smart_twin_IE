@@ -1,3 +1,5 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import React, { useContext } from 'react';
 import { Container, Dropdown, Image, Badge } from 'react-bootstrap';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -9,7 +11,7 @@ import LanguageSwitcher from '../LanguageSwitcher';
 import MainNav from '../MainNav';
 import SiteFooter from '../SiteFooter';
 import './style.css';
-import logoSite from '../../assets/images/logo_site (1).png';
+import logoSite from '../../assets/images/logo_header.png';
 
 /** Estrutura de todas as páginas: cabeçalho, conteúdo e rodapé. */
 const Layout: React.FC = () => {
@@ -27,7 +29,7 @@ const Layout: React.FC = () => {
       <header className="site-header">
         <div className="site-header-inner">
           <Link to="/" className="site-brand">
-            <Image src={logoSite} alt="" width="36" height="36" />
+            <Image src={logoSite} alt="" width="72" height="40" />
             <span>SMART TWIN-IE</span>
           </Link>
 

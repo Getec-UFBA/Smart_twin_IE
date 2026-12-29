@@ -1,3 +1,5 @@
+/* © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE. */
+
 /* CABEÇALHO */
 .site-shell {
   display: flex;
@@ -30,14 +32,6 @@
   font-weight: 800;
   text-decoration: none;
   white-space: nowrap;
-}
-
-/* O logo é escuro: precisa de fundo claro para aparecer no verde */
-.site-brand img {
-  padding: 3px;
-  border-radius: var(--radius-sm);
-  background: #fff;
-  object-fit: contain;
 }
 
 .site-header-actions {
@@ -158,6 +152,23 @@
   /* Espaço para a barra de navegação fixa embaixo */
   .has-nav {
     padding-bottom: calc(60px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Celular: nome em duas linhas, para caber com idioma, tema e login */
+@media (max-width: 480px) {
+  .showcase .site-brand {
+    line-height: 1.1;
+    white-space: normal;
+  }
+
+  .showcase .site-brand img {
+    width: 40px;
+    height: auto;
+  }
+
+  .showcase .site-brand span {
+    width: 4.4em;
   }
 }
 
