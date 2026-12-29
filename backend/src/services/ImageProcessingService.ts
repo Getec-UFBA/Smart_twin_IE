@@ -1,5 +1,4 @@
 import axios from 'axios';
-import { Readable } from 'stream';
 import FormData from 'form-data';
 import sharp from 'sharp';
 import fs from 'fs/promises';
@@ -18,23 +17,7 @@ interface IProcessImageResponse {
   detections: IDetection[];
 }
 
-interface IGeoDetection {
-  class_name: string;
-  confidence: number;
-  pixel_box: { x1: number; y1: number; x2: number; y2: number };
-  geo_box: { lat1: number; lon1: number; lat2: number; lon2: number };
-  center: { lat: number; lon: number };
-}
-
-interface IProcessOrthoResponse {
-  filename: string;
-  detections_count: number;
-  detections: IGeoDetection[];
-  preview_base64: string;
-  annotated_ortho_url: string;
-  preview_url: string;
-}
-
+/** Cliente HTTP do serviço de IA. */
 class ImageProcessingService {
   private pythonServiceUrl: string;
 
@@ -137,7 +120,6 @@ class ImageProcessingService {
     console.log(`[ImageProcessingService] URL da IA: ${this.pythonServiceUrl.substring(0, 20)}...`);
     
     try {
-      // Verifica se o arquivo existe e o tamanho
       const stats = await fs.stat(orthoPath);
       console.log(`[ImageProcessingService] Tamanho do arquivo: ${(stats.size / (1024 * 1024)).toFixed(2)} MB`);
 
@@ -153,7 +135,7 @@ class ImageProcessingService {
         console.log(`[ImageProcessingService] Callback configurado: ${callbackUrl}`);
       }
 
-      // IMPORTANTE: Adicionada a barra '/' final para evitar Redirect 307
+      // Sem a barra no final, a IA responde com redirecionamento 307 e o envio falha
       const response = await axios.post(`${this.pythonServiceUrl}/process-ortho/`, formData, {
         headers: {
           ...formData.getHeaders(),
@@ -161,7 +143,7 @@ class ImageProcessingService {
         },
         maxContentLength: Infinity,
         maxBodyLength: Infinity,
-        timeout: 300000, // Aumentado para 5 minutos (apenas para o UPLOAD)
+        timeout: 300000, // 5 minutos, só para o envio
       });
 
       console.log(`[ImageProcessingService] Resposta da IA: ${response.status} ${JSON.stringify(response.data)}`);

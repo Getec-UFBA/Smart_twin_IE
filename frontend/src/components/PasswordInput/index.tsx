@@ -6,6 +6,7 @@ interface PasswordInputProps extends React.InputHTMLAttributes<HTMLInputElement>
   label: string;
 }
 
+/** Campo de senha com botão para mostrar ou esconder. */
 const PasswordInput: React.FC<PasswordInputProps> = ({ label, id, ...props }) => {
   const [showPassword, setShowPassword] = useState(false);
 

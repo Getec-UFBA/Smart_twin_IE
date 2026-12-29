@@ -1,13 +1,14 @@
 import { Request, Response } from 'express';
 import AuthService from '../services/AuthService';
 
+/** Validação da sessão iniciada no frontend. */
 class AuthController {
   /**
-   * O Frontend faz o login e pode opcionalmente chamar esta rota 
-   * para validar o token e pegar os dados completos do perfil do Firestore.
+   * Valida o token do Firebase e devolve o perfil completo.
+   * O login em si é feito no frontend; esta rota é opcional.
    */
   public async login(req: Request, res: Response): Promise<Response> {
-    const { token } = req.body; // O frontend envia o ID Token do Firebase
+    const { token } = req.body;
     const authService = new AuthService();
 
     try {

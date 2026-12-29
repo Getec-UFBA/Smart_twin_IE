@@ -1,15 +1,5 @@
 import { Request, Response } from 'express';
 import crypto, { randomUUID } from 'crypto';
-
-function getFileMd5(filePath: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const hash = crypto.createHash('md5');
-    const stream = fsSync.createReadStream(filePath);
-    stream.on('data', data => hash.update(data));
-    stream.on('end', () => resolve(hash.digest('hex')));
-    stream.on('error', err => reject(err));
-  });
-}
 import path from 'path';
 import fs from 'fs/promises';
 import fsSync from 'fs';
@@ -23,7 +13,18 @@ import uploadConfig from '../config/upload';
 import busboy from 'busboy';
 import { createCallbackToken } from '../config/serviceAuth';
 
-// Campos cadastrais editáveis. Inspeções e arquivos têm rotas próprias, com permissões próprias.
+/** Identifica o conteúdo do arquivo, para reconhecer fotos repetidas mesmo com outro nome. */
+function getFileMd5(filePath: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const hash = crypto.createHash('md5');
+    const stream = fsSync.createReadStream(filePath);
+    stream.on('data', data => hash.update(data));
+    stream.on('end', () => resolve(hash.digest('hex')));
+    stream.on('error', err => reject(err));
+  });
+}
+
+/** Campos cadastrais editáveis. Inspeções e arquivos têm rotas próprias, com permissões próprias. */
 const EDITABLE_PROJECT_FIELDS = [
   'name', 'address', 'type', 'responsible', 'buildingYear', 'builtArea', 'facadeTypology',
   'roofTypology', 'buildingAcronym', 'unitDirector', 'coverImageUrl', 'modules',
@@ -45,11 +46,12 @@ function parseReportInfo(input: any): IInspectionReportInfo | undefined {
   return info;
 }
 
+/** Compara com a data de hoje em Salvador/Brasília, no formato AAAA-MM-DD. */
 function isFutureDate(dateStr: string): boolean {
   try {
     const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
     return dateStr > todayStr;
-  } catch (error) {
+  } catch {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const [year, month, day] = dateStr.split('-').map(Number);
@@ -58,7 +60,6 @@ function isFutureDate(dateStr: string): boolean {
   }
 }
 
-// Interfaces for the review flow
 interface IPendingReviewImage {
   imageId: string;
   originalFileName: string;
@@ -70,6 +71,7 @@ interface IReviewData {
   images: IPendingReviewImage[];
 }
 
+/** Projetos, inspeções, envio para a IA, manutenção, laudo e arquivos da Biblioteca. */
 class ProjectController {
   public async index(req: AuthRequest, res: Response): Promise<Response> {
     const projectRepository = new ProjectRepository();
@@ -117,7 +119,6 @@ class ProjectController {
 
     bb.on('finish', async () => {
       try {
-        // Aguarda todos os arquivos terminarem de ser gravados no disco
         await Promise.all(filePromises);
 
         const { projectId, inspectionId } = fields;
@@ -170,12 +171,11 @@ class ProjectController {
         let processedCount = 0;
         const seenHashes = new Set<string>((inspection?.images || []).map((img: IImage) => img.hash));
 
-        // Processa as imagens SEQUENCIALMENTE para não sobrecarregar a IA (Evita 503/502)
+        // Uma imagem por vez: em paralelo, a IA fica sobrecarregada e responde 502 ou 503
         for (const file of files) {
           try {
             console.log(`[ProjectController] Processando arquivo: ${file.originalname}`);
 
-            // Detecta duplicatas
             // Compara o conteúdo do arquivo original: drones repetem nomes (DJI_0001.JPG) entre voos
             const fileHash = await getFileMd5(file.path);
             if (isDirectSave) {
@@ -322,21 +322,20 @@ class ProjectController {
             return;
           }
 
-          // RESPOSTA IMEDIATA: Libera o frontend agora!
+          // Responde já: a análise pode levar vários minutos
           if (!res.headersSent) {
             res.status(202).json({
               message: 'Upload concluído com sucesso! O processamento foi iniciado em segundo plano pela IA. Você pode continuar usando o sistema normalmente.',
             });
           }
 
-          // TRABALHO EM SEGUNDO PLANO (Não trava mais o navegador)
           const imageProcessingService = new ImageProcessingService();
           const host = req.get('host');
           const protocol = host?.includes('localhost') ? req.protocol : 'https';
           const hasApiPrefix = req.originalUrl.startsWith('/api/');
           const callbackUrl = `${protocol}://${host}${hasApiPrefix ? '/api' : ''}/projects/ortho-callback`;
 
-          // Dispara para a IA sem dar 'await' no ciclo de resposta do Express
+          // Sem await: o resultado chega depois, por handleOrthoCallback
           imageProcessingService.processOrtho(uploadedFile.path, projectId, inspectionId, callbackUrl, createCallbackToken(projectId, inspectionId))
             .then(() => {
               console.log(`[ProjectController] IA confirmou recebimento do projeto ${projectId}`);
@@ -378,7 +377,7 @@ class ProjectController {
       const projectService = new ProjectService();
       await projectService.updateInspectionOrthoStatus(projectId, inspectionId, status);
       return res.status(200).json({ message: 'Status atualizado.' });
-    } catch (error) {
+    } catch {
       return res.status(500).json({ error: 'Falha ao atualizar status.' });
     }
   }
@@ -391,18 +390,16 @@ class ProjectController {
     try {
       const imageProcessingService = new ImageProcessingService();
       const projectService = new ProjectService();
-      // @ts-ignore
       const bucket = projectService.bucket;
 
       const requestUuid = randomUUID();
 
-      // Download e Upload do Ortomosaico Anotado
+      // Os arquivos ficam só por um tempo no serviço de IA: copia para o Storage
       const annotatedBuffer = await imageProcessingService.downloadFile(annotated_ortho_url);
       const finalOrthoName = `${requestUuid}_annotated${path.extname(filename)}`;
       const orthoStoragePath = `projects/${projectId}/inspections/${inspectionId}/ortho/${finalOrthoName}`;
       await bucket.file(orthoStoragePath).save(annotatedBuffer, { metadata: { contentType: 'image/tiff' }, public: true });
 
-      // Download e Upload do Preview
       const previewBuffer = await imageProcessingService.downloadFile(preview_url);
       const finalPreviewName = `${requestUuid}_preview.jpg`;
       const previewStoragePath = `projects/${projectId}/inspections/${inspectionId}/ortho/${finalPreviewName}`;
@@ -469,7 +466,7 @@ class ProjectController {
     try {
       await fs.access(imagePath);
       res.sendFile(imagePath);
-    } catch (error) {
+    } catch {
       res.status(404).json({ error: 'Imagem não encontrada na revisão.' });
     }
   }
@@ -869,7 +866,7 @@ class ProjectController {
     }
   }
 
-  // --- BIBLIOTECA: CAD CONTROLLER ---
+  // Biblioteca: arquivos CAD
   public async addCadFile(req: AuthRequest, res: Response): Promise<Response> {
     const { projectId } = req.params;
     const { file } = req.body;
@@ -896,7 +893,7 @@ class ProjectController {
     }
   }
 
-  // --- BIBLIOTECA: BIM CONTROLLER ---
+  // Biblioteca: modelos BIM
   public async addBimFile(req: AuthRequest, res: Response): Promise<Response> {
     const { projectId } = req.params;
     const { file } = req.body;
@@ -923,7 +920,7 @@ class ProjectController {
     }
   }
 
-  // --- BIBLIOTECA: DOCUMENTOS EXTRA CONTROLLER ---
+  // Biblioteca: documentos extras
   public async addExtraFile(req: AuthRequest, res: Response): Promise<Response> {
     const { projectId } = req.params;
     const { file } = req.body;
@@ -950,7 +947,7 @@ class ProjectController {
     }
   }
 
-  // --- BIBLIOTECA: PRODUTOS FOTOGRAMÉTRICOS CONTROLLER ---
+  // Biblioteca: levantamentos fotogramétricos
   public async createPhotogrammetryBatch(req: AuthRequest, res: Response): Promise<Response> {
     const { projectId } = req.params;
     const { batch } = req.body;

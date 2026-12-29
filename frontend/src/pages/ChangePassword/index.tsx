@@ -6,6 +6,7 @@ import AuthShell from '../../components/AuthShell';
 import PasswordInput from '../../components/PasswordInput';
 import { FaExclamationCircle, FaCheckCircle } from 'react-icons/fa';
 
+/** Troca de senha de quem está logado. */
 const ChangePassword: React.FC = () => {
   const { t } = useTranslation();
   const [oldPassword, setOldPassword] = useState('');

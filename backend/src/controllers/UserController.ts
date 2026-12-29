@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import UserService from '../services/UserService';
 import { AuthRequest } from '../middlewares/auth';
 
+/** Cadastro, listagem e papéis dos usuários. */
 class UserController {
   public async create(req: AuthRequest, res: Response): Promise<Response> {
     const { name, company } = req.body;
@@ -27,7 +28,7 @@ class UserController {
     }
   }
 
-  // Listar todos os usuários da plataforma (todos podem ver o perfil de todos)
+  /** Lista todos os usuários. Qualquer membro pode ver o perfil dos demais. */
   public async index(req: Request, res: Response): Promise<Response> {
     const userService = new UserService();
     try {
@@ -38,7 +39,7 @@ class UserController {
     }
   }
 
-  // Visualizar perfil detalhado de um usuário
+  /** Perfil de um usuário. */
   public async show(req: Request, res: Response): Promise<Response> {
     const { id } = req.params;
     const userService = new UserService();
@@ -53,7 +54,7 @@ class UserController {
     }
   }
 
-  // Método para o Admin autorizar um novo e-mail
+  /** Reserva um papel para um e-mail. Só administradores. */
   public async authorize(req: AuthRequest, res: Response): Promise<Response> {
     const { email, role } = req.body;
     if (typeof email !== 'string' || !email.trim() || (role !== undefined && role !== 'admin' && role !== 'user')) {
@@ -69,7 +70,7 @@ class UserController {
     }
   }
 
-  // Promove ou rebaixa um usuário já cadastrado
+  /** Promove ou rebaixa um usuário já cadastrado. Só administradores. */
   public async updateRole(req: AuthRequest, res: Response): Promise<Response> {
     const { id } = req.params;
     const { role } = req.body || {};

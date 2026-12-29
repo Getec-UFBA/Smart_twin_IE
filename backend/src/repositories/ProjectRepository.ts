@@ -1,6 +1,7 @@
 import { db } from '../config/firebase';
 import { IProject } from '../models/IProject';
 
+/** Acesso à coleção `projects`. */
 class ProjectRepository {
   private get collection() {
     if (!db) {

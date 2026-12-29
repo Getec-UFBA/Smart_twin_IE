@@ -4,8 +4,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 # Evita o carregamento real de pesos do modelo durante os testes
-with patch('ultralytics.YOLO'), patch('ortho_processor.OrthoProcessor'):
+with patch("ultralytics.YOLO"), patch("ortho_processor.OrthoProcessor"):
     from fastapi.testclient import TestClient
+
     import main
 
 ROUTES = [

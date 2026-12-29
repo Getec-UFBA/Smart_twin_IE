@@ -7,11 +7,12 @@ interface ProtectedRouteProps {
   roles?: Array<'admin' | 'user'>;
 }
 
+/** Só deixa passar quem entrou na conta; os demais vão para o login. */
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, roles }) => {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return <div>Carregando...</div>; // Ou um spinner de carregamento
+    return <div>Carregando...</div>;
   }
 
   if (!user) {

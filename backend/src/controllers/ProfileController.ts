@@ -1,11 +1,12 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import UpdateProfileService from '../services/UpdateProfileService';
 import UpdateAvatarService from '../services/UpdateAvatarService';
 import UserRepository from '../repositories/UserRepository';
 import { AuthRequest } from '../middlewares/auth'; 
 
+/** Perfil de quem está logado. */
 class ProfileController {
-  // GET /profile/me
+  /** GET /profile/me */
   public async show(req: AuthRequest, res: Response): Promise<Response> {
     const userId = req.userId;
     const userRepository = new UserRepository();
@@ -24,7 +25,7 @@ class ProfileController {
     return res.json(userWithoutSensitiveData);
   }
 
-  // PUT /profile/me
+  /** PUT /profile/me */
   public async update(req: AuthRequest, res: Response): Promise<Response> {
     const userId = req.userId;
     const { name, company, bio } = req.body;
@@ -44,7 +45,7 @@ class ProfileController {
     }
   }
 
-  // PATCH /profile/avatar
+  /** PATCH /profile/avatar */
   public async updateAvatar(req: AuthRequest, res: Response): Promise<Response> {
     const userId = req.userId;
     const { avatarUrl } = req.body;

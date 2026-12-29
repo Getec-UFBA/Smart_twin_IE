@@ -31,8 +31,11 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Run Typecheck
-        run: npm run test # tsc --noEmit && vitest run
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run Typecheck & Unit Tests
+        run: npm test
 
       - name: Build Backend Artifacts
         run: npm run build
@@ -94,6 +97,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Run Ruff
+        run: ruff check . && ruff format --check .
 
       - name: Run AI Unit Tests
         run: pytest -v

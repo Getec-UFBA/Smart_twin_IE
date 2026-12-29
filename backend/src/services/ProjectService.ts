@@ -13,9 +13,10 @@ interface ICreateRequest {
   responsible: string;
   modules?: any;
   oaeData?: any;
-  coverImageUrl?: string; // URL já vinda do Firebase Storage (Frontend)
-  bimModelUrl?: string;   // URL já vinda do Firebase Storage (Frontend)
-  oaeBimModelUrls?: string[]; // Lista de URLs vindas do Frontend
+  // O frontend envia os arquivos direto ao Storage; aqui chegam só os links
+  coverImageUrl?: string;
+  bimModelUrl?: string;
+  oaeBimModelUrls?: string[];
   buildingYear?: string;
   builtArea?: string;
   facadeTypology?: string;
@@ -53,12 +54,14 @@ export interface ISaveReviewedImageRequest {
   base64Data: string;
   detections: IDetection[];
   originalFileName: string;
-  originalHash: string; // MD5 do arquivo enviado, antes das marcações da IA
+  /** MD5 do arquivo enviado, antes das marcações da IA. */
+  originalHash: string;
 }
 
+/** Regras de projetos, inspeções e Biblioteca, incluindo os arquivos no Storage. */
 class ProjectService {
   private projectRepository = new ProjectRepository();
-  private bucket = storage.bucket();
+  public readonly bucket = storage.bucket();
 
   public async create({ 
     userId, 
@@ -220,7 +223,7 @@ class ProjectService {
   }
 
   public async addImagesToInspection({ projectId, inspectionId, images }: { projectId: string; inspectionId: string; images: IImage[] }): Promise<IProject> {
-    // Garante que todas as detecções tenham ID e status inicial
+    // A manutenção localiza cada anomalia pelo ID
     const imagesWithIds = images.map(img => ({
       ...img,
       detections: img.detections?.map(det => ({
@@ -237,7 +240,7 @@ class ProjectService {
   }
 
   public async addOrthoResultsToInspection({ projectId, inspectionId, orthoResults }: { projectId: string; inspectionId: string; orthoResults: IOrthoResult[] }): Promise<IProject> {
-    // Garante que todas as detecções tenham ID e status inicial
+    // A manutenção localiza cada anomalia pelo ID
     const orthoWithIds = orthoResults.map(ortho => ({
       ...ortho,
       detections: ortho.detections.map(det => ({
@@ -376,14 +379,14 @@ class ProjectService {
   }
 
   public async delete({ projectId, userRole: _userRole }: { projectId: string; userRole?: 'admin' | 'user' }): Promise<void> {
-    // A permissão (somente admin) é verificada na rota
+    // A permissão (só administradores) é verificada na rota
     const project = await this.projectRepository.findById(projectId);
 
     if (!project) {
       throw new Error('Projeto não encontrado.');
     }
 
-    // No Firebase Storage, podemos excluir uma "pasta" deletando todos os arquivos com o prefixo
+    // O Storage não tem pastas: apaga tudo que começa com o caminho do projeto
     await this.bucket.deleteFiles({
       prefix: `projects/${projectId}/`
     });
@@ -419,7 +422,6 @@ class ProjectService {
       return { inspections: inspections.filter(i => i.id !== inspectionId) };
     });
 
-    // Remove arquivos da inspeção no Storage
     await this.bucket.deleteFiles({
       prefix: `projects/${projectId}/inspections/${inspectionId}/`
     });
@@ -441,7 +443,6 @@ class ProjectService {
       };
     });
 
-    // Apaga o arquivo no Storage
     const storagePath = `projects/${projectId}/inspections/${inspectionId}/images/${imageName}`;
     await this.bucket.file(storagePath).delete().catch(() => {});
   }
@@ -459,11 +460,10 @@ class ProjectService {
       };
     });
 
-    // Apaga os arquivos físicos (GeoTIFF e Preview)
     const storagePath = `projects/${projectId}/inspections/${inspectionId}/ortho/${orthoName}`;
     await this.bucket.file(storagePath).delete().catch(() => {});
     
-    // Opcional: apagar o preview se estiver seguindo um padrão de nome
+    // A prévia tem o mesmo nome, com outro final
     const previewName = orthoName.replace('_annotated', '_preview').replace(/\..+$/, '.jpg');
     const previewPath = `projects/${projectId}/inspections/${inspectionId}/ortho/${previewName}`;
     await this.bucket.file(previewPath).delete().catch(() => {});
@@ -473,7 +473,7 @@ class ProjectService {
     await this.modifyInspection(projectId, inspectionId, inspection => ({ ...inspection, orthoStatus: status }));
   }
 
-  // --- BIBLIOTECA: PROJETOS CAD ---
+  // Biblioteca: arquivos CAD
   public async addCadFile(projectId: string, file: ILibraryFile): Promise<IProject> {
     return this.projectRepository.modify(projectId, project => ({ cadFiles: [...(project.cadFiles || []), file] }));
   }
@@ -484,7 +484,7 @@ class ProjectService {
     }));
   }
 
-  // --- BIBLIOTECA: PROJETOS BIM ---
+  // Biblioteca: modelos BIM
   public async addBimFile(projectId: string, file: ILibraryFile): Promise<IProject> {
     return this.projectRepository.modify(projectId, project => ({ bimFiles: [...(project.bimFiles || []), file] }));
   }
@@ -495,7 +495,7 @@ class ProjectService {
     }));
   }
 
-  // --- BIBLIOTECA: DOCUMENTOS EXTRA ---
+  // Biblioteca: documentos extras
   public async addExtraFile(projectId: string, file: ILibraryFile): Promise<IProject> {
     return this.projectRepository.modify(projectId, project => ({ extraFiles: [...(project.extraFiles || []), file] }));
   }
@@ -506,7 +506,7 @@ class ProjectService {
     }));
   }
 
-  // --- BIBLIOTECA: PRODUTOS FOTOGRAMÉTRICOS (SEPARADOS POR DATA) ---
+  // Biblioteca: levantamentos fotogramétricos, em lotes por data
   public async createPhotogrammetryBatch(projectId: string, batch: IPhotogrammetryBatch): Promise<IProject> {
     return this.modifyBatches(projectId, batches => [...batches, batch]);
   }

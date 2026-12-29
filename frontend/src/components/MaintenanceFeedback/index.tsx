@@ -24,6 +24,7 @@ interface GroupedDetection {
   count: number;
 }
 
+/** Janela de manutenção: anomalias da inspeção por tipo e registro dos reparos. */
 const MaintenanceFeedback: React.FC<MaintenanceFeedbackProps> = ({ 
   show, 
   onHide, 
@@ -41,7 +42,7 @@ const MaintenanceFeedback: React.FC<MaintenanceFeedbackProps> = ({
     maintenanceNotes: ''
   });
 
-  // Agrupamento por Classe (Deduplicação Gerencial)
+  // Uma linha por tipo de anomalia, com o total de ocorrências
   const groupedMap = new Map<string, GroupedDetection>();
   
   const processDetection = (det: IDetection | IGeoDetection) => {
@@ -51,7 +52,7 @@ const MaintenanceFeedback: React.FC<MaintenanceFeedbackProps> = ({
     if (existing) {
       existing.detectionIds.push(det.id);
       existing.count += 1;
-      // Se houver conflito de status, prevalece o pendente para segurança gerencial
+      // Basta uma ocorrência pendente para o tipo continuar pendente
       if (det.status === 'pending') existing.status = 'pending';
     } else {
       groupedMap.set(className, {
@@ -218,7 +219,7 @@ const MaintenanceFeedback: React.FC<MaintenanceFeedbackProps> = ({
         </Modal.Body>
       </Modal>
 
-      {/* MODAL PROFISSIONAL DE RESOLUÇÃO */}
+      {/* Janela de resolução */}
       <Modal show={!!showResolveModal} onHide={() => setShowResolveModal(null)} centered className="resolve-details-modal">
         <Modal.Header closeButton className="border-0 pb-0">
           <Modal.Title className="h6 fw-bold">{t('maintenance_feedback.modal_resolve_title', 'Registrar Correção em Massa')}</Modal.Title>

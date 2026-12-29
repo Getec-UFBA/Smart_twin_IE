@@ -12,6 +12,7 @@ import roof from '../../assets/images/ortho/roof.webp';
 import slab from '../../assets/images/ortho/slab.webp';
 import './userHome.css';
 
+/** Início de quem entrou: pendências, áreas do site e inspeções. */
 const UserHome: React.FC<{ name?: string }> = ({ name }) => {
   const { t } = useTranslation();
   const [projects, setProjects] = useState<IProject[] | null>(null);

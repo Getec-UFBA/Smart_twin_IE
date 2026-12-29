@@ -6,7 +6,7 @@ import fs from 'fs';
 import os from 'os';
 import { pathToFileURL } from 'url';
 import { aiServiceHeaders } from '../config/serviceAuth';
-import { IProject, IInspection, IDetection, IImage, IOrthoResult, IGeoDetection } from '../models/IProject';
+import { IProject, IInspection } from '../models/IProject';
 
 interface ClassInfo {
   code: string;
@@ -66,6 +66,7 @@ function field(value: unknown, suffix = ''): string {
   return text ? escapeHtml(text) + suffix : 'Não informado';
 }
 
+/** Monta o laudo em HTML e o converte em PDF. */
 class ReportService {
   private projectRepository: ProjectRepository;
   private pythonServiceUrl: string;
@@ -85,7 +86,7 @@ class ReportService {
 
     const htmlContent = this.generateHtmlReport(project, inspectionId);
 
-    // 1. Tentar gerar via microserviço de IA (Cloud Run / Docker com Chromium)
+    // O serviço de IA já tem o Chromium instalado
     if (this.pythonServiceUrl) {
       try {
         console.log(`[ReportService] Solicitando PDF para o AI Service em ${this.pythonServiceUrl}/generate-pdf...`);
@@ -108,21 +109,20 @@ class ReportService {
       }
     }
     
-    // 2. Fallback: Puppeteer local (caso o AI Service esteja temporariamente inacessível)
+    // Se a IA estiver fora do ar, gera aqui mesmo com o Puppeteer
     const tempDir = os.tmpdir();
     const tempFilePath = path.join(tempDir, `report_${projectId}_${Date.now()}.html`);
     fs.writeFileSync(tempFilePath, htmlContent);
 
     console.log(`[ReportService] Fallback: HTML salvo em ${tempFilePath}, iniciando Puppeteer local...`);
 
-    // Detectar executável do Chrome/Chromium no sistema se não especificado
     const executablePath = process.env.PUPPETEER_EXECUTABLE_PATH ||
       (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' :
       (fs.existsSync('/usr/bin/google-chrome-stable') ? '/usr/bin/google-chrome-stable' :
       (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' :
       (fs.existsSync('/usr/bin/chromium-browser') ? '/usr/bin/chromium-browser' : undefined))));
 
-    // Configurações otimizadas para ambientes Serverless / Containers
+    // Opções exigidas para rodar em contêiner
     const browser = await puppeteer.launch({
       headless: true,
       ...(executablePath ? { executablePath } : {}),
@@ -141,7 +141,7 @@ class ReportService {
       const page = await browser.newPage();
       console.log('[ReportService] Nova página criada.');
       
-      // Aumentamos os timeouts para evitar erros de rede em PDFs pesados
+      // Laudos com muitas fotos demoram a carregar
       await page.setDefaultNavigationTimeout(240000);
       await page.setDefaultTimeout(240000);
 
@@ -154,7 +154,7 @@ class ReportService {
       });
 
       console.log('[ReportService] Aguardando renderComplete do JS cliente...');
-      await page.waitForFunction('window.renderComplete === true', { timeout: 15000 }).catch(err => {
+      await page.waitForFunction('window.renderComplete === true', { timeout: 15000 }).catch(() => {
         console.warn('[ReportService] Timeout esperando renderComplete, prosseguindo mesmo assim.');
       });
 
@@ -189,7 +189,9 @@ class ReportService {
       if (fs.existsSync(tempFilePath)) {
         try {
           fs.unlinkSync(tempFilePath);
-        } catch (err) {}
+        } catch {
+          // Sobra só um arquivo temporário: não impede a entrega do PDF
+        }
       }
     }
   }
@@ -205,8 +207,6 @@ class ReportService {
 
     const inspectionsToReport = targetInspection ? [targetInspection] : (project.inspections || []);
 
-    // 1. Contabilizar patologias
-    let totalDefects = 0;
     const defectsByClass: { [key: string]: number } = {};
 
     inspectionsToReport.forEach(inspection => {
@@ -215,13 +215,12 @@ class ReportService {
         if (typeof detections === 'string') {
           try {
             detections = JSON.parse(detections);
-          } catch (error) {
+          } catch {
             detections = [];
           }
         }
 
         if (detections && Array.isArray(detections)) {
-          totalDefects += detections.length;
           detections.forEach(detection => {
             defectsByClass[detection.class_name] = (defectsByClass[detection.class_name] || 0) + 1;
           });
@@ -231,7 +230,6 @@ class ReportService {
       if (inspection.orthoResults) {
         inspection.orthoResults.forEach(ortho => {
           if (ortho.detections) {
-            totalDefects += ortho.detections.length;
             ortho.detections.forEach(det => {
               defectsByClass[det.class_name] = (defectsByClass[det.class_name] || 0) + 1;
             });
@@ -240,14 +238,13 @@ class ReportService {
       }
     });
 
-    // 2. Gráfico em HTML/CSS Puro (Barra Horizontal)
     let defectsChartHtml = '';
     if (Object.keys(defectsByClass).length > 0) {
       const maxCount = Math.max(...Object.values(defectsByClass), 1);
       
       const barsHtml = Object.entries(defectsByClass).map(([className, count]) => {
         const info = getClassInfo(className);
-        const pct = Math.max((count / maxCount) * 80, 4); // escala max 80%
+        const pct = Math.max((count / maxCount) * 80, 4); // Até 80%, para caber o número ao lado
         return `
           <div class="chart-row">
             <div class="chart-label">${escapeHtml(info.label)}</div>
@@ -276,7 +273,6 @@ class ReportService {
       defectsChartHtml = '<p style="color: #7f8c8d; font-style: italic;">Nenhum defeito classificado encontrado.</p>';
     }
 
-    // Formatação de data em português
     const formatDatePt = (dateStr?: string) => {
       if (!dateStr) return '';
       try {
@@ -291,7 +287,9 @@ class ReportService {
           ];
           return `${parseInt(day, 10)} de ${months[monthNum]} de ${year}`;
         }
-      } catch (e) {}
+      } catch {
+        // Data fora do padrão: mostra como foi escrita
+      }
       return dateStr;
     };
 
@@ -305,11 +303,10 @@ class ReportService {
                     inspectionsToReport.some(ins => ins.inspectionType?.toLowerCase().includes('fachada'));
     const reportTitle = isFacade ? 'RELATÓRIO PARCIAL DE INSPEÇÃO DE FACHADAS' : 'RELATÓRIO DE INSPEÇÃO DE TELHADOS E COBERTURA';
 
-    // 3. Montagem das páginas detalhadas de imagens/ortomosaicos (Página 2 em diante)
+    // Da página 2 em diante: uma página por ortomosaico ou foto
     let detailPagesHtml = '';
 
     inspectionsToReport.forEach(inspection => {
-      // Ortomosaicos
       if (inspection.orthoResults && inspection.orthoResults.length > 0) {
         inspection.orthoResults.forEach(ortho => {
           const orthoImgSrc = ortho.previewUrl || '';
@@ -408,7 +405,6 @@ class ReportService {
         });
       }
 
-      // Imagens comuns
       if (inspection.images && inspection.images.length > 0) {
         inspection.images.forEach(image => {
           const imgSrc = image.url || '';
@@ -418,7 +414,7 @@ class ReportService {
           if (typeof detections === 'string') {
             try {
               detections = JSON.parse(detections);
-            } catch (error) {
+            } catch {
               detections = [];
             }
           }

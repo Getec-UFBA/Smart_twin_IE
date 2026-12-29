@@ -7,6 +7,7 @@ import PasswordInput from '../../components/PasswordInput';
 import { FaEnvelope, FaExclamationCircle } from 'react-icons/fa';
 import roof from '../../assets/images/ortho/roof.webp';
 
+/** Entrada na conta. */
 const Login: React.FC = () => {
   const { t } = useTranslation();
   const [email, setEmail] = useState('');

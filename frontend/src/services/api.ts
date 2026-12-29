@@ -1,11 +1,10 @@
 import axios from 'axios';
 import { auth } from '../config/firebase';
 
-// Detecta se estamos rodando localmente (Vite dev server) ou em produção
 const isDevelopment = import.meta.env.MODE === 'development';
 
-// No Firebase, as requisições para /api são redirecionadas para as Functions.
-// Localmente, apontamos direto para a porta 3001 do backend standalone.
+// Em produção, o Firebase Hosting encaminha /api para as Functions.
+// Localmente, o backend responde na porta 3001.
 const API_URL = isDevelopment ? 'http://localhost:3001/api' : '/api';
 
 const api = axios.create({

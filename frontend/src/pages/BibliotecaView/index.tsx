@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useCallback, useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Container, Button, Modal, Form, Badge, ProgressBar, Row, Col } from 'react-bootstrap';
@@ -54,6 +54,7 @@ const OriginTag: React.FC<{ isPast?: boolean }> = ({ isPast }) => {
 
 type ActiveTabType = 'inspections' | 'cad' | 'bim' | 'photogrammetry' | 'extra';
 
+/** Arquivos de uma edificação: inspeções, CAD, BIM, fotogrametria e documentos. */
 const BibliotecaView: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation();
@@ -65,10 +66,10 @@ const BibliotecaView: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<ActiveTabType>('inspections');
 
-  // --- EDIÇÃO DA EDIFICAÇÃO (PROJETO) ---
+  // Edição da edificação
   const [showEditProjectModal, setShowEditProjectModal] = useState(false);
 
-  // --- PILAR 1: INSPEÇÕES (SEPARADAS POR DATA) ---
+  // Inspeções, por data
   const [activeInspection, setActiveInspection] = useState<IInspection | null>(null);
   const [showCreateInspModal, setShowCreateInspModal] = useState(false);
   const [newInspObjective, setNewInspObjective] = useState('');
@@ -98,27 +99,27 @@ const BibliotecaView: React.FC = () => {
   const [imageToDelete, setImageToDelete] = useState<IImage | null>(null);
   const [inspectionToDelete, setInspectionToDelete] = useState<IInspection | null>(null);
 
-  // --- PILAR 2: PROJETOS CAD ---
+  // Arquivos CAD
   const cadInputRef = useRef<HTMLInputElement>(null);
   const [showCadModal, setShowCadModal] = useState(false);
   const [cadCategory, setCadCategory] = useState('Arquitetura');
   const [uploadingCad, setUploadingCad] = useState(false);
   const [cadToDelete, setCadToDelete] = useState<ILibraryFile | null>(null);
 
-  // --- PILAR 3: PROJETOS BIM ---
+  // Modelos BIM
   const bimInputRef = useRef<HTMLInputElement>(null);
   const [showBimModal, setShowBimModal] = useState(false);
   const [uploadingBim, setUploadingBim] = useState(false);
   const [bimToDelete, setBimToDelete] = useState<ILibraryFile | null>(null);
 
-  // --- PILAR 5: DOCUMENTOS EXTRA ---
+  // Documentos extras
   const extraInputRef = useRef<HTMLInputElement>(null);
   const [showExtraModal, setShowExtraModal] = useState(false);
   const [extraCategory, setExtraCategory] = useState('Geral');
   const [uploadingExtra, setUploadingExtra] = useState(false);
   const [extraToDelete, setExtraToDelete] = useState<ILibraryFile | null>(null);
 
-  // --- PILAR 4: PRODUTOS FOTOGRAMÉTRICOS (SEPARADOS POR DATA) ---
+  // Levantamentos fotogramétricos, em lotes por data
   const [activeBatch, setActiveBatch] = useState<IPhotogrammetryBatch | null>(null);
   const [showCreateBatchModal, setShowCreateBatchModal] = useState(false);
   const [batchTitle, setBatchTitle] = useState('');
@@ -139,14 +140,14 @@ const BibliotecaView: React.FC = () => {
   const [editBatchDescription, setEditBatchDescription] = useState('');
   const [savingBatch, setSavingBatch] = useState(false);
 
-  const fetchProject = async () => {
+  const fetchProject = useCallback(async () => {
     if (!id) return;
     try {
       const response = await api.get(`/projects/${id}`);
       const data: IProject = response.data;
       setProject(data);
 
-      // Sincroniza inspeção ativa com TODAS as inspeções do projeto
+      // Mantém aberta a mesma inspeção, com os dados novos
       const allInspList = data.inspections || [];
       if (allInspList.length > 0) {
         setActiveInspection(prev => {
@@ -160,7 +161,7 @@ const BibliotecaView: React.FC = () => {
         setActiveInspection(null);
       }
 
-      // Sincroniza lote fotogramétrico ativo (manuais + ortomosaicos de inspeções)
+      // Mantém aberto o mesmo lote. Os ortomosaicos das inspeções também contam como lotes
       const batchList: IPhotogrammetryBatch[] = [...(data.photogrammetryProducts || [])];
       data.inspections?.forEach(insp => {
         if (insp.orthoResults && insp.orthoResults.length > 0) {
@@ -197,13 +198,13 @@ const BibliotecaView: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     fetchProject();
-  }, [id]);
+  }, [fetchProject]);
 
-  // Todas as inspeções do projeto ordenadas pela data (mais recentes primeiro)
+  // Mais recentes primeiro
   const inspectionsList = useMemo(() => {
     const list = project?.inspections || [];
     return [...list].sort((a, b) => {
@@ -213,7 +214,7 @@ const BibliotecaView: React.FC = () => {
     });
   }, [project]);
 
-  // Modelos BIM incluindo o modelo principal do projeto
+  // Inclui o modelo principal do projeto
   const allBimFiles = useMemo(() => {
     const files = [...(project?.bimFiles || [])];
     if (project?.bimModelUrl && !files.some(f => f.url === project.bimModelUrl)) {
@@ -228,7 +229,7 @@ const BibliotecaView: React.FC = () => {
     return files;
   }, [project]);
 
-  // Produtos fotogramétricos unindo lotes manuais e ortomosaicos de inspeções
+  // Lotes criados à mão mais os ortomosaicos das inspeções
   const allPhotogrammetryBatches = useMemo(() => {
     const manualBatches = project?.photogrammetryProducts || [];
     const orthoBatches: IPhotogrammetryBatch[] = [];
@@ -272,9 +273,7 @@ const BibliotecaView: React.FC = () => {
     document.body.removeChild(link);
   };
 
-  // ==========================================
-  // HANDLERS: PILAR 1 - INSPEÇÕES PASSADAS
-  // ==========================================
+  // Ações: inspeções
   const handleCreateInspection = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!project) return;
@@ -368,7 +367,7 @@ const BibliotecaView: React.FC = () => {
       setImageToDelete(null);
       if (lightboxIndex !== null) setLightboxIndex(null);
       await fetchProject();
-    } catch (err) {
+    } catch {
       alert('Erro ao excluir foto.');
     }
   };
@@ -379,7 +378,7 @@ const BibliotecaView: React.FC = () => {
       await api.delete(`/projects/${project.id}/inspections/${inspectionToDelete.id}`);
       setInspectionToDelete(null);
       await fetchProject();
-    } catch (err) {
+    } catch {
       alert('Erro ao excluir inspeção.');
     }
   };
@@ -429,9 +428,7 @@ const BibliotecaView: React.FC = () => {
     );
   }, [activeInspection, searchPhotoTerm]);
 
-  // ==========================================
-  // HANDLERS: PILAR 2 - PROJETOS CAD
-  // ==========================================
+  // Ações: arquivos CAD
   const handleCadUpload = async (files: FileList | null) => {
     if (!files || files.length === 0 || !project) return;
     setUploadingCad(true);
@@ -478,14 +475,12 @@ const BibliotecaView: React.FC = () => {
       await api.delete(`/projects/${project.id}/library/cad/${cadToDelete.id}`);
       setCadToDelete(null);
       await fetchProject();
-    } catch (err) {
+    } catch {
       alert('Erro ao excluir arquivo CAD.');
     }
   };
 
-  // ==========================================
-  // HANDLERS: PILAR 3 - PROJETOS BIM
-  // ==========================================
+  // Ações: modelos BIM
   const handleBimUpload = async (files: FileList | null) => {
     if (!files || files.length === 0 || !project) return;
     setUploadingBim(true);
@@ -531,14 +526,12 @@ const BibliotecaView: React.FC = () => {
       await api.delete(`/projects/${project.id}/library/bim/${bimToDelete.id}`);
       setBimToDelete(null);
       await fetchProject();
-    } catch (err) {
+    } catch {
       alert('Erro ao excluir modelo BIM.');
     }
   };
 
-  // ==========================================
-  // HANDLERS: PILAR 5 - DOCUMENTOS EXTRA
-  // ==========================================
+  // Ações: documentos extras
   const handleExtraUpload = async (files: FileList | null) => {
     if (!files || files.length === 0 || !project) return;
     setUploadingExtra(true);
@@ -585,14 +578,12 @@ const BibliotecaView: React.FC = () => {
       await api.delete(`/projects/${project.id}/library/extra/${extraToDelete.id}`);
       setExtraToDelete(null);
       await fetchProject();
-    } catch (err) {
+    } catch {
       alert('Erro ao excluir documento extra.');
     }
   };
 
-  // ==========================================
-  // HANDLERS: PILAR 4 - PRODUTOS FOTOGRAMÉTRICOS
-  // ==========================================
+  // Ações: levantamentos fotogramétricos
   const handleCreateBatch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!project) return;
@@ -614,7 +605,7 @@ const BibliotecaView: React.FC = () => {
       setBatchDescription('');
       await fetchProject();
       setActiveBatch(newBatch);
-    } catch (err) {
+    } catch {
       alert('Erro ao criar lote fotogramétrico.');
     } finally {
       setCreatingBatch(false);
@@ -675,7 +666,7 @@ const BibliotecaView: React.FC = () => {
       await api.delete(`/projects/${project.id}/library/photogrammetry/${batchToDelete.id}`);
       setBatchToDelete(null);
       await fetchProject();
-    } catch (err) {
+    } catch {
       alert('Erro ao excluir lote fotogramétrico.');
     }
   };
@@ -686,7 +677,7 @@ const BibliotecaView: React.FC = () => {
       await api.delete(`/projects/${project.id}/library/photogrammetry/${activeBatch.id}/files/${photoGramFileToDelete.id}`);
       setPhotoGramFileToDelete(null);
       await fetchProject();
-    } catch (err) {
+    } catch {
       alert('Erro ao excluir arquivo fotogramétrico.');
     }
   };
@@ -747,7 +738,7 @@ const BibliotecaView: React.FC = () => {
   return (
     <div className="biblioteca-view-container animate-fade-in">
       <Container fluid className="p-0">
-        {/* TOPO: EDIFICAÇÃO X */}
+        {/* Edificação */}
         <div className="bib-view-top-bar mb-4">
           <nav className="bib-breadcrumb" aria-label="Você está em">
             <Link to="/biblioteca">{t('sidebar.library')}</Link>
@@ -795,12 +786,10 @@ const BibliotecaView: React.FC = () => {
           ))}
         </div>
 
-        {/* ========================================================= */}
-        {/* CONTEÚDO DO PILAR 1: INSPEÇÕES SEPARADAS POR DATA         */}
-        {/* ========================================================= */}
+        {/* Aba de inspeções */}
         {activeTab === 'inspections' && (
           <div className="tab-pane-content">
-            {/* SELETOR DE INSPEÇÕES POR DATA */}
+            {/* Escolha da inspeção */}
             <div className="past-inspections-selector-card mb-4">
               <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                 <span className="fw-bold">
@@ -845,7 +834,7 @@ const BibliotecaView: React.FC = () => {
               )}
             </div>
 
-            {/* GALERIA DE FOTOS DA INSPEÇÃO SELECIONADA */}
+            {/* Fotos da inspeção aberta */}
             {activeInspection && (
               <div className="active-inspection-card">
                 <div className="inspection-header-bar">
@@ -881,7 +870,7 @@ const BibliotecaView: React.FC = () => {
                   </div>
                 </div>
 
-                {/* DROPZONE DE UPLOAD - APENAS PARA INSPEÇÕES CRIADAS NA BIBLIOTECA */}
+                {/* Envio de fotos: só nas inspeções criadas na Biblioteca */}
                 {activeInspection.isPast ? (
                   <div 
                     className={`bib-upload-dropzone ${isPhotoDragging ? 'dragging' : ''} ${uploadingPhotos ? 'uploading' : ''}`}
@@ -952,7 +941,6 @@ const BibliotecaView: React.FC = () => {
                   </div>
                 )}
 
-                {/* CONTROLES E GALERIA */}
                 {activeInspection.images && activeInspection.images.length > 0 && (
                   <div className="bib-gallery-controls mt-4 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div className="search-image-box">
@@ -1058,9 +1046,7 @@ const BibliotecaView: React.FC = () => {
           </div>
         )}
 
-        {/* ========================================================= */}
-        {/* CONTEÚDO DO PILAR 2: PROJETOS CAD                          */}
-        {/* ========================================================= */}
+        {/* Aba de arquivos CAD */}
         {activeTab === 'cad' && (
           <div className="tab-pane-content animate-fade-in">
             <div className="section-card">
@@ -1141,9 +1127,7 @@ const BibliotecaView: React.FC = () => {
           </div>
         )}
 
-        {/* ========================================================= */}
-        {/* CONTEÚDO DO PILAR 3: PROJETOS BIM                          */}
-        {/* ========================================================= */}
+        {/* Aba de modelos BIM */}
         {activeTab === 'bim' && (
           <div className="tab-pane-content animate-fade-in">
             <div className="section-card">
@@ -1218,12 +1202,10 @@ const BibliotecaView: React.FC = () => {
           </div>
         )}
 
-        {/* ========================================================= */}
-        {/* CONTEÚDO DO PILAR 4: PRODUTOS FOTOGRAMÉTRICOS (POR DATA)  */}
-        {/* ========================================================= */}
+        {/* Aba de levantamentos fotogramétricos */}
         {activeTab === 'photogrammetry' && (
           <div className="tab-pane-content animate-fade-in">
-            {/* SELETOR DE LOTES POR DATA */}
+            {/* Escolha do lote */}
             <div className="past-inspections-selector-card mb-4">
               <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                 <span className="fw-bold">
@@ -1267,7 +1249,7 @@ const BibliotecaView: React.FC = () => {
               )}
             </div>
 
-            {/* ARQUIVOS DO LOTE FOTOGRAMÉTRICO SELECIONADO */}
+            {/* Arquivos do lote aberto */}
             {activeBatch && (
               <div className="section-card">
                 <div className="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
@@ -1388,9 +1370,7 @@ const BibliotecaView: React.FC = () => {
           </div>
         )}
 
-        {/* ========================================================= */}
-        {/* CONTEÚDO DO PILAR 5: DOCUMENTOS EXTRA                     */}
-        {/* ========================================================= */}
+        {/* Aba de documentos extras */}
         {activeTab === 'extra' && (
           <div className="tab-pane-content animate-fade-in">
             <div className="section-card">
@@ -1471,11 +1451,8 @@ const BibliotecaView: React.FC = () => {
           </div>
         )}
 
-        {/* ========================================================= */}
-        {/* MODAIS DE APOIO                                            */}
-        {/* ========================================================= */}
 
-        {/* MODAL CRIAÇÃO DE INSPEÇÃO */}
+        {/* Janela de nova inspeção */}
         <Modal show={showCreateInspModal} onHide={() => setShowCreateInspModal(false)} centered size="lg">
           <Form onSubmit={handleCreateInspection}>
             <Modal.Header closeButton>
@@ -1538,7 +1515,7 @@ const BibliotecaView: React.FC = () => {
           </Form>
         </Modal>
 
-        {/* MODAL UPLOAD CAD */}
+        {/* Janela de envio de CAD */}
         <Modal show={showCadModal} onHide={() => setShowCadModal(false)} centered>
           <Modal.Header closeButton>
             <Modal.Title className="fw-bold">
@@ -1579,7 +1556,7 @@ const BibliotecaView: React.FC = () => {
           </Modal.Footer>
         </Modal>
 
-        {/* MODAL UPLOAD BIM */}
+        {/* Janela de envio de BIM */}
         <Modal show={showBimModal} onHide={() => setShowBimModal(false)} centered>
           <Modal.Header closeButton>
             <Modal.Title className="fw-bold">
@@ -1608,7 +1585,7 @@ const BibliotecaView: React.FC = () => {
           </Modal.Footer>
         </Modal>
 
-        {/* MODAL UPLOAD DOCUMENTO EXTRA */}
+        {/* Janela de envio de documento extra */}
         <Modal show={showExtraModal} onHide={() => setShowExtraModal(false)} centered>
           <Modal.Header closeButton>
             <Modal.Title className="fw-bold">
@@ -1650,7 +1627,7 @@ const BibliotecaView: React.FC = () => {
           </Modal.Footer>
         </Modal>
 
-        {/* MODAL CRIAÇÃO DE LOTE FOTOGRAMÉTRICO */}
+        {/* Janela de novo lote fotogramétrico */}
         <Modal show={showCreateBatchModal} onHide={() => setShowCreateBatchModal(false)} centered>
           <Form onSubmit={handleCreateBatch}>
             <Modal.Header closeButton>
@@ -1705,7 +1682,7 @@ const BibliotecaView: React.FC = () => {
           </Form>
         </Modal>
 
-        {/* MODAIS DE EXCLUSÃO */}
+        {/* Confirmações de exclusão */}
         <Modal show={!!imageToDelete} onHide={() => setImageToDelete(null)} centered size="sm">
           <Modal.Header closeButton><Modal.Title className="fs-6">Excluir Foto</Modal.Title></Modal.Header>
           <Modal.Body>Deseja excluir esta imagem?</Modal.Body>
@@ -1769,7 +1746,7 @@ const BibliotecaView: React.FC = () => {
           </Modal.Footer>
         </Modal>
 
-        {/* MODAL EDITAR EDIFICAÇÃO (PROJETO) */}
+        {/* Janela de edição da edificação */}
         <EditLibraryProjectModal
           show={showEditProjectModal}
           onHide={() => setShowEditProjectModal(false)}
@@ -1779,7 +1756,7 @@ const BibliotecaView: React.FC = () => {
           }}
         />
 
-        {/* MODAL EDITAR INSPEÇÃO */}
+        {/* Janela de edição da inspeção */}
         <Modal show={showEditInspModal} onHide={() => !savingInsp && setShowEditInspModal(false)} centered size="lg">
           <Form onSubmit={handleSaveInspection}>
             <Modal.Header closeButton>
@@ -1852,7 +1829,7 @@ const BibliotecaView: React.FC = () => {
           </Form>
         </Modal>
 
-        {/* MODAL EDITAR LEVANTAMENTO FOTOGRAMÉTRICO */}
+        {/* Janela de edição do lote fotogramétrico */}
         <Modal show={showEditBatchModal} onHide={() => !savingBatch && setShowEditBatchModal(false)} centered>
           <Form onSubmit={handleSaveBatch}>
             <Modal.Header closeButton>
@@ -1919,7 +1896,7 @@ const BibliotecaView: React.FC = () => {
           </Form>
         </Modal>
 
-        {/* LIGHTBOX DE FOTOS DA INSPEÇÃO */}
+        {/* Foto ampliada */}
         {lightboxIndex !== null && filteredPhotos[lightboxIndex] && (
           <div className="bib-lightbox-overlay" onClick={() => setLightboxIndex(null)}>
             <div className="bib-lightbox-container" onClick={(e) => e.stopPropagation()}>

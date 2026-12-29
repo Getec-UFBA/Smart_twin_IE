@@ -2,6 +2,7 @@ import { auth as firebaseAuth, db } from '../config/firebase';
 import { IUser } from '../models/IUser';
 import UserRepository from '../repositories/UserRepository';
 
+/** Contas e papéis, mantidos iguais no Firestore e no Firebase Auth. */
 class UserService {
   private userRepository: UserRepository;
 
@@ -46,7 +47,7 @@ class UserService {
 
     const user = await this.userRepository.saveUser(userData);
     
-    // Sincroniza Custom Claims no Firebase Auth para admin/user
+    // O papel também vai no token (custom claims)
     try {
       await firebaseAuth.setCustomUserClaims(userData.id, { role: finalRole });
     } catch (claimErr) {
@@ -99,7 +100,7 @@ class UserService {
       return userData;
     }
 
-    // Fallback: se não estiver no Firestore, tenta buscar no Firebase Auth
+    // Contas que nunca concluíram o cadastro só existem no Firebase Auth
     try {
       const authUser = await firebaseAuth.getUser(id);
       if (authUser) {
@@ -112,14 +113,14 @@ class UserService {
           createdAt: authUser.metadata.creationTime ? new Date(authUser.metadata.creationTime) : new Date(),
         };
       }
-    } catch (err) {
-      // Ignora erro se não encontrar
+    } catch {
+      // Conta inexistente: devolve null
     }
 
     return null;
   }
 
-  /** Retorna false se a conta não existir. */
+  /** Muda o papel de uma conta. Retorna false se ela não existir. */
   public async updateRole(id: string, role: 'admin' | 'user'): Promise<boolean> {
     let authUser;
     try {
@@ -141,7 +142,7 @@ class UserService {
     const cleanEmail = email.toLowerCase().trim();
     let existingUid: string | null = null;
 
-    // 1. Se o usuário já existe na coleção 'users' do Firestore, atualiza sua role imediatamente
+    // Quem já tem perfil muda de papel na hora
     const existingUser = await this.userRepository.findByEmail(cleanEmail);
     if (existingUser) {
       existingUid = existingUser.id;
@@ -149,7 +150,7 @@ class UserService {
       await this.userRepository.updateUser(existingUser);
     }
 
-    // 2. Se o usuário já está criado no Firebase Auth, garante sincronização no Firestore e nas Claims
+    // Quem só tem conta no Firebase Auth ganha o papel no Firestore e no token
     try {
       const authUser = await firebaseAuth.getUserByEmail(cleanEmail);
       if (authUser) {
@@ -161,11 +162,10 @@ class UserService {
 
         await firebaseAuth.setCustomUserClaims(authUser.uid, { role });
       }
-    } catch (authError) {
-      // Usuário ainda não registrado no Firebase Auth (normal em novos pré-cadastros)
+    } catch {
+      // Ainda sem conta: o papel fica reservado para quando ela for criada
     }
 
-    // 3. Salva / atualiza o registro na coleção authorized_emails
     await db.collection('authorized_emails').doc(cleanEmail).set({
       authorizedAt: new Date(),
       status: existingUid ? 'registered' : 'pending',

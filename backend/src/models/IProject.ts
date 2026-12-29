@@ -59,7 +59,6 @@ export interface IInspectionReportInfo {
   address?: string;
 }
 
-// Nova interface IInspection (substitui IFolder)
 export interface IInspection {
   id: string;
   inspectionType: string;

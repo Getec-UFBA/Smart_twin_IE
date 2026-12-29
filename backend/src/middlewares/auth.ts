@@ -21,21 +21,21 @@ export const authenticateToken = async (req: AuthRequest, res: Response, next: N
     req.userEmail = decodedToken.email;
     req.emailVerified = decodedToken.email_verified === true;
     
-    // 1. O Firestore é a fonte da verdade: promoções e rebaixamentos valem na hora
+    // O Firestore é a fonte da verdade: promoções e rebaixamentos valem na hora
     const userDoc = await db.collection('users').doc(decodedToken.uid).get();
     let role: 'admin' | 'user' | undefined = userDoc.exists ? userDoc.data()?.role : undefined;
 
-    // 2. Sem papel no Firestore, usa o do token (que pode estar até 1 hora desatualizado)
+    // Sem papel no Firestore, usa o do token, que pode estar até 1 hora desatualizado
     if (!role) {
       role = (decodedToken as any).role;
     }
 
-    // 3. Fallback: 'authorized_emails', só se a posse do e-mail foi comprovada
+    // Por último, o papel reservado em authorized_emails, só se a posse do e-mail foi comprovada
     if (!role && decodedToken.email && req.emailVerified) {
       const authEmailDoc = await db.collection('authorized_emails').doc(decodedToken.email.toLowerCase().trim()).get();
       if (authEmailDoc.exists) {
         role = authEmailDoc.data()?.role;
-        // Já sincroniza no documento do usuário no Firestore
+        // Grava no perfil para não depender mais da reserva
         await db.collection('users').doc(decodedToken.uid).set({
           email: decodedToken.email.toLowerCase().trim(),
           role: role || 'user',

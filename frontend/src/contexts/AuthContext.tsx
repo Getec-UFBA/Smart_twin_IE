@@ -9,7 +9,6 @@ import { auth, db } from '../config/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import api from '../services/api';
 
-// Interface completa do usuário
 interface IUser {
   id: string;
   email: string;
@@ -37,12 +36,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Monitora o estado de autenticação do Firebase
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
       setLoading(true);
       if (firebaseUser) {
         try {
-          // Força a obtenção de um token novo e válido
           const tokenResult = await firebaseUser.getIdTokenResult(true);
           const idToken = tokenResult.token;
           const claimRole = tokenResult.claims.role as 'admin' | 'user' | undefined;
@@ -50,7 +47,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           
           let loadedUser: IUser | null = null;
 
-          // 1. Tenta buscar o perfil completo via Backend API (/profile/me com Admin SDK)
           try {
             const profileRes = await api.get('/profile/me');
             if (profileRes.data && profileRes.data.role) {
@@ -60,7 +56,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             console.warn("API /profile/me indisponível no momento, usando fallback Firestore:", apiErr);
           }
 
-          // 2. Se a API não respondeu, busca diretamente no Firestore pelo SDK Web
+          // Se a API não respondeu, lê o perfil direto do Firestore
           if (!loadedUser) {
             try {
               const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
@@ -72,7 +68,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             }
           }
 
-          // 3. Aplica o usuário com a role identificada
           if (loadedUser) {
             // O papel do perfil é o mesmo que a API usa; o do token pode estar desatualizado
             loadedUser.role = loadedUser.role || claimRole || 'user';
@@ -94,7 +89,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       } else {
         setUser(null);
         setToken(null);
-        localStorage.clear(); // Limpa dados locais
+        localStorage.clear();
       }
       setLoading(false);
     });
@@ -111,7 +106,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     
     setToken(idToken);
 
-    // Imediatamente tenta carregar os dados do usuário para evitar atraso de estado na navegação
+    // Já carrega o perfil: a próxima tela depende do papel do usuário
     try {
       const profileRes = await api.get('/profile/me');
       if (profileRes.data) {
@@ -121,8 +116,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         localStorage.setItem('@gdp:user', JSON.stringify(userData));
         return;
       }
-    } catch (e) {
-      // Fallback para Firestore
+    } catch {
+      // Se a API não respondeu, lê o perfil direto do Firestore
       const userDoc = await getDoc(doc(db, 'users', userCredential.user.uid));
       if (userDoc.exists()) {
         const userData = { id: userCredential.user.uid, ...userDoc.data() } as IUser;

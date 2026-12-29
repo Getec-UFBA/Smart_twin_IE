@@ -1,6 +1,7 @@
 import { db } from '../config/firebase';
 import { IUser } from '../models/IUser';
 
+/** Acesso à coleção `users`. */
 class UserRepository {
   private collection = db.collection('users');
 
@@ -23,7 +24,7 @@ class UserRepository {
   }
 
   public async saveUser(user: IUser): Promise<IUser> {
-    // Usamos o ID do Firebase Auth (UID) como ID do documento no Firestore
+    // O documento usa como ID o UID do Firebase Auth
     const { id, ...userData } = user;
     await this.collection.doc(id).set({ id, ...userData }, { merge: true });
     return user;

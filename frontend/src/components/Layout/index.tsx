@@ -11,6 +11,7 @@ import SiteFooter from '../SiteFooter';
 import './style.css';
 import logoSite from '../../assets/images/logo_site (1).png';
 
+/** Estrutura de todas as páginas: cabeçalho, conteúdo e rodapé. */
 const Layout: React.FC = () => {
   const { user, logout } = useAuth();
   const { theme } = useContext(ThemeContext);

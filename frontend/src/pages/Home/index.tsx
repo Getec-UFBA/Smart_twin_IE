@@ -28,6 +28,7 @@ const FEATURES: Feature[] = [
   { key: 'analytics', crop: tiles, area: [215, 690, 240, 180] },
 ];
 
+/** Apresentação para visitantes; quem entrou vê o resumo dos projetos. */
 const Home: React.FC = () => {
   const { t } = useTranslation();
   const { user, loading } = useAuth();

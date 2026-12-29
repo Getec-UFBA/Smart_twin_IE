@@ -7,6 +7,7 @@ import AuthShell from '../../components/AuthShell';
 import { FaEnvelope, FaExclamationCircle } from 'react-icons/fa';
 import tiles from '../../assets/images/ortho/tiles.webp';
 
+/** Pedido do link para criar uma nova senha. */
 const ForgotPassword = () => {
   const { t } = useTranslation();
   const [email, setEmail] = useState('');

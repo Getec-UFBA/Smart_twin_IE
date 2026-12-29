@@ -9,6 +9,7 @@ import { FaUser, FaBuilding, FaCheckCircle, FaExclamationCircle } from 'react-ic
 import '../../components/AuthShell/style.css';
 import './style.css';
 
+/** Dados e foto de quem está logado. */
 const Profile: React.FC = () => {
   const { t } = useTranslation();
   const { user, updateUser } = useAuth();
@@ -37,12 +38,10 @@ const Profile: React.FC = () => {
       setLoading(true);
 
       try {
-        // 1. Upload para Firebase Storage
         const storageRef = ref(storage, `avatars/${user.id}/${file.name}`);
         const snapshot = await uploadBytes(storageRef, file);
         const downloadUrl = await getDownloadURL(snapshot.ref);
 
-        // 2. Atualiza no Backend
         const response = await api.patch(`/profile/avatar`, {
           avatarUrl: downloadUrl
         });
@@ -71,7 +70,7 @@ const Profile: React.FC = () => {
       updateUser(response.data);
       setSuccess(t('profile.success_profile'));
       setTimeout(() => setSuccess(null), 3000);
-    } catch (err) {
+    } catch {
       setError(t('profile.error_profile'));
     } finally {
       setLoading(false);

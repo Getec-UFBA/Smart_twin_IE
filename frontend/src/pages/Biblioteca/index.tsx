@@ -12,6 +12,7 @@ import EditLibraryProjectModal from '../../components/EditLibraryProjectModal';
 import BuildingPhoto from '../../components/BuildingPhoto';
 import './style.css';
 
+/** Biblioteca: edificações com arquivos guardados, sem passar pela IA. */
 const Biblioteca: React.FC = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -24,14 +25,14 @@ const Biblioteca: React.FC = () => {
   const [typeFilter, setTypeFilter] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
 
-  // Estados para edição e exclusão de projeto
+  // Edição e exclusão
   const [editingProject, setEditingProject] = useState<IProject | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState<IProject | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  // Formulário de novo projeto
+  // Formulário de nova edificação
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [type, setType] = useState('Edifício');
@@ -151,7 +152,6 @@ const Biblioteca: React.FC = () => {
     }
   };
 
-  // Filtros
   const filteredProjects = useMemo(() => {
     return projects.filter(p => {
       const matchesSearch = !searchTerm || 
@@ -163,7 +163,6 @@ const Biblioteca: React.FC = () => {
     });
   }, [projects, searchTerm, typeFilter]);
 
-  // Estatísticas da biblioteca
   const stats = useMemo(() => {
     let totalInspections = 0;
     let totalPhotos = 0;
@@ -301,7 +300,7 @@ const Biblioteca: React.FC = () => {
           </>
         )}
 
-        {/* MODAL DE CRIAÇÃO DE PROJETO */}
+        {/* Janela de nova edificação */}
         <Modal show={showCreateModal} onHide={() => setShowCreateModal(false)} centered size="lg">
           <Form onSubmit={handleCreateProject}>
             <Modal.Header closeButton>
@@ -420,7 +419,7 @@ const Biblioteca: React.FC = () => {
                 </Col>
               </Row>
 
-              {/* SEÇÃO DE SISTEMAS (FACHADA, TELHADO E COBERTURA) */}
+              {/* Sistemas: fachada e cobertura */}
               <div className="border-top pt-3 mt-2 mb-2">
                 <h6 className="fw-bold mb-3 d-flex align-items-center gap-2" style={{ color: 'var(--brand)' }}>
                   Sistemas
@@ -502,7 +501,7 @@ const Biblioteca: React.FC = () => {
                 </Row>
               </div>
 
-              {/* UPLOAD DA IMAGEM DE CAPA */}
+              {/* Foto de capa */}
               <div className="border-top pt-3 mt-2">
                 <Form.Group className="mb-3">
                   <Form.Label>Imagem de Capa <span className="text-muted fw-normal small">(opcional)</span></Form.Label>
@@ -553,7 +552,7 @@ const Biblioteca: React.FC = () => {
           </Form>
         </Modal>
 
-        {/* MODAL DE EDIÇÃO DE PROJETO */}
+        {/* Janela de edição */}
         <EditLibraryProjectModal
           show={showEditModal}
           onHide={() => {
@@ -566,7 +565,7 @@ const Biblioteca: React.FC = () => {
           }}
         />
 
-        {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO */}
+        {/* Confirmação de exclusão */}
         <Modal show={showDeleteModal} onHide={() => !deleting && setShowDeleteModal(false)} centered size="sm">
           <Modal.Header closeButton>
             <Modal.Title className="fs-6 fw-bold text-danger">Excluir Edificação</Modal.Title>

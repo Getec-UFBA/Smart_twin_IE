@@ -4,7 +4,7 @@ import AuthController from '../controllers/AuthController';
 const authRouter = asyncRouter();
 const authController = new AuthController();
 
-// No Firebase Híbrido, o login do backend serve para validar o token e retornar o perfil
+// O login é feito no frontend; aqui só se valida o token e se devolve o perfil
 authRouter.post('/login', authController.login);
 
 export default authRouter;

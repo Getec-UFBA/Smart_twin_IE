@@ -2,6 +2,7 @@ import React, { useContext } from 'react';
 import { ThemeContext } from '../../contexts/ThemeContext';
 import './style.css';
 
+/** Alterna entre tema claro e escuro. */
 const ThemeToggleSwitch: React.FC = () => {
   const { theme, toggleTheme } = useContext(ThemeContext);
 

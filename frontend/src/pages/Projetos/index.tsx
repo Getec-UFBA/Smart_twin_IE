@@ -14,6 +14,7 @@ import type { IProject } from '../../models/IProject';
 
 const MODULES = ['maintenance', 'progress', 'security'] as const;
 
+/** Projetos com IA: lista, criação e exclusão. */
 const Projetos: React.FC = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -23,7 +24,7 @@ const Projetos: React.FC = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState<IProject | null>(null);
 
-  // Estados de Filtro
+  // Filtros
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedModules, setSelectedModules] = useState({ 
     progress: false, 
@@ -31,7 +32,7 @@ const Projetos: React.FC = () => {
     maintenance: false 
   });
 
-  // Estados do formulário
+  // Formulário de novo projeto
   const [projectName, setProjectName] = useState('');
   const [address, setAddress] = useState('');
   const [type, setType] = useState('');
@@ -139,18 +140,15 @@ const Projetos: React.FC = () => {
     setError('');
 
     try {
-      const projectId = crypto.randomUUID(); // Geramos um ID temporário para o path do storage
+      const projectId = crypto.randomUUID(); // Só para o caminho no Storage: o ID definitivo vem do backend
       
-      // 1. Upload da Capa
       const coverUrl = await uploadFile(coverImage, `projects/${projectId}/cover/${coverImage.name}`);
       
-      // 2. Upload do Modelo BIM (Opcional)
       let bimUrl = '';
       if (bimModel) {
         bimUrl = await uploadFile(bimModel, `projects/${projectId}/bim/${bimModel.name}`);
       }
 
-      // 3. Salva no Backend
       const response = await api.post('/projects', {
         name: projectName,
         address,
@@ -196,7 +194,7 @@ const Projetos: React.FC = () => {
     try {
       await api.delete(`/projects/${projectToDelete.id}`);
       setAllProjects(allProjects.filter(p => p.id !== projectToDelete.id));
-    } catch (err) {
+    } catch {
       setError(t('projects.error_delete'));
     } finally {
       setShowDeleteModal(false);
@@ -285,7 +283,7 @@ const Projetos: React.FC = () => {
         </ul>
       )}
 
-      {/* MODAL CRIAR PROJETO */}
+      {/* Janela de novo projeto */}
       <Modal show={showCreateModal} onHide={() => !isUploading && setShowCreateModal(false)} size="lg" centered>
         <Modal.Header closeButton><Modal.Title>{t('projects.modal_create_title')}</Modal.Title></Modal.Header>
         <Modal.Body>
@@ -393,7 +391,7 @@ const Projetos: React.FC = () => {
         </Modal.Body>
       </Modal>
 
-      {/* MODAL EXCLUIR */}
+      {/* Confirmação de exclusão */}
       <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)} centered>
         <Modal.Header closeButton><Modal.Title>{t('projects.modal_delete_title')}</Modal.Title></Modal.Header>
         <Modal.Body>

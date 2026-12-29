@@ -4,7 +4,8 @@ export interface IUser {
   password?: string;
   role: 'admin' | 'user';
   securityQuestion?: string;
-  securityAnswer?: string; // Será armazenado com hash
+  /** Guardada com hash, nunca em texto. */
+  securityAnswer?: string;
   name?: string;
   company?: string;
   bio?: string;

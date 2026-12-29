@@ -25,7 +25,7 @@ const isInspectionFuture = (dateStr?: string) => {
   try {
     const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
     return dateStr > todayStr;
-  } catch (error) {
+  } catch {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const [year, month, day] = dateStr.split('-').map(Number);
@@ -34,6 +34,11 @@ const isInspectionFuture = (dateStr?: string) => {
   }
 };
 
+/** Índice da foto seguinte (`step` 1) ou anterior (`step` -1), dando a volta no fim da lista. */
+const stepIndex = (index: number | null, step: number, count: number) =>
+  index === null || !count ? index : (index + step + count) % count;
+
+/** Página do projeto: visão geral, inspeções, envio para a IA, manutenção e laudo. */
 const ProjectView: React.FC = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -45,7 +50,7 @@ const ProjectView: React.FC = () => {
   const [processing, setProcessing] = useState(false);
   const [processingType, setProcessingType] = useState<'images' | 'ortho'>('images');
   
-  // Controle de Progresso
+  // Processamento em andamento
   const [progress, setProgress] = useState(0);
   const [progressStatus, setProgressStatus] = useState('');
   const [processingIndex, setProcessingIndex] = useState(0);
@@ -53,7 +58,7 @@ const ProjectView: React.FC = () => {
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Controle de Visualização
+  // Inspeção e janelas abertas
   const [activeInspection, setActiveInspection] = useState<IInspection | null>(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
@@ -89,24 +94,24 @@ const ProjectView: React.FC = () => {
   const [editFormData, setEditFormData] = useState<Partial<IProject>>({});
   const [showConfirmEdit, setShowConfirmEdit] = useState(false);
   
-  // Navegação de Imagens Expandidas
+  // Foto ampliada
   const [expandedImageIndex, setExpandedImageIndex] = useState<number | null>(null);
 
-  // Zoom e Pan para Visualização de Imagem
+  // Zoom e deslocamento da foto ampliada
   const [zoomScale, setZoomScale] = useState(1);
   const [zoomPosition, setZoomPosition] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
   const zoomContainerRef = useRef<HTMLDivElement | null>(null);
 
-  // Reseta zoom ao fechar ou trocar de imagem
+  // Volta ao tamanho original ao fechar ou trocar de foto
   useEffect(() => {
     setZoomScale(1);
     setZoomPosition({ x: 0, y: 0 });
     setIsPanning(false);
   }, [expandedImageIndex]);
 
-  // Hook para capturar wheel event com passive: false (evita scroll da página ao dar zoom com mouse wheel)
+  // O onWheel do React não permite impedir a rolagem da página durante o zoom
   useEffect(() => {
     const container = zoomContainerRef.current;
     if (!container) return;
@@ -131,7 +136,7 @@ const ProjectView: React.FC = () => {
     };
   }, [expandedImageIndex]);
 
-  // Handlers para pan (arrastar a imagem)
+  // Arrastar a foto
   const handleMouseDown = (e: React.MouseEvent<HTMLImageElement>) => {
     if (zoomScale === 1) return;
     e.preventDefault();
@@ -182,31 +187,19 @@ const ProjectView: React.FC = () => {
     if (nav && item) nav.scrollLeft += item.getBoundingClientRect().left - nav.getBoundingClientRect().left - 12;
   }, [activeInspectionId]);
 
-  // Navegação por teclado
+  const imageCount = activeInspection?.images?.length ?? 0;
+
+  // Setas trocam de foto e Esc fecha
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (expandedImageIndex === null) return;
-      if (e.key === 'ArrowRight') handleNextImage();
-      if (e.key === 'ArrowLeft') handlePrevImage();
+      if (e.key === 'ArrowRight') setExpandedImageIndex(i => stepIndex(i, 1, imageCount));
+      if (e.key === 'ArrowLeft') setExpandedImageIndex(i => stepIndex(i, -1, imageCount));
       if (e.key === 'Escape') setExpandedImageIndex(null);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [expandedImageIndex, activeInspection]);
-
-  const handleNextImage = () => {
-    if (activeInspection && expandedImageIndex !== null) {
-      const nextIndex = (expandedImageIndex + 1) % activeInspection.images.length;
-      setExpandedImageIndex(nextIndex);
-    }
-  };
-
-  const handlePrevImage = () => {
-    if (activeInspection && expandedImageIndex !== null) {
-      const prevIndex = (expandedImageIndex - 1 + activeInspection.images.length) % activeInspection.images.length;
-      setExpandedImageIndex(prevIndex);
-    }
-  };
+  }, [expandedImageIndex, imageCount]);
 
   const openEditModal = () => {
     if (project) {
@@ -237,7 +230,7 @@ const ProjectView: React.FC = () => {
       setShowEditModal(false);
       setShowConfirmEdit(false);
       fetchProject();
-    } catch (err) {
+    } catch {
       alert(t('project_view.error_update'));
     }
   };
@@ -254,7 +247,7 @@ const ProjectView: React.FC = () => {
       });
       setShowCreateInspectionModal(false);
       fetchProject();
-    } catch (err) {
+    } catch {
       alert(t('project_view.error_create_insp'));
     }
   };
@@ -280,7 +273,7 @@ const ProjectView: React.FC = () => {
       await api.delete(`/projects/${project.id}/inspections/${inspectionId}`);
       if (activeInspection?.id === inspectionId) setActiveInspection(null);
       fetchProject();
-    } catch (err) {
+    } catch {
       alert(t('project_view.error_delete_insp'));
     }
   };
@@ -429,7 +422,7 @@ const ProjectView: React.FC = () => {
         setProgress(95);
         
         let attempts = 0;
-        const maxAttempts = 120; // 20 minutos
+        const maxAttempts = 120; // 10 minutos, consultando a cada 5 segundos
         
         const pollInterval = setInterval(async () => {
           attempts++;
@@ -443,7 +436,6 @@ const ProjectView: React.FC = () => {
             const updatedProject = response.data;
             const updatedInspection = updatedProject.inspections?.find((i: any) => i.id === activeInspection.id);
             
-            // ATUALIZA O STATUS DA IA NA TELA
             if (updatedInspection?.orthoStatus) {
               setProgressStatus(updatedInspection.orthoStatus);
             }
@@ -478,7 +470,7 @@ const ProjectView: React.FC = () => {
             }
             console.error('Polling error:', err);
           }
-        }, 5000); // Polling mais rápido (5s) para pegar os status da IA
+        }, 5000);
         pollIntervalRef.current = pollInterval;
       }
     } catch (err: any) {
@@ -509,7 +501,7 @@ const ProjectView: React.FC = () => {
       link.href = url;
       link.download = `relatorio-${inspectionId}.pdf`;
       link.click();
-    } catch (err) {
+    } catch {
       alert(t('project_view.error_report'));
     } finally {
       setIsGeneratingReport(false);
@@ -528,7 +520,7 @@ const ProjectView: React.FC = () => {
 
   return (
     <div className="project-view-container">
-      {/* PROJETO E LISTA DE INSPEÇÕES */}
+      {/* Projeto e lista de inspeções */}
       <aside className="project-sidebar">
         <div className="project-sidebar-inner">
           <div className="project-sidebar-head">
@@ -708,7 +700,7 @@ const ProjectView: React.FC = () => {
         )}
       </div>
 
-      {/* MODAL DE UPLOAD / PROCESSAMENTO */}
+      {/* Janela de envio e processamento */}
       <Modal 
         show={showUploadModal} 
         onHide={() => {
@@ -833,7 +825,7 @@ const ProjectView: React.FC = () => {
         </Modal.Body>
       </Modal>
 
-      {/* MODAL DE CRIAÇÃO DE INSPEÇÃO */}
+      {/* Janela de nova inspeção */}
       <Modal show={showReportInfoModal} onHide={() => setShowReportInfoModal(false)} centered size="lg">
         <Modal.Header closeButton><Modal.Title className="fw-bold">{activeInspection?.inspectionObjective}</Modal.Title></Modal.Header>
         <Modal.Body>
@@ -882,7 +874,7 @@ const ProjectView: React.FC = () => {
         </Modal.Body>
       </Modal>
 
-      {/* VISUALIZAÇÃO EXPANDIDA COM NAVEGAÇÃO */}
+      {/* Foto ampliada */}
       <Modal 
         show={expandedImageIndex !== null} 
         onHide={() => setExpandedImageIndex(null)} 
@@ -900,11 +892,10 @@ const ProjectView: React.FC = () => {
         <Modal.Body className="text-center p-0 position-relative bg-black d-flex align-items-center justify-content-center" style={{ height: '75vh' }}>
           {expandedImageIndex !== null && activeInspection && (
             <>
-              {/* Botão Anterior */}
               <button 
                 className="carousel-control-prev border-0 bg-transparent" 
                 style={{ width: '10%' }}
-                onClick={(e) => { e.stopPropagation(); handlePrevImage(); }}
+                onClick={(e) => { e.stopPropagation(); setExpandedImageIndex(i => stepIndex(i, -1, imageCount)); }}
               >
                 <FaChevronLeft size={40} className="text-white opacity-50 hover-opacity-100" />
               </button>
@@ -933,7 +924,7 @@ const ProjectView: React.FC = () => {
                 />
               </div>
 
-              {/* Controle Flutuante de Zoom */}
+              {/* Zoom */}
               <div 
                 className="position-absolute d-flex gap-2 p-2 bg-dark bg-opacity-75 rounded-pill shadow"
                 style={{ bottom: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 12 }}
@@ -982,11 +973,10 @@ const ProjectView: React.FC = () => {
                 </Button>
               </div>
 
-              {/* Botão Próximo */}
               <button 
                 className="carousel-control-next border-0 bg-transparent" 
                 style={{ width: '10%' }}
-                onClick={(e) => { e.stopPropagation(); handleNextImage(); }}
+                onClick={(e) => { e.stopPropagation(); setExpandedImageIndex(i => stepIndex(i, 1, imageCount)); }}
               >
                 <FaChevronRight size={40} className="text-white opacity-50 hover-opacity-100" />
               </button>
@@ -995,7 +985,7 @@ const ProjectView: React.FC = () => {
         </Modal.Body>
       </Modal>
 
-      {/* MODAL EDITAR PROJETO */}
+      {/* Janela de edição do projeto */}
       <Modal show={showEditModal} onHide={() => setShowEditModal(false)} size="lg" centered>
         <Modal.Header closeButton><Modal.Title>{t('project_view.edit_project')}</Modal.Title></Modal.Header>
         <Modal.Body>
@@ -1092,7 +1082,7 @@ const ProjectView: React.FC = () => {
         </Modal.Body>
       </Modal>
 
-      {/* MODAL DE FEEDBACK DE MANUTENÇÃO */}
+      {/* Janela de manutenção */}
       {activeInspection && project && (
         <MaintenanceFeedback 
           show={showMaintenanceModal}

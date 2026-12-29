@@ -35,6 +35,7 @@ const STANDARD_ROOFS = [
 
 const DEFAULT_COVER = 'https://images.unsplash.com/photo-1541888946425-d0fbb1861564?auto=format&fit=crop&w=800&q=80';
 
+/** Janela de edição de uma edificação da Biblioteca. */
 const EditLibraryProjectModal: React.FC<EditLibraryProjectModalProps> = ({
   show,
   onHide,
@@ -257,7 +258,7 @@ const EditLibraryProjectModal: React.FC<EditLibraryProjectModalProps> = ({
             </Col>
           </Row>
 
-          {/* SEÇÃO DE SISTEMAS (FACHADA, TELHADO E COBERTURA) */}
+          {/* Sistemas: fachada e cobertura */}
           <div className="border-top pt-3 mt-2 mb-2">
             <h6 className="fw-bold mb-3 d-flex align-items-center gap-2" style={{ color: 'var(--brand)' }}>
               Sistemas Construtivos
@@ -339,7 +340,7 @@ const EditLibraryProjectModal: React.FC<EditLibraryProjectModalProps> = ({
             </Row>
           </div>
 
-          {/* FOTO DE CAPA */}
+          {/* Foto de capa */}
           <div className="border-top pt-3 mt-2">
             <Form.Group className="mb-3">
               <Form.Label className="fw-semibold">Imagem de Capa <span className="text-muted fw-normal small">(opcional)</span></Form.Label>

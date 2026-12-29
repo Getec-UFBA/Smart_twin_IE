@@ -33,6 +33,7 @@ interface UserProfile {
   createdAt?: any;
 }
 
+/** Usuários da plataforma. Administradores também mudam papéis. */
 const AdminDashboard: React.FC = () => {
   const { t } = useTranslation();
   const { user: currentUser } = useAuth();
@@ -79,7 +80,6 @@ const AdminDashboard: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      // 1. Tenta buscar via Backend API
       const response = await api.get('/users');
       if (Array.isArray(response.data)) {
         setUsers(response.data);
@@ -90,7 +90,7 @@ const AdminDashboard: React.FC = () => {
       console.warn('Falha na API /users, tentando Firestore diretamente:', apiError);
     }
 
-    // 2. Fallback direto no Firestore
+    // Se a API falhar, tenta direto no Firestore
     try {
       const snapshot = await getDocs(collection(db, 'users'));
       const firestoreUsers: UserProfile[] = snapshot.docs.map(doc => {
@@ -119,7 +119,6 @@ const AdminDashboard: React.FC = () => {
     fetchUsers();
   }, []);
 
-  // Filtros de busca e role
   const filteredUsers = useMemo(() => {
     return users.filter(u => {
       const matchesRole = roleFilter === 'all' || u.role === roleFilter;
@@ -132,7 +131,6 @@ const AdminDashboard: React.FC = () => {
     });
   }, [users, searchTerm, roleFilter]);
 
-  // Estatísticas
   const stats = useMemo(() => {
     const total = users.length;
     const admins = users.filter(u => u.role === 'admin').length;
@@ -150,7 +148,7 @@ const AdminDashboard: React.FC = () => {
         return new Date(dateVal.seconds * 1000).toLocaleDateString();
       }
       return new Date(dateVal).toLocaleDateString();
-    } catch (e) {
+    } catch {
       return '---';
     }
   };
@@ -201,7 +199,6 @@ const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* LISTAGEM DE USUÁRIOS */}
       {loading ? (
         <div className="users-loading">
           <div className="spinner-border text-primary" role="status"></div>
@@ -217,7 +214,7 @@ const AdminDashboard: React.FC = () => {
           <p className="text-muted">Tente ajustar seus termos de busca ou filtros.</p>
         </div>
       ) : viewMode === 'cards' ? (
-        /* VISUALIZAÇÃO EM CARDS */
+        /* Em cards */
         <div className="user-cards-grid">
           {filteredUsers.map((u) => {
             const isSelf = currentUser?.id === u.id;
@@ -288,7 +285,7 @@ const AdminDashboard: React.FC = () => {
           })}
         </div>
       ) : (
-        /* VISUALIZAÇÃO EM TABELA */
+        /* Em tabela */
         <div>
           <div className="table-responsive">
             <table className="users-table">
@@ -353,7 +350,7 @@ const AdminDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* MODAL DETALHADO DE PERFIL */}
+      {/* Janela do perfil */}
       <Modal 
         show={!!selectedUser} 
         onHide={closeProfile} 

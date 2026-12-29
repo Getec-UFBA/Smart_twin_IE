@@ -19,7 +19,7 @@ i18n
     },
     fallbackLng: 'pt',
     interpolation: {
-      escapeValue: false, // react already safes from xss
+      escapeValue: false, // O React já protege contra XSS
     },
     detection: {
       order: ['querystring', 'cookie', 'localStorage', 'navigator', 'htmlTag', 'path', 'subdomain'],

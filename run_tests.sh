@@ -58,6 +58,21 @@ run_deploy() {
     echo -e "${GREEN}✓ Validação de deploy concluída com sucesso!${NC}"
 }
 
+run_lint() {
+    echo -e "\n${YELLOW}▶ Verificando o padrão do código (ESLint e Ruff)...${NC}"
+    (cd "$SCRIPT_DIR/backend" && npm run lint)
+    (cd "$SCRIPT_DIR/frontend" && npm run lint)
+
+    local ruff="$SCRIPT_DIR/ai-service/venv/bin/ruff"
+    [ -x "$ruff" ] || ruff=$(command -v ruff || true)
+    if [ -z "$ruff" ]; then
+        echo -e "${RED}✗ Ruff não encontrado. Instale com: pip install -r ai-service/requirements-dev.txt${NC}"
+        exit 1
+    fi
+    (cd "$SCRIPT_DIR/ai-service" && "$ruff" check . && "$ruff" format --check .)
+    echo -e "${GREEN}✓ Código dentro do padrão!${NC}"
+}
+
 run_docker() {
     echo -e "\n${YELLOW}▶ Testando build do container Docker do AI Service...${NC}"
     if command -v docker &> /dev/null && docker info &> /dev/null; then
@@ -97,6 +112,9 @@ while [ "$#" -gt 0 ]; do
         --deploy)
             run_deploy
             ;;
+        --lint)
+            run_lint
+            ;;
         --docker)
             run_docker
             ;;
@@ -110,6 +128,7 @@ while [ "$#" -gt 0 ]; do
             echo "  --frontend        Executa apenas os testes do Frontend"
             echo "  --ai              Executa apenas os testes do AI Service"
             echo "  --deploy          Executa verificações de deploy e regras"
+            echo "  --lint            Verifica o padrão do código (ESLint e Ruff)"
             echo "  --docker          Testa compilação da imagem Docker do AI Service"
             echo "  --help, -h        Exibe esta mensagem de ajuda"
             exit 0

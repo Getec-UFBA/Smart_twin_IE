@@ -10,6 +10,7 @@ import PasswordInput from '../../components/PasswordInput';
 import { FaUser, FaEnvelope, FaBuilding, FaExclamationCircle } from 'react-icons/fa';
 import slab from '../../assets/images/ortho/slab.webp';
 
+/** Criação de conta. */
 const RegisterUser: React.FC = () => {
   const { t } = useTranslation();
   const [name, setName] = useState('');
@@ -26,7 +27,6 @@ const RegisterUser: React.FC = () => {
     e.preventDefault();
     setError(null);
 
-    // Passo 5: Validação de senha no frontend
     if (password !== confirmPassword) {
       setError(t('complete_registration.error_mismatch'));
       return;
@@ -36,11 +36,9 @@ const RegisterUser: React.FC = () => {
     const cleanEmail = email.trim().toLowerCase();
     const signUpAuth = getSignUpAuth();
     try {
-      // 1. Tenta criar o usuário no Firebase Auth
       const userCredential = await createUserWithEmailAndPassword(signUpAuth, cleanEmail, password);
       const user = userCredential.user;
 
-      // 2. Chama o backend para validar autorização e salvar dados no Firestore com a role definida
       try {
         // UID, e-mail e papel são definidos pelo backend a partir do token
         await api.post('/users', {
@@ -48,7 +46,7 @@ const RegisterUser: React.FC = () => {
           company: company.trim(),
         }, { headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
 
-        // 3. Encerra só a sessão de cadastro
+        // Encerra só a sessão de cadastro
         await signOut(signUpAuth);
 
         if (currentUser) {
@@ -59,7 +57,7 @@ const RegisterUser: React.FC = () => {
           navigate('/login');
         }
       } catch (backendError: any) {
-        // Se o backend falhar, removemos o usuário do Auth para não ficar sujo
+        // Sem perfil, a conta ficaria pela metade: remove para a pessoa poder tentar de novo
         await user.delete();
         setError(backendError.response?.data?.message || 'Erro ao realizar cadastro.');
       }
@@ -75,7 +73,6 @@ const RegisterUser: React.FC = () => {
         <form onSubmit={handleSubmit}>
           {error && <div className="status-alert error" role="alert"><FaExclamationCircle /> {error}</div>}
 
-          {/* Passo 4: Campos com ícones */}
           <div className="input-group-custom">
             <label htmlFor="name">{t('profile.full_name')}</label>
             <div className="input-wrapper">
@@ -121,7 +118,6 @@ const RegisterUser: React.FC = () => {
             </div>
           </div>
 
-          {/* Passo 3: PasswordInput com lógica de visibilidade e ícones */}
           <PasswordInput
             id="password"
             label={t('login.password')}
@@ -130,7 +126,6 @@ const RegisterUser: React.FC = () => {
             required
           />
 
-          {/* Passo 2: Novo campo para confirmar senha */}
           <PasswordInput
             id="confirmPassword"
             label={t('complete_registration.confirm_password_label')}
