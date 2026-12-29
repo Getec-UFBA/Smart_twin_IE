@@ -38,7 +38,9 @@ Pasta [`.devcontainer/`](../.devcontainer): contêiner para o VS Code com Python
 
 - `Dockerfile`: a imagem.
 - `devcontainer.json`: portas (`5173`, `3001` e `8001`) e extensões.
-- `post-create.sh`: instala as dependências das três partes.
+- `post-create.sh`: instala as dependências das três partes, se ainda não existirem.
+
+O passo a passo e os cuidados no macOS estão no [`README.md`](../README.md#como-executar-o-projeto).
 
 ---
 

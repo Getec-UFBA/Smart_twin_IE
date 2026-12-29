@@ -94,6 +94,22 @@ Smart_twin_IE/
 
 ## Como Executar o Projeto
 
+### Antes de começar: baixar o código e os modelos
+
+Os modelos da IA ficam no **Git LFS**. Instale-o antes ([git-lfs.com](https://git-lfs.com); no macOS, `brew install git-lfs`) e baixe o projeto:
+
+```bash
+git lfs install
+git clone git@github.com:Getec-UFBA/Smart_twin_IE.git
+cd Smart_twin_IE
+git lfs pull
+ls -lh ai-service/models
+```
+
+Cada arquivo `.pt` deve ter cerca de 110 MB. Se tiver menos de 1 KB, é só a referência do Git LFS e a IA não inicia: rode `git lfs pull` de novo.
+
+Depois, crie os dois arquivos `.env` descritos acima.
+
 ### Opção A: Utilizando DevContainer (Recomendado)
 
 O projeto possui um ambiente pré-configurado via **Dev Containers (VS Code + Docker)** que instala automaticamente todas as dependências do sistema operacional (GDAL, C++, OpenCV, Puppeteer) e pacotes Node.js e Python.
@@ -111,6 +127,12 @@ O projeto possui um ambiente pré-configurado via **Dev Containers (VS Code + Do
    - **Backend API**: [http://localhost:3001](http://localhost:3001)
    - **AI Service**: [http://localhost:8001](http://localhost:8001)
 
+**No macOS e no Windows**, esta é a opção indicada: tudo roda em Linux dentro do contêiner.
+
+- Reserve cerca de 8 GB de memória para o Docker (no Docker Desktop, **Settings > Resources**).
+- Se as dependências já foram instaladas fora do contêiner, apague `backend/node_modules`, `frontend/node_modules` e `ai-service/venv` antes de abri-lo. Elas são próprias de cada sistema, e o contêiner não as refaz se já existirem.
+- No macOS, a IA roda só no processador e pode ser mais lenta do que em um Linux nativo.
+
 ---
 
 ### Opção B: Instalação Manual (Sem Docker)
@@ -126,6 +148,16 @@ No Linux / macOS:
 ```bash
 bash .devcontainer/post-create.sh
 ```
+
+No macOS, instale antes os programas e crie o ambiente da IA com o Python 3.11:
+```bash
+brew install python@3.11 node@22
+brew link --overwrite --force node@22
+python3.11 -m venv ai-service/venv
+./ai-service/venv/bin/pip install -r ai-service/requirements.txt
+```
+
+> **Limitação no macOS sem Docker:** a geração do laudo em PDF pode falhar, porque o Chrome é aberto com uma opção feita para Linux (`--single-process`). Para gerar laudos, use o DevContainer.
 
 No Windows (CMD / PowerShell):
 ```cmd
