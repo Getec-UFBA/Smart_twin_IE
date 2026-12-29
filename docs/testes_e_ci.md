@@ -71,7 +71,7 @@ pytest -v
 | :--- | :--- |
 | `services/` | Token enviado nas chamadas à API |
 | `components/` | `MainNav`, `PasswordInput`, `ProtectedRoute` e `EditLibraryProjectModal` |
-| `pages/` | `Home`, `Projetos`, `ProjectView`, `AdminDashboard`, `Profile` e `RegisterUser` |
+| `pages/` | `Home`, `Projetos`, `ProjectView`, `Biblioteca`, `BibliotecaView`, `AdminDashboard`, `Profile`, `Login`, `ForgotPassword`, `ChangePassword` e `RegisterUser` |
 
 ### IA (Pytest)
 
