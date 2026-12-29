@@ -2,7 +2,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('../../config/firebase', () => ({ db: {}, storage: {}, auth: {}, admin: {} }));
+vi.mock('../../config/firebase', () => ({ db: {}, storage: {}, auth: {} }));
 
 import ReportService from '../ReportService';
 import type { IProject } from '../../models/IProject';

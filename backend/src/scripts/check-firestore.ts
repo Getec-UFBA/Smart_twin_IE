@@ -1,6 +1,7 @@
 // © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
 
-import * as admin from 'firebase-admin';
+import { cert, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 import * as dotenv from 'dotenv';
 import path from 'path';
 
@@ -16,15 +17,15 @@ const projectId = process.env.PROJECT_ID_FB || process.env.FIREBASE_PROJECT_ID |
 const clientEmail = process.env.CLIENT_EMAIL_FB || process.env.FIREBASE_CLIENT_EMAIL || process.env.FB_CLIENT_EMAIL;
 
 if (projectId && clientEmail && privateKey) {
-  admin.initializeApp({
-    credential: admin.credential.cert({
+  initializeApp({
+    credential: cert({
       projectId,
       clientEmail,
       privateKey,
     }),
   });
   
-  const db = admin.firestore();
+  const db = getFirestore();
   db.collection('projects').get().then(snapshot => {
     console.log(`Total projects: ${snapshot.size}`);
     snapshot.docs.forEach(doc => {

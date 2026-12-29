@@ -1,6 +1,9 @@
 // © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
 
-import * as admin from 'firebase-admin';
+import { cert, getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 import * as dotenv from 'dotenv';
 import path from 'path';
 
@@ -9,7 +12,7 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 dotenv.config();
 
-if (!admin.apps.length) {
+if (!getApps().length) {
   // A chave privada chega com aspas ou com \n literal, conforme a origem (.env ou Secret Manager)
   const formatPrivateKey = (key?: string) => {
     if (!key) return undefined;
@@ -32,8 +35,8 @@ if (!admin.apps.length) {
   const clientEmail = process.env.CLIENT_EMAIL_FB || process.env.FIREBASE_CLIENT_EMAIL || process.env.FB_CLIENT_EMAIL;
 
   if (projectId && clientEmail && privateKey) {
-    admin.initializeApp({
-      credential: admin.credential.cert({
+    initializeApp({
+      credential: cert({
         projectId,
         clientEmail,
         privateKey,
@@ -45,10 +48,10 @@ if (!admin.apps.length) {
   }
 }
 
-const db = admin.apps.length ? admin.firestore() : null!;
+const db = getApps().length ? getFirestore() : null!;
 if (db) db.settings({ ignoreUndefinedProperties: true });
 
-const auth = admin.apps.length ? admin.auth() : null!;
-const storage = admin.apps.length ? admin.storage() : null!;
+const auth = getApps().length ? getAuth() : null!;
+const storage = getApps().length ? getStorage() : null!;
 
-export { db, auth, storage, admin };
+export { db, auth, storage };

@@ -7,7 +7,7 @@ import express from 'express';
 
 const fake = vi.hoisted(() => ({ images: [] as Array<{ originalName: string; hash: string }> }));
 
-vi.mock('../../config/firebase', () => ({ db: {}, auth: {}, admin: {}, storage: {} }));
+vi.mock('../../config/firebase', () => ({ db: {}, auth: {}, storage: {} }));
 vi.mock('../../repositories/ProjectRepository', () => ({
   default: class {
     findById = async () => ({ id: 'p1', inspections: [{ id: 'i1', inspectionDate: '2020-01-01', images: fake.images }] });

@@ -30,7 +30,6 @@ vi.mock('../../config/firebase', () => {
     delete: async () => { delete fake.docs[path]; },
   });
   return {
-    admin: { apps: [] },
     db: {
       runTransaction: async (run: (transaction: FakeTransaction) => unknown) => run({ get: ref => ref.get(), update: (ref, data) => ref.update(data) }),
       collection: (name: string) => ({ doc: (id: string) => doc(`${name}/${id}`), get: async () => ({ size: 0, docs: [] }) }),

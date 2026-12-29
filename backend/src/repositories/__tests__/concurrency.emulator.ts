@@ -7,11 +7,11 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
 }
 
 vi.mock('../../config/firebase', async () => {
-  const admin = await import('firebase-admin');
-  const app = admin.default.initializeApp({ projectId: 'demo-smart-twin' });
-  const db = app.firestore();
+  const { initializeApp } = await import('firebase-admin/app');
+  const { getFirestore } = await import('firebase-admin/firestore');
+  const db = getFirestore(initializeApp({ projectId: 'demo-smart-twin' }));
   db.settings({ ignoreUndefinedProperties: true });
-  return { db, admin, auth: {}, storage: { bucket: () => ({ name: 'bucket' }) } };
+  return { db, auth: {}, storage: { bucket: () => ({ name: 'bucket' }) } };
 });
 
 import { db } from '../../config/firebase';
