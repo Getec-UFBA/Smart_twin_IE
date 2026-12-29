@@ -1,12 +1,15 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
+import AuthShell from '../../components/AuthShell';
 import PasswordInput from '../../components/PasswordInput';
-import { FaEnvelope, FaSignInAlt } from 'react-icons/fa';
-import logoSite from '../../assets/images/logo_site (1).png';
-import './style.css';
+import { FaEnvelope, FaExclamationCircle } from 'react-icons/fa';
+import buildings from '../../assets/images/ortho/buildings.webp';
 
+/** Entrada na conta. */
 const Login: React.FC = () => {
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
@@ -32,16 +35,9 @@ const Login: React.FC = () => {
   };
 
   return (
-    <div className="login-container">
-      <div className="login-box">
-        <header className="login-logo-header">
-          <img src={logoSite} alt="SMART TWIN-IE Logo" />
-          <h2>{t('login.welcome')}</h2>
-          <p className="login-subtitle">{t('login.subtitle')}</p>
-        </header>
-
-        <form onSubmit={handleSubmit} className="login-form">
-          {error && <div className="error-message">{error}</div>}
+    <AuthShell title={t('login.welcome')} subtitle={t('login.subtitle')} photo={buildings}>
+        <form onSubmit={handleSubmit}>
+          {error && <div className="status-alert error" role="alert"><FaExclamationCircle /> {error}</div>}
           
           <div className="input-group-custom">
             <label htmlFor="email">{t('login.email')}</label>
@@ -67,21 +63,20 @@ const Login: React.FC = () => {
             required
           />
 
-          <button type="submit" className="login-button" disabled={loading}>
-            {loading ? t('login.entering') : <><FaSignInAlt /> {t('login.enter')}</>}
+          <button type="submit" className="form-submit" disabled={loading}>
+            {loading ? t('login.entering') : t('login.enter')}
           </button>
         </form>
 
-        <footer className="login-footer-links">
+        <footer className="form-links">
           <p>
-            {t('login.no_password')} <Link to="/register-user">Cadastre-se</Link>
+            {t('login.no_password')} <Link to="/register-user">{t('login.sign_up')}</Link>
           </p>
           <p>
             <Link to="/forgot-password">{t('login.forgot_password')}</Link>
           </p>
         </footer>
-      </div>
-    </div>
+    </AuthShell>
   );
 };
 

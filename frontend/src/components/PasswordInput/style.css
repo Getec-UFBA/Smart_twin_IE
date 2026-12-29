@@ -1,3 +1,5 @@
+/* © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE. */
+
 .password-input-group {
   margin-bottom: 20px !important;
 }
@@ -16,7 +18,7 @@
   width: 100%;
   padding: 14px 48px 14px 48px !important; /* Padding para os dois ícones */
   border: 1px solid var(--bs-border-color);
-  border-radius: 14px !important;
+  border-radius: var(--radius) !important;
   background-color: var(--bs-body-bg);
   color: var(--bs-body-color);
   font-size: 1rem;
@@ -25,7 +27,7 @@
 
 .password-field:focus {
   outline: none;
-  border-color: #10b981;
+  border-color: var(--brand);
   box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.1);
 }
 
@@ -44,5 +46,5 @@
 }
 
 .password-toggle:hover {
-  color: #10b981;
+  color: var(--brand);
 }

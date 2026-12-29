@@ -1,6 +1,9 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import { db } from '../config/firebase';
 import { IProject } from '../models/IProject';
 
+/** Acesso à coleção `projects`. */
 class ProjectRepository {
   private get collection() {
     if (!db) {
@@ -48,7 +51,7 @@ class ProjectRepository {
 
   public async update(projectId: string, updatedData: Partial<IProject>): Promise<IProject | undefined> {
     const { id, ...data } = updatedData;
-    const cleanedData: Record<string, any> = {};
+    const cleanedData: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(data)) {
       if (value !== undefined) {
         cleanedData[key] = value;
@@ -56,6 +59,25 @@ class ProjectRepository {
     }
     await this.collection.doc(projectId).update(cleanedData);
     return this.findById(projectId);
+  }
+
+  /**
+   * Altera um projeto a partir do seu estado atual, em uma transação.
+   * Use sempre que o novo valor depender do anterior (listas): sem isso, duas pessoas
+   * salvando ao mesmo tempo apagam as alterações uma da outra.
+   * `change` pode rodar mais de uma vez, então não deve ter efeitos colaterais.
+   */
+  public async modify(projectId: string, change: (project: IProject) => Partial<IProject>): Promise<IProject> {
+    const ref = this.collection.doc(projectId);
+    return db.runTransaction(async transaction => {
+      const doc = await transaction.get(ref);
+      if (!doc.exists) throw new Error('Projeto não encontrado.');
+
+      const project = { id: doc.id, ...doc.data() } as IProject;
+      const changes = change(project);
+      transaction.update(ref, { ...changes });
+      return { ...project, ...changes };
+    });
   }
 }
 

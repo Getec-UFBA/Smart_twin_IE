@@ -1,5 +1,7 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { getAuth, initializeAuth, inMemoryPersistence } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
@@ -18,4 +20,9 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
 
-export { auth, db, storage };
+// Sessão separada para criar contas: a do admin que está cadastrando alguém continua intacta.
+let signUpAuth: ReturnType<typeof getAuth> | undefined;
+const getSignUpAuth = () =>
+  (signUpAuth ??= initializeAuth(initializeApp(firebaseConfig, "cadastro"), { persistence: inMemoryPersistence }));
+
+export { auth, db, storage, getSignUpAuth };

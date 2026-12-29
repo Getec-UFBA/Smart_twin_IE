@@ -1,12 +1,16 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import UserRepository from '../repositories/UserRepository';
 import { IUser } from '../models/IUser';
 import { storage } from '../config/firebase';
 
 interface IRequest {
   userId: string;
-  avatarUrl: string; // URL já vinda do Firebase Storage (Frontend)
+  /** Link do arquivo, já enviado ao Storage pelo frontend. */
+  avatarUrl: string;
 }
 
+/** Troca a foto de perfil e apaga a anterior. */
 class UpdateAvatarService {
   private userRepository = new UserRepository();
   private bucket = storage.bucket();
@@ -18,23 +22,23 @@ class UpdateAvatarService {
       throw new Error('Usuário não encontrado.');
     }
 
-    // Se quisermos apagar o avatar antigo no Firebase Storage
     if (user.avatarUrl && user.avatarUrl.includes('storage.googleapis.com')) {
       try {
-        // Extrai o caminho relativo do arquivo no bucket da URL
         const parts = user.avatarUrl.split(`${this.bucket.name}/`);
         if (parts.length > 1) {
-          const fileName = parts[1].split('?')[0]; // Remove query params se houver
-          const file = this.bucket.file(decodeURIComponent(fileName));
-          
-          const [exists] = await file.exists();
+          const fileName = decodeURIComponent(parts[1].split('?')[0]);
+          const file = this.bucket.file(fileName);
+
+          // avatarUrl é informado pelo usuário: só apaga arquivos da pasta dele
+          const isOwnAvatar = fileName.startsWith(`avatars/${userId}/`);
+          const [exists] = isOwnAvatar ? await file.exists() : [false];
           if (exists) {
             await file.delete();
             console.log(`Avatar antigo deletado: ${fileName}`);
           }
         }
       } catch (error) {
-        // Logamos o erro mas permitimos que o processo continue
+        // A foto antiga que sobra não impede a troca
         console.error('Aviso: Não foi possível deletar o avatar antigo no Storage:', error);
       }
     }

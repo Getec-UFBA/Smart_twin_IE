@@ -1,236 +1,11 @@
-.users-dashboard-container {
-  padding: 32px;
-  max-width: 1200px;
-  margin: 0 auto;
-}
+/* © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE. */
 
-.users-header {
-  margin-bottom: 24px;
-}
-
-.users-header h1 {
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--bs-body-color);
-}
-
-.users-subtitle {
-  color: var(--bs-secondary-color);
-  font-size: 1rem;
-}
-
-.new-user-btn {
-  font-weight: 600;
-  border-radius: 12px;
-  padding: 10px 20px;
-}
-
-/* CARDS DE ESTATÍSTICAS */
-.users-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
-.stat-card {
-  background: var(--bs-card-bg);
-  border: 1px solid var(--bs-border-color);
-  border-radius: 16px;
-  padding: 18px 20px;
+.users-view {
   display: flex;
-  align-items: center;
-  gap: 16px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
-  transition: transform 0.2s, box-shadow 0.2s;
 }
 
-.stat-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-}
-
-.stat-icon-wrapper {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.4rem;
-}
-
-.stat-icon-wrapper.total {
-  background: rgba(13, 110, 253, 0.12);
-  color: #0d6efd;
-}
-
-.stat-icon-wrapper.admins {
-  background: rgba(220, 53, 69, 0.12);
-  color: #dc3545;
-}
-
-.stat-icon-wrapper.members {
-  background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
-}
-
-.stat-label {
-  display: block;
-  font-size: 0.85rem;
-  color: var(--bs-secondary-color);
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
-.stat-value {
-  margin: 0;
-  font-size: 1.7rem;
-  font-weight: 800;
-  color: var(--bs-body-color);
-}
-
-/* BANNER DE INFORMAÇÃO */
-.access-info-banner {
-  background: rgba(13, 110, 253, 0.06);
-  border: 1px solid rgba(13, 110, 253, 0.2);
-  border-radius: 12px;
-  padding: 12px 18px;
-  margin-bottom: 24px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--bs-body-color);
-  font-size: 0.9rem;
-}
-
-.access-info-banner .info-icon {
-  color: #0d6efd;
-  font-size: 1.2rem;
-  flex-shrink: 0;
-}
-
-/* TOOLBAR & BUSCA */
-.users-toolbar-card {
-  background: var(--bs-card-bg);
-  border: 1px solid var(--bs-border-color);
-  border-radius: 16px;
-  padding: 16px;
-  margin-bottom: 24px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.search-box {
-  position: relative;
-  flex: 1;
-  min-width: 260px;
-}
-
-.search-box .search-icon {
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--bs-secondary-color);
-  font-size: 0.95rem;
-}
-
-.search-box input {
-  width: 100%;
-  padding: 10px 38px 10px 40px;
-  border-radius: 10px;
-  border: 1px solid var(--bs-border-color);
-  background: var(--bs-tertiary-bg);
-  color: var(--bs-body-color);
-  font-size: 0.95rem;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.search-box input:focus {
-  outline: none;
-  border-color: #0d6efd;
-  box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15);
-}
-
-.clear-search-btn {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: none;
-  border: none;
-  color: var(--bs-secondary-color);
-  font-size: 1.2rem;
-  cursor: pointer;
-  line-height: 1;
-}
-
-.toolbar-controls {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.role-filters {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.filter-chip {
-  background: var(--bs-tertiary-bg);
-  border: 1px solid var(--bs-border-color);
-  color: var(--bs-secondary-color);
-  padding: 6px 14px;
-  border-radius: 20px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.filter-chip:hover {
-  background: rgba(13, 110, 253, 0.08);
-  color: #0d6efd;
-}
-
-.filter-chip.active {
-  background: #0d6efd;
-  border-color: #0d6efd;
-  color: #ffffff;
-}
-
-.view-mode-toggle {
-  display: flex;
-  border: 1px solid var(--bs-border-color);
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.view-btn {
-  background: var(--bs-card-bg);
-  border: none;
-  padding: 8px 12px;
-  color: var(--bs-secondary-color);
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.view-btn:hover {
-  background: var(--bs-tertiary-bg);
-  color: var(--bs-body-color);
-}
-
-.view-btn.active {
-  background: var(--bs-tertiary-bg);
-  color: #0d6efd;
-  font-weight: bold;
+.users-view .icon-button[aria-pressed='true'] {
+  color: var(--brand);
 }
 
 /* CARDS DE PERFIL DOS USUÁRIOS */
@@ -243,33 +18,16 @@
 .user-profile-card {
   background: var(--bs-card-bg);
   border: 1px solid var(--bs-border-color);
-  border-radius: 18px;
+  border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
   cursor: pointer;
   position: relative;
   display: flex;
   flex-direction: column;
 }
 
-.user-profile-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 10px 20px -3px rgba(0, 0, 0, 0.1);
-  border-color: rgba(13, 110, 253, 0.4);
-}
-
 .user-profile-card.is-self {
   border-color: rgba(16, 185, 129, 0.5);
-}
-
-.card-top-accent {
-  height: 6px;
-  background: linear-gradient(90deg, #0d6efd, #00b4d8);
-}
-
-.user-profile-card.is-self .card-top-accent {
-  background: linear-gradient(90deg, #10b981, #059669);
 }
 
 .user-card-body {
@@ -298,23 +56,20 @@
   width: 58px;
   height: 58px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #0d6efd, #0077b6);
+  background: var(--brand-solid);
   color: white;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 1.4rem;
   font-weight: 700;
-  box-shadow: 0 2px 8px rgba(13, 110, 253, 0.3);
 }
 
 .role-badge {
   padding: 4px 10px;
-  border-radius: 20px;
+  border-radius: var(--radius);
   font-size: 0.72rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .role-badge.admin {
@@ -325,7 +80,7 @@
 
 .role-badge.user {
   background-color: rgba(16, 185, 129, 0.12);
-  color: #059669;
+  color: var(--brand-strong);
   border: 1px solid rgba(16, 185, 129, 0.25);
 }
 
@@ -341,7 +96,7 @@
 
 .self-badge {
   font-size: 0.75rem;
-  color: #10b981;
+  color: var(--brand);
   font-weight: 600;
 }
 
@@ -384,7 +139,7 @@
   font-style: italic;
   background: var(--bs-tertiary-bg);
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .user-card-footer {
@@ -393,18 +148,10 @@
 
 .view-profile-btn {
   font-weight: 600;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 
 /* TABELA DE USUÁRIOS */
-.users-table-card {
-  background: var(--bs-card-bg);
-  border: 1px solid var(--bs-border-color);
-  border-radius: 16px;
-  overflow: hidden;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-}
-
 .users-table {
   width: 100%;
   border-collapse: collapse;
@@ -415,8 +162,6 @@
   padding: 14px 18px;
   font-size: 0.82rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--bs-secondary-color);
   border-bottom: 1px solid var(--bs-border-color);
 }
@@ -428,9 +173,12 @@
   font-size: 0.92rem;
 }
 
+.users-cell {
+  color: var(--bs-secondary-color);
+}
+
 .clickable-row {
   cursor: pointer;
-  transition: background-color 0.15s;
 }
 
 .clickable-row:hover {
@@ -448,7 +196,7 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #0d6efd, #0077b6);
+  background: var(--brand-solid);
   color: white;
   display: flex;
   align-items: center;
@@ -461,9 +209,8 @@
 .user-profile-modal .modal-content {
   background: var(--bs-card-bg);
   border: 1px solid var(--bs-border-color);
-  border-radius: 20px;
+  border-radius: var(--radius);
   color: var(--bs-body-color);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
 }
 
 .modal-profile-header {
@@ -482,22 +229,20 @@
   height: 90px;
   border-radius: 50%;
   object-fit: cover;
-  border: 3px solid #0d6efd;
-  box-shadow: 0 4px 12px rgba(13, 110, 253, 0.25);
+  border: 3px solid var(--brand);
 }
 
 .modal-avatar-placeholder {
   width: 90px;
   height: 90px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #0d6efd, #0077b6);
+  background: var(--brand-solid);
   color: white;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 2.2rem;
   font-weight: 700;
-  box-shadow: 0 4px 12px rgba(13, 110, 253, 0.25);
 }
 
 .modal-user-name {
@@ -518,11 +263,11 @@
   gap: 12px;
   background: var(--bs-tertiary-bg);
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 
 .detail-icon {
-  color: #0d6efd;
+  color: var(--brand);
   font-size: 1.1rem;
   margin-top: 3px;
 }
@@ -530,7 +275,6 @@
 .detail-content label {
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
   color: var(--bs-secondary-color);
   margin-bottom: 2px;
   display: block;
@@ -546,7 +290,7 @@
 .detail-bio-box {
   background: var(--bs-tertiary-bg);
   padding: 14px;
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 
 .bio-text {
@@ -566,46 +310,49 @@
   padding: 60px;
 }
 
-.users-empty-state {
-  text-align: center;
-  padding: 60px 20px;
-  background: var(--bs-card-bg);
-  border: 1px dashed var(--bs-border-color);
-  border-radius: 16px;
+
+
+body.dark .role-badge.user {
+  color: var(--brand);
 }
 
-.empty-icon {
-  font-size: 3rem;
+.user-profile-card:hover {
+  border-color: var(--brand);
+}
+
+.users-table th {
+  padding-left: 0;
+  background: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.users-table td {
+  padding-left: 0;
+  font-size: 1rem;
+}
+
+.role-badge {
+  padding: 3px 9px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.role-badge.admin {
+  border-color: transparent;
+  background: var(--brand-solid);
+  color: #fff;
+}
+
+.role-badge.user,
+body.dark .role-badge.user {
+  border-color: var(--bs-border-color);
+  background: none;
   color: var(--bs-secondary-color);
-  margin-bottom: 12px;
-  opacity: 0.5;
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.animate-fade-in {
-  animation: fadeIn 0.35s ease-out;
-}
-
-@media (max-width: 768px) {
-  .users-dashboard-container {
-    padding: 16px;
-  }
-
-  .users-toolbar-card {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .toolbar-controls {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .role-filters {
-    justify-content: flex-start;
+@media (max-width: 767.98px) {
+  .users-table :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(5), :nth-child(6)) {
+    display: none;
   }
 }

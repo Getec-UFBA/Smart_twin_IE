@@ -1,3 +1,5 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import ProjectRepository from '../repositories/ProjectRepository';
 import puppeteer from 'puppeteer';
 import axios from 'axios';
@@ -5,7 +7,9 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { pathToFileURL } from 'url';
-import { IProject, IInspection, IDetection, IImage, IOrthoResult, IGeoDetection } from '../models/IProject';
+import { aiServiceHeaders } from '../config/serviceAuth';
+import { IProject, IInspection } from '../models/IProject';
+import { errorMessage } from '../utils/errors';
 
 interface ClassInfo {
   code: string;
@@ -50,8 +54,8 @@ function getClassInfo(className: string): ClassInfo {
   return { code: 'C11', label: className, color: '#95a5a6' };
 }
 
-function escapeHtml(text: string): string {
-  return text
+function escapeHtml(text: unknown): string {
+  return String(text)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -59,6 +63,13 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#039;');
 }
 
+/** Dado cadastral para o laudo: nunca inventa valor quando o campo está vazio. */
+function field(value: unknown, suffix = ''): string {
+  const text = String(value ?? '').trim();
+  return text ? escapeHtml(text) + suffix : 'Não informado';
+}
+
+/** Monta o laudo em HTML e o converte em PDF. */
 class ReportService {
   private projectRepository: ProjectRepository;
   private pythonServiceUrl: string;
@@ -78,13 +89,14 @@ class ReportService {
 
     const htmlContent = this.generateHtmlReport(project, inspectionId);
 
-    // 1. Tentar gerar via microserviço de IA (Cloud Run / Docker com Chromium)
+    // O serviço de IA já tem o Chromium instalado
     if (this.pythonServiceUrl) {
       try {
         console.log(`[ReportService] Solicitando PDF para o AI Service em ${this.pythonServiceUrl}/generate-pdf...`);
         const response = await axios.post(`${this.pythonServiceUrl}/generate-pdf`, {
           html: htmlContent
         }, {
+          headers: aiServiceHeaders(),
           responseType: 'arraybuffer',
           timeout: 240000,
           maxContentLength: 100 * 1024 * 1024,
@@ -95,26 +107,25 @@ class ReportService {
           console.log(`[ReportService] PDF gerado com sucesso via AI Service (${response.data.byteLength} bytes).`);
           return Buffer.from(response.data);
         }
-      } catch (aiError: any) {
-        console.warn(`[ReportService] Falha ao gerar via AI Service (${aiError?.message}). Acionando Puppeteer local como fallback.`);
+      } catch (aiError) {
+        console.warn(`[ReportService] Falha ao gerar via AI Service (${errorMessage(aiError)}). Acionando Puppeteer local como fallback.`);
       }
     }
     
-    // 2. Fallback: Puppeteer local (caso o AI Service esteja temporariamente inacessível)
+    // Se a IA estiver fora do ar, gera aqui mesmo com o Puppeteer
     const tempDir = os.tmpdir();
     const tempFilePath = path.join(tempDir, `report_${projectId}_${Date.now()}.html`);
     fs.writeFileSync(tempFilePath, htmlContent);
 
     console.log(`[ReportService] Fallback: HTML salvo em ${tempFilePath}, iniciando Puppeteer local...`);
 
-    // Detectar executável do Chrome/Chromium no sistema se não especificado
     const executablePath = process.env.PUPPETEER_EXECUTABLE_PATH ||
       (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' :
       (fs.existsSync('/usr/bin/google-chrome-stable') ? '/usr/bin/google-chrome-stable' :
       (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' :
       (fs.existsSync('/usr/bin/chromium-browser') ? '/usr/bin/chromium-browser' : undefined))));
 
-    // Configurações otimizadas para ambientes Serverless / Containers
+    // Opções exigidas para rodar em contêiner
     const browser = await puppeteer.launch({
       headless: true,
       ...(executablePath ? { executablePath } : {}),
@@ -133,7 +144,7 @@ class ReportService {
       const page = await browser.newPage();
       console.log('[ReportService] Nova página criada.');
       
-      // Aumentamos os timeouts para evitar erros de rede em PDFs pesados
+      // Laudos com muitas fotos demoram a carregar
       await page.setDefaultNavigationTimeout(240000);
       await page.setDefaultTimeout(240000);
 
@@ -146,7 +157,7 @@ class ReportService {
       });
 
       console.log('[ReportService] Aguardando renderComplete do JS cliente...');
-      await page.waitForFunction('window.renderComplete === true', { timeout: 15000 }).catch(err => {
+      await page.waitForFunction('window.renderComplete === true', { timeout: 15000 }).catch(() => {
         console.warn('[ReportService] Timeout esperando renderComplete, prosseguindo mesmo assim.');
       });
 
@@ -181,7 +192,9 @@ class ReportService {
       if (fs.existsSync(tempFilePath)) {
         try {
           fs.unlinkSync(tempFilePath);
-        } catch (err) {}
+        } catch {
+          // Sobra só um arquivo temporário: não impede a entrega do PDF
+        }
       }
     }
   }
@@ -197,8 +210,6 @@ class ReportService {
 
     const inspectionsToReport = targetInspection ? [targetInspection] : (project.inspections || []);
 
-    // 1. Contabilizar patologias
-    let totalDefects = 0;
     const defectsByClass: { [key: string]: number } = {};
 
     inspectionsToReport.forEach(inspection => {
@@ -207,13 +218,12 @@ class ReportService {
         if (typeof detections === 'string') {
           try {
             detections = JSON.parse(detections);
-          } catch (error) {
+          } catch {
             detections = [];
           }
         }
 
         if (detections && Array.isArray(detections)) {
-          totalDefects += detections.length;
           detections.forEach(detection => {
             defectsByClass[detection.class_name] = (defectsByClass[detection.class_name] || 0) + 1;
           });
@@ -223,7 +233,6 @@ class ReportService {
       if (inspection.orthoResults) {
         inspection.orthoResults.forEach(ortho => {
           if (ortho.detections) {
-            totalDefects += ortho.detections.length;
             ortho.detections.forEach(det => {
               defectsByClass[det.class_name] = (defectsByClass[det.class_name] || 0) + 1;
             });
@@ -232,17 +241,16 @@ class ReportService {
       }
     });
 
-    // 2. Gráfico em HTML/CSS Puro (Barra Horizontal)
     let defectsChartHtml = '';
     if (Object.keys(defectsByClass).length > 0) {
       const maxCount = Math.max(...Object.values(defectsByClass), 1);
       
       const barsHtml = Object.entries(defectsByClass).map(([className, count]) => {
         const info = getClassInfo(className);
-        const pct = Math.max((count / maxCount) * 80, 4); // escala max 80%
+        const pct = Math.max((count / maxCount) * 80, 4); // Até 80%, para caber o número ao lado
         return `
           <div class="chart-row">
-            <div class="chart-label">${info.label}</div>
+            <div class="chart-label">${escapeHtml(info.label)}</div>
             <div class="chart-bar-wrapper">
               <div class="chart-bar" style="width: ${pct}%; background-color: ${info.color};"></div>
               <span class="chart-value">${count}</span>
@@ -268,9 +276,8 @@ class ReportService {
       defectsChartHtml = '<p style="color: #7f8c8d; font-style: italic;">Nenhum defeito classificado encontrado.</p>';
     }
 
-    // Formatação de data em português
     const formatDatePt = (dateStr?: string) => {
-      if (!dateStr) return '05 de agosto de 2022';
+      if (!dateStr) return '';
       try {
         const parts = dateStr.split('-');
         if (parts.length === 3) {
@@ -283,25 +290,26 @@ class ReportService {
           ];
           return `${parseInt(day, 10)} de ${months[monthNum]} de ${year}`;
         }
-      } catch (e) {}
+      } catch {
+        // Data fora do padrão: mostra como foi escrita
+      }
       return dateStr;
     };
 
-    const dateFormatted = targetInspection?.inspectionDate
-      ? targetInspection.inspectionDate.split('-').reverse().join('').substring(2)
-      : '160526';
-    const shortId = `A${dateFormatted}`;
+    // AAAA-MM-DD vira ADDMMAA
+    const [year, month, day] = (targetInspection?.inspectionDate || '').split('-');
+    const info = targetInspection?.reportInfo || {};
+    const shortId = day ? `A${day}${month}${year.slice(-2)}` : '';
     const inspectionDateFormatted = formatDatePt(targetInspection?.inspectionDate);
 
     const isFacade = project.type?.toLowerCase().includes('fachada') || 
                     inspectionsToReport.some(ins => ins.inspectionType?.toLowerCase().includes('fachada'));
     const reportTitle = isFacade ? 'RELATÓRIO PARCIAL DE INSPEÇÃO DE FACHADAS' : 'RELATÓRIO DE INSPEÇÃO DE TELHADOS E COBERTURA';
 
-    // 3. Montagem das páginas detalhadas de imagens/ortomosaicos (Página 2 em diante)
+    // Da página 2 em diante: uma página por ortomosaico ou foto
     let detailPagesHtml = '';
 
     inspectionsToReport.forEach(inspection => {
-      // Ortomosaicos
       if (inspection.orthoResults && inspection.orthoResults.length > 0) {
         inspection.orthoResults.forEach(ortho => {
           const orthoImgSrc = ortho.previewUrl || '';
@@ -313,7 +321,7 @@ class ReportService {
             return `
               <div class="legend-item">
                 <span class="legend-color" style="background-color: ${info.color};"></span>
-                <strong>${info.code}</strong> - ${info.label}
+                <strong>${info.code}</strong> - ${escapeHtml(info.label)}
               </div>
             `;
           }).join('');
@@ -324,7 +332,7 @@ class ReportService {
             return `
               <tr>
                 <td style="font-weight: bold; color: ${info.color};">${info.code}</td>
-                <td>${info.label}</td>
+                <td>${escapeHtml(info.label)}</td>
                 <td style="text-align: right;">${(det.confidence * 100).toFixed(2)}%</td>
               </tr>
             `;
@@ -356,7 +364,7 @@ class ReportService {
                 <h3 class="section-title">Localização das anomalias identificadas</h3>
                 <div class="image-wrapper-outer">
                   <div class="image-with-detections" data-detections="${escapeHtml(JSON.stringify(mappedDetections))}">
-                    <img src="${orthoImgSrc}" alt="Ortomosaico Processado">
+                    <img src="${escapeHtml(orthoImgSrc)}" alt="Ortomosaico Processado">
                   </div>
                 </div>
 
@@ -400,7 +408,6 @@ class ReportService {
         });
       }
 
-      // Imagens comuns
       if (inspection.images && inspection.images.length > 0) {
         inspection.images.forEach(image => {
           const imgSrc = image.url || '';
@@ -410,7 +417,7 @@ class ReportService {
           if (typeof detections === 'string') {
             try {
               detections = JSON.parse(detections);
-            } catch (error) {
+            } catch {
               detections = [];
             }
           }
@@ -422,7 +429,7 @@ class ReportService {
             return `
               <div class="legend-item">
                 <span class="legend-color" style="background-color: ${info.color};"></span>
-                <strong>${info.code}</strong> - ${info.label}
+                <strong>${info.code}</strong> - ${escapeHtml(info.label)}
               </div>
             `;
           }).join('');
@@ -432,7 +439,7 @@ class ReportService {
             return `
               <tr>
                 <td style="font-weight: bold; color: ${info.color};">${info.code}</td>
-                <td>${info.label}</td>
+                <td>${escapeHtml(info.label)}</td>
                 <td style="text-align: right;">${(det.confidence * 100).toFixed(2)}%</td>
               </tr>
             `;
@@ -464,7 +471,7 @@ class ReportService {
                 <h3 class="section-title">Localização das anomalias identificadas</h3>
                 <div class="image-wrapper-outer">
                   <div class="image-with-detections" data-detections="${escapeHtml(JSON.stringify(mappedDetections))}">
-                    <img src="${imgSrc}" alt="Imagem de Inspeção">
+                    <img src="${escapeHtml(imgSrc)}" alt="Imagem de Inspeção">
                   </div>
                 </div>
 
@@ -514,7 +521,7 @@ class ReportService {
       <html lang="pt-BR">
       <head>
           <meta charset="UTF-8">
-          <title>Relatório - ${project.name}</title>
+          <title>Relatório - ${field(project.name)}</title>
           <link rel="preconnect" href="https://fonts.googleapis.com">
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
           <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700;800&display=swap" rel="stylesheet">
@@ -798,22 +805,27 @@ class ReportService {
               <div class="page-content">
                   <h3 class="section-title">Informações da inspeção</h3>
                   <div class="info-container">
-                      <div class="info-item"><strong>ID:</strong> ${shortId}</div>
-                      <div class="info-item"><strong>Edificação inspecionada:</strong> ${project.name}</div>
-                      <div class="info-item"><strong>Piloto do drone:</strong> ${targetInspection?.inspectionResponsible || 'Alisson'}</div>
-                      <div class="info-item"><strong>Observador:</strong> Matheus</div>
-                      <div class="info-item"><strong>Responsável pela unidade:</strong> ${project.unitDirector || 'Nome'}</div>
-                      <div class="info-item"><strong>Contato do responsável:</strong> (71) 99999-9999</div>
-                      <div class="info-item"><strong>Solicitante da SUMAI:</strong> ${project.responsible || 'Jadi Ventin'}</div>
+                      <div class="info-item"><strong>ID:</strong> ${field(shortId)}</div>
+                      <div class="info-item"><strong>Edificação inspecionada:</strong> ${field(project.name)}</div>
+                      <div class="info-item"><strong>Piloto do drone:</strong> ${field(info.dronePilot)}</div>
+                      <div class="info-item"><strong>Observador:</strong> ${field(info.observer)}</div>
+                      <div class="info-item"><strong>Responsável pela unidade:</strong> ${field(info.unitResponsible || project.unitDirector)}</div>
+                      <div class="info-item"><strong>Contato do responsável:</strong> ${field(info.unitContact)}</div>
+                      <div class="info-item"><strong>Solicitante da SUMAI:</strong> ${field(info.requester || project.responsible)}</div>
+                  </div>
+
+                  <h3 class="section-title">Responsável técnico</h3>
+                  <div class="info-container">
+                      <div class="info-item"><strong>Nome:</strong> ${field(targetInspection?.inspectionResponsible)}</div>
                   </div>
 
                   <h3 class="section-title">Informações da edificação</h3>
                   <div class="info-container">
-                      <div class="info-item"><strong>Ano construído:</strong> ${project.buildingYear || 'N/A'}</div>
-                      <div class="info-item"><strong>Área construída:</strong> ${project.builtArea || '1000'} m²</div>
-                      <div class="info-item"><strong>Tipologia de telhado:</strong> ${project.roofTypology || 'Fibrocimento'}</div>
-                      <div class="info-item"><strong>Data da inspeção:</strong> ${inspectionDateFormatted}</div>
-                      <div class="info-item"><strong>Endereço:</strong> ${project.address || 'Av. Min. Antônio Carlos – Bairro, Cidade.'}</div>
+                      <div class="info-item"><strong>Ano construído:</strong> ${field(info.buildingYear || project.buildingYear)}</div>
+                      <div class="info-item"><strong>Área construída:</strong> ${field(info.builtArea || project.builtArea, ' m²')}</div>
+                      <div class="info-item"><strong>Tipologia de telhado:</strong> ${field(info.roofTypology || project.roofTypology)}</div>
+                      <div class="info-item"><strong>Data da inspeção:</strong> ${field(inspectionDateFormatted)}</div>
+                      <div class="info-item"><strong>Endereço:</strong> ${field(info.address || project.address)}</div>
                   </div>
 
                   <h3 class="section-title">Resultados da inspeção</h3>

@@ -1,4 +1,6 @@
 #!/bin/bash
+# © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 set -e
 
 SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
@@ -22,6 +24,7 @@ gcloud run deploy ai-service \
   --cpu 4 \
   --timeout 900 \
   --concurrency 1 \
+  --set-secrets AI_SERVICE_TOKEN=AI_SERVICE_TOKEN:latest \
   --project "$PROJECT_ID"
 
 echo "=========================================="

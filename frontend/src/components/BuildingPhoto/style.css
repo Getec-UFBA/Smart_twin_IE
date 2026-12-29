@@ -1,0 +1,16 @@
+/* © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE. */
+
+.building-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.building-photo.is-empty {
+  display: grid;
+  place-items: center;
+  background: var(--bs-border-color);
+  color: var(--bs-secondary-color);
+  font-size: 1.6rem;
+}

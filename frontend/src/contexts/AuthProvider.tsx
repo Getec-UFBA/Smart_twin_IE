@@ -1,0 +1,128 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
+import React, { useState, useEffect, type ReactNode } from 'react';
+import { 
+  signInWithEmailAndPassword, 
+  signOut as firebaseSignOut, 
+  onAuthStateChanged,
+  type User as FirebaseUser
+} from 'firebase/auth';
+import { auth, db } from '../config/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import api from '../services/api';
+import { AuthContext, type IUser, type LoginCredentials } from './AuthContext';
+
+/** Acompanha a sessão do Firebase e carrega o perfil de quem entrou. */
+export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<IUser | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
+      setLoading(true);
+      if (firebaseUser) {
+        try {
+          const tokenResult = await firebaseUser.getIdTokenResult(true);
+          const idToken = tokenResult.token;
+          const claimRole = tokenResult.claims.role as 'admin' | 'user' | undefined;
+          setToken(idToken);
+          
+          let loadedUser: IUser | null = null;
+
+          try {
+            const profileRes = await api.get('/profile/me');
+            if (profileRes.data && profileRes.data.role) {
+              loadedUser = profileRes.data as IUser;
+            }
+          } catch (apiErr) {
+            console.warn("API /profile/me indisponível no momento, usando fallback Firestore:", apiErr);
+          }
+
+          // Se a API não respondeu, lê o perfil direto do Firestore
+          if (!loadedUser) {
+            try {
+              const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
+              if (userDoc.exists()) {
+                loadedUser = { id: firebaseUser.uid, ...userDoc.data() } as IUser;
+              }
+            } catch (fsErr) {
+              console.warn("Erro ao buscar no Firestore pelo cliente:", fsErr);
+            }
+          }
+
+          if (loadedUser) {
+            // O papel do perfil é o mesmo que a API usa; o do token pode estar desatualizado
+            loadedUser.role = loadedUser.role || claimRole || 'user';
+            setUser(loadedUser);
+            localStorage.setItem('@gdp:user', JSON.stringify(loadedUser));
+          } else {
+            const basicUser: IUser = {
+              id: firebaseUser.uid,
+              email: firebaseUser.email || '',
+              role: claimRole || 'user'
+            };
+            setUser(basicUser);
+            localStorage.setItem('@gdp:user', JSON.stringify(basicUser));
+          }
+        } catch (error) {
+          console.error("Erro ao processar autenticação:", error);
+          await firebaseSignOut(auth);
+        }
+      } else {
+        setUser(null);
+        setToken(null);
+        localStorage.clear();
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const login = async ({ email, password }: LoginCredentials) => {
+    const cleanEmail = (email || '').trim();
+    const userCredential = await signInWithEmailAndPassword(auth, cleanEmail, password);
+    const tokenResult = await userCredential.user.getIdTokenResult(true);
+    const idToken = tokenResult.token;
+    const claimRole = tokenResult.claims.role as 'admin' | 'user' | undefined;
+    
+    setToken(idToken);
+
+    // Já carrega o perfil: a próxima tela depende do papel do usuário
+    try {
+      const profileRes = await api.get('/profile/me');
+      if (profileRes.data) {
+        const userData = profileRes.data as IUser;
+        userData.role = userData.role || claimRole || 'user';
+        setUser(userData);
+        localStorage.setItem('@gdp:user', JSON.stringify(userData));
+        return;
+      }
+    } catch {
+      // Se a API não respondeu, lê o perfil direto do Firestore
+      const userDoc = await getDoc(doc(db, 'users', userCredential.user.uid));
+      if (userDoc.exists()) {
+        const userData = { id: userCredential.user.uid, ...userDoc.data() } as IUser;
+        userData.role = userData.role || claimRole || 'user';
+        setUser(userData);
+        localStorage.setItem('@gdp:user', JSON.stringify(userData));
+      }
+    }
+  };
+
+  const logout = async () => {
+    await firebaseSignOut(auth);
+  };
+
+  const updateUser = (data: IUser) => {
+    setUser(data);
+    localStorage.setItem('@gdp:user', JSON.stringify(data));
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, token, loading, login, logout, updateUser }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};

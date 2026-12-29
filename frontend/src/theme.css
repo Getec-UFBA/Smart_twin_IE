@@ -1,3 +1,60 @@
+/* © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE. */
+
+/*
+ * Padrões do site: mude cores e tamanhos aqui, não nas páginas.
+ *   --brand        texto, ícones e bordas verdes
+ *   --brand-solid  fundo verde com texto branco
+ *   --chrome       cabeçalho e rodapé
+ *   .app-skin      todas as páginas
+ */
+/* A letra Archivo vem de @fontsource-variable/archivo (main.tsx) */
+:root {
+  --font-brand: 'Archivo Variable', system-ui, sans-serif;
+  --header-height: 64px;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --shadow-hover: 0 8px 20px rgba(15, 23, 42, 0.1);
+}
+
+body.light {
+  --brand: #198754;
+  --brand-solid: #198754;
+  --brand-strong: #157347;
+  --page-bg: #f3f6f5;
+  --page-glow: #dcebe3;
+  --chrome: #0d3b26;
+  --chrome-line: rgba(255, 255, 255, 0.14);
+  --chrome-muted: #c3d9cd;
+  --chrome-accent: #34d399;
+  --frame-bg: #f8faf9;
+  --shadow-frame: 0 1px 2px rgba(13, 59, 38, 0.05), 0 18px 48px -20px rgba(13, 59, 38, 0.22);
+  --pending: #e0a100;
+  --pending-bg: #ffedc2;
+  --pending-text: #4d3800;
+}
+
+body.dark {
+  --brand: #34d399;
+  --brand-solid: #198754;
+  --brand-strong: #157347;
+  --page-bg: #15181b;
+  --page-glow: #16291f;
+  --chrome: #0a2a1c;
+  --chrome-line: rgba(255, 255, 255, 0.14);
+  --chrome-muted: #c3d9cd;
+  --chrome-accent: #34d399;
+  --frame-bg: #191d20;
+  --shadow-frame: 0 18px 48px -20px rgba(0, 0, 0, 0.7);
+  --pending: #e0a100;
+  --pending-bg: #4a3a12;
+  --pending-text: #ffdc8a;
+}
+
+body {
+  background: linear-gradient(var(--page-glow), var(--page-bg) 520px) no-repeat var(--page-bg);
+}
+
 body.light {
   --bs-primary: #198754; /* Verde */
   --bs-secondary: #6c757d; /* Cinza */
@@ -33,6 +90,16 @@ body.dark .form-select {
   background-color: #2b3035;
   color: #fff;
   border-color: #495057;
+}
+
+/* A seta padrão do Bootstrap é escura e some neste fundo */
+body.dark .form-select {
+  --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23dee2e6' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
+
+/* O Bootstrap mantém esta classe clara em qualquer tema */
+body.dark .bg-light {
+  background-color: var(--bs-tertiary-bg) !important;
 }
 
 body.dark .form-control:focus,
@@ -93,4 +160,358 @@ body.dark .list-group-item {
   background-color: #198754 !important;
   border-color: #198754 !important;
   color: #fff !important;
+}
+
+/* VISUAL PADRÃO DAS PÁGINAS */
+.app-skin {
+  --bs-primary-rgb: 25, 135, 84;
+  --primary-green: var(--brand-solid);
+  --primary-hover: var(--brand-strong);
+  --bg-main: var(--page-bg);
+  --card-bg: var(--bs-card-bg);
+  --text-main: var(--bs-body-color);
+  --text-muted: var(--bs-secondary-color);
+  --border-color: var(--bs-border-color);
+  --card-shadow: var(--shadow);
+  --card-shadow-hover: var(--shadow-hover);
+}
+
+.app-skin h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.app-skin .page-lead {
+  max-width: 70ch;
+  margin: 6px 0 0;
+  color: var(--bs-secondary-color);
+}
+
+.app-skin :is(a, button):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+body.dark .app-skin .btn-outline-primary:not(:hover) {
+  color: var(--brand) !important;
+  border-color: var(--brand) !important;
+}
+
+/*
+ * VISUAL NOVO: todas as páginas.
+ * Cards arredondados com sombra leve, e a foto no lugar do enfeite. Vale também para as janelas dessas páginas.
+ */
+.restyled,
+body:has(.restyled) > .modal {
+  --radius: 14px;
+  --radius-sm: 8px;
+  --shadow: 0 1px 2px rgba(13, 59, 38, 0.05), 0 6px 18px -10px rgba(13, 59, 38, 0.18);
+  --shadow-hover: 0 2px 4px rgba(13, 59, 38, 0.06), 0 16px 32px -14px rgba(13, 59, 38, 0.32);
+  font-family: var(--font-brand);
+}
+
+/* Botões e cards com o mesmo arredondado */
+.restyled :is(.btn, .card),
+body:has(.restyled) > .modal .btn {
+  border-radius: var(--radius);
+}
+
+body:has(.restyled) > .modal {
+  --bg-main: var(--page-bg);
+}
+
+body:has(.restyled) > .modal .modal-content {
+  background: var(--bs-card-bg);
+}
+
+.site-main.restyled {
+  max-width: 1480px;
+  padding: clamp(28px, 4vw, 56px) clamp(16px, 4vw, 56px) 80px;
+}
+
+.restyled :is(h1, h2) {
+  font-stretch: 88%;
+  text-wrap: balance;
+}
+
+.app-skin.restyled h1 {
+  margin: 0;
+  font-size: clamp(2.1rem, 4vw, 3.3rem);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
+}
+
+.app-skin.restyled .page-lead {
+  margin-top: 12px;
+  font-size: 1.05rem;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 40px;
+  margin-bottom: 36px;
+}
+
+/* Bloco com fundo próprio */
+.panel {
+  padding: 24px;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--radius);
+  background: var(--bs-card-bg);
+  box-shadow: var(--shadow);
+}
+
+.panel h2 {
+  margin: 0 0 20px;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+/* Cards com foto: ao passar o mouse, a sombra cresce e a foto aproxima um pouco */
+:is(.project-link, .archive-card, .photo-result) {
+  transition: box-shadow 0.2s, border-color 0.2s;
+}
+
+:is(.project-link, .archive-card, .photo-result):hover {
+  border-color: var(--brand);
+  box-shadow: var(--shadow-hover);
+}
+
+:is(.project-link, .archive-card, .photo-result) img {
+  transition: transform 0.35s ease;
+}
+
+:is(.project-link, .archive-card, .photo-result):hover img {
+  transform: scale(1.03);
+}
+
+.resolved-ring {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  font-weight: 700;
+}
+
+.resolved-ring::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--ring-fill, var(--brand)) var(--percent), var(--ring-track, var(--bs-border-color)) 0);
+  content: '';
+  mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+}
+
+/* Busca e filtros em uma linha só */
+.list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  margin-bottom: 28px;
+  padding: 0 20px;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--radius);
+  background: var(--bs-card-bg);
+  box-shadow: var(--shadow);
+}
+
+.list-search {
+  display: flex;
+  flex: 1 1 280px;
+  align-items: center;
+  gap: 12px;
+  color: var(--bs-secondary-color);
+}
+
+.list-search input {
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--bs-body-color);
+  font-size: 1.05rem;
+}
+
+.list-tools:has(.list-search input:focus) {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.16);
+}
+
+.list-filters {
+  display: flex;
+  align-self: stretch;
+  gap: 24px;
+  overflow-x: auto;
+}
+
+.list-filters button {
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--bs-secondary-color);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.list-filters button:hover {
+  color: var(--bs-body-color);
+}
+
+.list-filters button[aria-pressed='true'] {
+  border-bottom-color: var(--brand);
+  color: var(--bs-body-color);
+}
+
+.app-skin .list-filters button:focus-visible {
+  outline-offset: -3px;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--bs-secondary-color);
+}
+
+.icon-button:hover {
+  background: var(--bs-border-color);
+  color: var(--bs-body-color);
+}
+
+.icon-button.danger:hover {
+  background: rgba(220, 53, 69, 0.14);
+  color: #dc3545;
+}
+
+.empty-note {
+  padding: 48px 0;
+}
+
+.empty-note h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.empty-note p {
+  color: var(--bs-secondary-color);
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+/* Usado no painel e na revisão de imagens, dentro do projeto */
+.error-message {
+  padding: 12px;
+  border-radius: var(--radius);
+  background-color: rgba(220, 53, 69, 0.1);
+  color: #dc3545;
+  border: 1px solid rgba(220, 53, 69, 0.2);
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+/* Blocos cinza enquanto os dados carregam */
+.skeleton {
+  border-radius: var(--radius);
+  background: var(--bs-border-color);
+  animation: skeleton-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes skeleton-pulse {
+  from { opacity: 0.35; }
+  to { opacity: 0.75; }
+}
+
+/* De onde veio a inspeção: analisada pela IA ou só guardada */
+.origin-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--bs-border-color);
+  background: var(--bs-card-bg);
+  color: var(--bs-secondary-color);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.origin-tag.ai {
+  border-color: transparent;
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--brand);
+}
+
+body.light .origin-tag.ai {
+  background: #dff3e9;
+  color: #146c43;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Barra de progresso dos envios */
+.progress {
+  --bs-progress-height: 10px;
+  --bs-progress-bg: var(--bs-border-color);
+  --bs-progress-bar-bg: var(--brand);
+  --bs-progress-border-radius: 999px;
+}
+
+/* JANELAS */
+.modal-content {
+  overflow-y: auto;
+  max-height: 90vh;
+  padding: 2rem;
+  border-radius: var(--radius);
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+}
+
+.modal-content img {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin: 0 auto;
+}
+
+body.dark .form-label {
+  color: #adb5bd;
+}
+
+@media (max-width: 575.98px) {
+  .modal-content {
+    padding: 0.75rem;
+  }
 }

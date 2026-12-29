@@ -1,3 +1,5 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 export interface IOAE {
   id: string;
   name: string;
@@ -46,7 +48,19 @@ export interface IOrthoResult {
   hash?: string;
 }
 
-// Nova interface IInspection (substitui IFolder)
+/** Dados do laudo informados na inspeção. Os vazios usam o valor do projeto, quando existe. */
+export interface IInspectionReportInfo {
+  dronePilot?: string;
+  observer?: string;
+  requester?: string;
+  unitResponsible?: string;
+  unitContact?: string;
+  buildingYear?: string;
+  builtArea?: string;
+  roofTypology?: string;
+  address?: string;
+}
+
 export interface IInspection {
   id: string;
   inspectionType: string;
@@ -57,6 +71,7 @@ export interface IInspection {
   orthoResults?: IOrthoResult[];
   orthoStatus?: string | null;
   isPast?: boolean;
+  reportInfo?: IInspectionReportInfo;
 }
 export interface IProject {
   id: string;
@@ -84,6 +99,7 @@ export interface IProject {
   inspections?: IInspection[];
   cadFiles?: ILibraryFile[];
   bimFiles?: ILibraryFile[];
+  extraFiles?: ILibraryFile[];
   photogrammetryProducts?: IPhotogrammetryBatch[];
   onlyLibrary?: boolean;
 }

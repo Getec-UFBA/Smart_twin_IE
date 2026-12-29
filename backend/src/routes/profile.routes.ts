@@ -1,14 +1,13 @@
-import { Router } from 'express';
-import multer from 'multer';
-import uploadConfig from '../config/upload';
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
+import { asyncRouter } from './asyncRouter';
 import ProfileController from '../controllers/ProfileController';
 import { authenticateToken } from '../middlewares/auth';
 
-const profileRouter = Router();
-const uploadAvatar = multer({ storage: uploadConfig.storage(uploadConfig.avatarsDirectory) });
+const profileRouter = asyncRouter();
 const profileController = new ProfileController();
 
-// Todas as rotas de perfil precisam de autenticação
+// Exige autenticação em todas as rotas abaixo
 profileRouter.use(authenticateToken);
 
 profileRouter.get('/me', profileController.show);

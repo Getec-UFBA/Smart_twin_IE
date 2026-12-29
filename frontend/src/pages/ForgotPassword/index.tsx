@@ -1,11 +1,16 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../../config/firebase';
-import { FaEnvelope, FaArrowRight, FaCheckCircle, FaExclamationCircle } from 'react-icons/fa';
-import './style.css';
+import AuthShell from '../../components/AuthShell';
+import { FaEnvelope, FaExclamationCircle } from 'react-icons/fa';
+import tiles from '../../assets/images/ortho/tiles.webp';
+import { errorDetails } from '../../services/errors';
 
+/** Pedido do link para criar uma nova senha. */
 const ForgotPassword = () => {
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
@@ -20,9 +25,9 @@ const ForgotPassword = () => {
     try {
       await sendPasswordResetEmail(auth, email);
       setSuccess(true);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      if (err.code === 'auth/user-not-found') {
+      if (errorDetails(err).code === 'auth/user-not-found') {
         setError(t('forgot_password.error_email_not_found'));
       } else {
         setError("Erro ao enviar e-mail de recuperação. Verifique o endereço digitado.");
@@ -34,32 +39,20 @@ const ForgotPassword = () => {
 
   if (success) {
     return (
-      <div className="forgot-password-container">
-        <div className="forgot-password-box">
-          <div className="success-container animate-fade-in text-center">
-            <FaCheckCircle className="success-icon mb-3" size={50} color="#28a745" />
-            <h2>E-mail Enviado!</h2>
-            <p>Enviamos um link de recuperação para <strong>{email}</strong>. Por favor, verifique sua caixa de entrada e spam.</p>
-            <Link to="/login" className="forgot-password-button mt-4 d-inline-block text-decoration-none text-white p-2 rounded bg-primary">
-              {t('forgot_password.go_to_login')}
-            </Link>
-          </div>
-        </div>
-      </div>
+      <AuthShell
+        title={t('forgot_password.sent_title')}
+        subtitle={<>{t('forgot_password.sent_text')} <strong>{email}</strong>. {t('forgot_password.sent_spam')}</>}
+        photo={tiles}
+      >
+        <Link to="/login" className="form-submit">{t('forgot_password.go_to_login')}</Link>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="forgot-password-container">
-      <div className="forgot-password-box">
-        <form onSubmit={handleSubmit} className="forgot-password-form">
-          <h2>{t('forgot_password.title')}</h2>
-          <p>Informe seu e-mail para receber um link de redefinição de senha.</p>
-          {error && (
-            <div className="status-alert error d-flex align-items-center gap-2 justify-content-center mb-3">
-              <FaExclamationCircle /> {error}
-            </div>
-          )}
+    <AuthShell title={t('forgot_password.title')} subtitle={t('forgot_password.lead')} photo={tiles}>
+        <form onSubmit={handleSubmit}>
+          {error && <div className="status-alert error" role="alert"><FaExclamationCircle /> {error}</div>}
           <div className="input-group-custom">
             <label htmlFor="email">{t('forgot_password.email_label')}</label>
             <div className="input-wrapper">
@@ -74,15 +67,14 @@ const ForgotPassword = () => {
               />
             </div>
           </div>
-          <button type="submit" className="forgot-password-button" disabled={loading}>
-            {loading ? "Enviando..." : <><FaArrowRight /> Enviar Link de Recuperação</>}
+          <button type="submit" className="form-submit" disabled={loading}>
+            {t(loading ? 'forgot_password.sending' : 'forgot_password.send')}
           </button>
         </form>
-        <div className="back-to-login text-center mt-3">
-          <Link to="/login" className="text-decoration-none">{t('forgot_password.back_to_login')}</Link>
+        <div className="form-links">
+          <Link to="/login">{t('forgot_password.back_to_login')}</Link>
         </div>
-      </div>
-    </div>
+    </AuthShell>
   );
 };
 

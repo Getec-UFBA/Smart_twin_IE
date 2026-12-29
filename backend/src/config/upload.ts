@@ -1,10 +1,10 @@
-import multer from 'multer';
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import path from 'path';
-import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 
-// No Firebase Functions, o único diretório gravável é o os.tmpdir()
+// No Firebase Functions, só a pasta temporária do sistema aceita gravação
 const isProduction = process.env.NODE_ENV === 'production' || !!process.env.FUNCTION_NAME;
 
 const rootTmp = isProduction ? os.tmpdir() : path.resolve(__dirname, '..', '..', 'tmp');
@@ -12,7 +12,6 @@ const rootTmp = isProduction ? os.tmpdir() : path.resolve(__dirname, '..', '..',
 const tmpFolder = path.join(rootTmp, 'uploads');
 const reviewsTempFolder = path.join(rootTmp, 'reviews');
 const projectsUploadFolder = path.resolve(__dirname, '../../public/uploads/projects');
-const avatarsUploadFolder = path.resolve(__dirname, '../../public/uploads/avatars');
 
 if (!fs.existsSync(tmpFolder)) {
   fs.mkdirSync(tmpFolder, { recursive: true });
@@ -25,13 +24,4 @@ export default {
   tempDirectory: tmpFolder,
   reviewsDirectory: reviewsTempFolder,
   projectsDirectory: projectsUploadFolder,
-  avatarsDirectory: avatarsUploadFolder,
-  storage: (directory: string) => multer.diskStorage({
-    destination: directory,
-    filename(request, file, callback) {
-      const fileHash = crypto.randomBytes(10).toString('hex');
-      const fileName = `${fileHash}-${file.originalname.replace(/\s/g, '_')}`;
-      return callback(null, fileName);
-    },
-  }),
 };

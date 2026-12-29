@@ -1,31 +1,24 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Container, Row, Col, Card, Button, Form, Modal, Badge } from 'react-bootstrap';
-import { 
-  FaBook, 
-  FaFolder, 
-  FaImages, 
-  FaPlus, 
-  FaSearch, 
-  FaMapMarkerAlt, 
-  FaUser, 
-  FaInfoCircle, 
-  FaCalendarAlt,
-  FaEdit,
-  FaTrashAlt
-} from 'react-icons/fa';
+import { Row, Col, Button, Form, Modal } from 'react-bootstrap';
+import { FaPlus, FaSearch, FaEdit, FaTrashAlt } from 'react-icons/fa';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../config/firebase';
 import type { IProject } from '../../models/IProject';
 import EditLibraryProjectModal from '../../components/EditLibraryProjectModal';
+import BuildingPhoto from '../../components/BuildingPhoto';
 import './style.css';
 
+/** Biblioteca: edificações com arquivos guardados, sem passar pela IA. */
 const Biblioteca: React.FC = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const navigate = useNavigate();
 
   const [projects, setProjects] = useState<IProject[]>([]);
@@ -34,14 +27,14 @@ const Biblioteca: React.FC = () => {
   const [typeFilter, setTypeFilter] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
 
-  // Estados para edição e exclusão de projeto
+  // Edição e exclusão
   const [editingProject, setEditingProject] = useState<IProject | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState<IProject | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  // Formulário de novo projeto
+  // Formulário de nova edificação
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [type, setType] = useState('Edifício');
@@ -59,20 +52,13 @@ const Biblioteca: React.FC = () => {
   const [customRoof, setCustomRoof] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchProjects = async () => {
-    setLoading(true);
-    try {
-      const response = await api.get('/projects');
-      setProjects(response.data);
-    } catch (err) {
-      console.error('Erro ao buscar projetos para a biblioteca:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchProjects();
+    let active = true;
+    api.get<IProject[]>('/projects')
+      .then(({ data }) => { if (active) setProjects(data); })
+      .catch(err => console.error('Erro ao buscar projetos para a biblioteca:', err))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   const handleCoverFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -135,7 +121,6 @@ const Biblioteca: React.FC = () => {
       setRoofTypology('');
       setCustomFacade(false);
       setCustomRoof(false);
-      fetchProjects();
       navigate(`/biblioteca/${response.data.id}`);
     } catch (err) {
       console.error('Erro ao criar projeto:', err);
@@ -161,19 +146,17 @@ const Biblioteca: React.FC = () => {
     }
   };
 
-  // Filtros
   const filteredProjects = useMemo(() => {
     return projects.filter(p => {
       const matchesSearch = !searchTerm || 
         p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.address.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        p.address?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         p.responsible?.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesType = !typeFilter || p.type === typeFilter;
       return matchesSearch && matchesType;
     });
   }, [projects, searchTerm, typeFilter]);
 
-  // Estatísticas da biblioteca
   const stats = useMemo(() => {
     let totalInspections = 0;
     let totalPhotos = 0;
@@ -200,244 +183,123 @@ const Biblioteca: React.FC = () => {
   }, [projects]);
 
   return (
-    <div className="biblioteca-container animate-fade-in">
-      <Container>
-        {/* HEADER DA BIBLIOTECA */}
-        <div className="biblioteca-header mb-4">
-          <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-            <div>
-              <div className="d-flex align-items-center gap-2">
-                <FaBook className="fs-2" style={{ color: '#10b981' }} />
-                <h1 className="mb-0 fw-bold">{t('library.title', 'Biblioteca')}</h1>
-              </div>
-              <p className="text-muted mt-1 mb-0">
-                {t('library.subtitle', 'Repositório de imagens e documentos para inspeções e edificações')}
-              </p>
-            </div>
-
-            <Button 
-              variant="primary" 
-              className="d-flex align-items-center gap-2"
-              onClick={() => setShowCreateModal(true)}
-            >
-              <FaPlus /> Novo Projeto na Biblioteca
-            </Button>
+    <div>
+        <div className="page-head">
+          <div>
+            <h1>{t('library.title')}</h1>
+            <p className="page-lead">{t('library.banner_info')}</p>
           </div>
+          <Button onClick={() => setShowCreateModal(true)}>
+            <FaPlus className="me-2" aria-hidden="true" />{t('library.new_building')}
+          </Button>
         </div>
 
-        {/* STATS CARDS */}
-        <div className="biblioteca-stats-grid mb-4">
-          <div className="bib-stat-card">
-            <div className="bib-stat-icon projects"><FaFolder style={{ color: '#10b981' }} /></div>
-            <div>
-              <span className="bib-stat-label">Total de Projetos</span>
-              <h3 className="bib-stat-val">{stats.totalProjects}</h3>
+        <div className="list-tools">
+          <label className="list-search">
+            <FaSearch aria-hidden="true" />
+            <input
+              type="search"
+              aria-label={t('library.search_projects')}
+              placeholder={t('library.search_projects')}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </label>
+          {uniqueTypes.length > 1 && (
+            <div className="list-filters" role="group" aria-label={t('library.filter_type')}>
+              {['', ...uniqueTypes].map(option => (
+                <button key={option} type="button" aria-pressed={typeFilter === option} onClick={() => setTypeFilter(option)}>
+                  {option || t('library.all_types')}
+                </button>
+              ))}
             </div>
-          </div>
-
-          <div className="bib-stat-card">
-            <div className="bib-stat-icon inspections"><FaCalendarAlt style={{ color: '#10b981' }} /></div>
-            <div>
-              <span className="bib-stat-label">Total de Inspeções</span>
-              <h3 className="bib-stat-val">{stats.totalInspections}</h3>
-            </div>
-          </div>
-
-          <div className="bib-stat-card">
-            <div className="bib-stat-icon photos"><FaImages style={{ color: '#10b981' }} /></div>
-            <div>
-              <span className="bib-stat-label">Total de Fotos</span>
-              <h3 className="bib-stat-val">{stats.totalPhotos}</h3>
-            </div>
-          </div>
+          )}
         </div>
 
-        {/* BANNER INFORMATIVO */}
-        <div className="bib-info-banner mb-4">
-          <FaInfoCircle className="info-icon" style={{ color: '#10b981' }} />
-          <span>
-            {t('library.banner_info', 'Nesta aba não há detecção com IA ou plano de ação. Utilize para armazenar e consultar imagens, projetos CAD/BIM e levantamentos fotogramétricos.')}
-          </span>
-        </div>
-
-        {/* BARRA DE PESQUISA E FILTROS */}
-        <div className="bib-search-card mb-4">
-          <Row className="g-3 align-items-center">
-            <Col lg={7}>
-              <div className="search-input-wrapper">
-                <FaSearch className="search-icon" style={{ color: '#10b981' }} />
-                <input 
-                  type="text" 
-                  placeholder={t('library.search_projects', 'Buscar projetos na biblioteca por nome, endereço ou responsável...')}
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-              </div>
-            </Col>
-            <Col lg={5}>
-              <div className="d-flex gap-2">
-                <Form.Select 
-                  value={typeFilter} 
-                  onChange={(e) => setTypeFilter(e.target.value)}
-                  className="bib-type-select"
-                >
-                  <option value="">Todos os Tipos</option>
-                  {uniqueTypes.map(t => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </Form.Select>
-              </div>
-            </Col>
-          </Row>
-        </div>
-
-        {/* GRID DE PROJETOS NA BIBLIOTECA */}
         {loading ? (
-          <div className="bib-loading">
-            <div className="spinner-border text-success" role="status"></div>
-            <p>Carregando projetos da biblioteca...</p>
+          <div className="archive-list" aria-busy="true">
+            {[1, 2, 3, 4].map(n => <div key={n} className="skeleton" style={{ height: 320 }} />)}
           </div>
         ) : filteredProjects.length === 0 ? (
-          <div className="bib-empty-state">
-            <FaBook className="empty-icon" style={{ color: '#10b981' }} />
-            <h4>Nenhum projeto encontrado</h4>
-            <p className="text-muted">Crie um novo projeto ou ajuste os termos da busca.</p>
+          <div className="empty-note">
+            <h2>{t('library.empty_title')}</h2>
+            <p>{t('library.empty_text')}</p>
           </div>
         ) : (
-          <Row className="g-4">
-            {filteredProjects.map((project) => {
-              const allInspections = project.inspections || [];
-              const allPhotosCount = allInspections.reduce((acc, i) => acc + (i.images?.length || 0), 0);
+          <>
+            <p className="archive-total">
+              {[
+                t('library.count_buildings', { count: stats.totalProjects }),
+                t('library.count_inspections', { count: stats.totalInspections }),
+                t('library.count_photos', { count: stats.totalPhotos }),
+              ].join(', ')}
+            </p>
+            <ul className="archive-list">
+              {filteredProjects.map((project) => {
+                const inspections = project.inspections || [];
+                const photos = inspections.reduce((sum, i) => sum + (i.images?.length || 0), 0);
+                const facts = [
+                  project.type,
+                  project.buildingYear && t('library.fact_year', { year: project.buildingYear }),
+                  project.builtArea && `${project.builtArea} m²`,
+                  project.roofTypology && t('library.fact_roof', { roof: project.roofTypology }),
+                  project.facadeTypology && t('library.fact_facade', { facade: project.facadeTypology }),
+                ].filter(Boolean).join(', ');
 
-              return (
-                <Col key={project.id} xs={12} md={6} lg={4}>
-                  <Card className="bib-project-card h-100" onClick={() => navigate(`/biblioteca/${project.id}`)}>
-                    <div className="bib-card-img-wrapper">
-                      <Card.Img 
-                        variant="top" 
-                        src={project.coverImageUrl || 'https://images.unsplash.com/photo-1541888946425-d0fbb1861564?auto=format&fit=crop&w=800&q=80'} 
-                        alt={project.name} 
-                      />
-                      <Badge bg="dark" className="bib-type-badge">
-                        {project.type}
-                      </Badge>
-                    </div>
-
-                    <Card.Body className="d-flex flex-direction-column flex-column justify-content-between">
-                      <div>
-                        <div className="d-flex align-items-center justify-content-between mb-2">
-                          <h4 className="bib-project-title mb-0">{project.name}</h4>
-                          {project.buildingAcronym && (
-                            <Badge bg="light" text="dark" className="border ms-2">
-                              {project.buildingAcronym}
-                            </Badge>
-                          )}
-                        </div>
-                        
-                        <div className="bib-project-meta mb-3">
-                          <div className="meta-row">
-                            <FaMapMarkerAlt className="meta-icon" style={{ color: '#10b981' }} />
-                            <span className="truncate">{project.address || 'Endereço não informado'}</span>
-                          </div>
-                          <div className="meta-row">
-                            <FaUser className="meta-icon" style={{ color: '#10b981' }} />
-                            <span className="truncate">{project.responsible || 'Responsável'}</span>
-                          </div>
-                          {project.unitDirector && (
-                            <div className="meta-row">
-                              <span className="small text-muted fw-semibold">Direção:</span>
-                              <span className="truncate">{project.unitDirector}</span>
-                            </div>
-                          )}
-                        </div>
-
-                        {(project.buildingYear || project.builtArea || project.facadeTypology || project.roofTypology) && (
-                          <div className="d-flex flex-wrap gap-1 mb-3">
-                            {project.buildingYear && (
-                              <span className="badge bg-light text-secondary border small fw-normal">
-                                Ano: {project.buildingYear}
-                              </span>
-                            )}
-                            {project.builtArea && (
-                              <span className="badge bg-light text-secondary border small fw-normal">
-                                {project.builtArea} m²
-                              </span>
-                            )}
-                            {project.facadeTypology && (
-                              <span className="badge bg-light text-secondary border small fw-normal">
-                                Fachada: {project.facadeTypology}
-                              </span>
-                            )}
-                            {project.roofTypology && (
-                              <span className="badge bg-light text-secondary border small fw-normal">
-                                Telhado: {project.roofTypology}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      <div>
-                        <div className="bib-card-counters mb-3">
-                          <span className="bib-counter-pill">
-                            <FaFolder className="me-1" style={{ color: '#10b981' }} /> {allInspections.length} {allInspections.length === 1 ? 'Inspeção' : 'Inspeções'}
-                          </span>
-                          <span className="bib-counter-pill">
-                            <FaImages className="me-1" style={{ color: '#10b981' }} /> {allPhotosCount} {allPhotosCount === 1 ? 'Foto' : 'Fotos'}
-                          </span>
-                        </div>
-
-                        <div className="d-flex gap-2">
-                          <Button 
-                            variant="primary" 
-                            className="flex-grow-1 d-flex align-items-center justify-content-center gap-2"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`/biblioteca/${project.id}`);
-                            }}
-                          >
-                            <FaFolder /> {t('library.open_project', 'Abrir Edificação')}
-                          </Button>
-                          <Button 
-                            variant="outline-secondary" 
-                            className="d-flex align-items-center justify-content-center px-3"
-                            title="Editar Informações da Edificação"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingProject(project);
-                              setShowEditModal(true);
-                            }}
-                          >
-                            <FaEdit />
-                          </Button>
-                          <Button 
-                            variant="outline-danger" 
-                            className="d-flex align-items-center justify-content-center px-3"
-                            title="Excluir Edificação"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setProjectToDelete(project);
-                              setShowDeleteModal(true);
-                            }}
-                          >
-                            <FaTrashAlt />
-                          </Button>
-                        </div>
-                      </div>
-                    </Card.Body>
-                  </Card>
-                </Col>
-              );
-            })}
-          </Row>
+                return (
+                  <li key={project.id}>
+                    <Link to={`/biblioteca/${project.id}`} className="archive-card">
+                      <span className="archive-photo"><BuildingPhoto src={project.coverImageUrl} /></span>
+                      <span className="archive-text">
+                        <strong>{project.name}{project.buildingAcronym && ` (${project.buildingAcronym})`}</strong>
+                        <span>{project.address || t('library.no_address')}</span>
+                        <span>{facts}</span>
+                        <span>{project.responsible}</span>
+                        {project.unitDirector && <span>{t('library.director', { name: project.unitDirector })}</span>}
+                      </span>
+                      <span className="archive-counts">
+                        {t('library.count_inspections', { count: inspections.length })}, {t('library.count_photos', { count: photos }).toLowerCase()}
+                      </span>
+                    </Link>
+                    <span className="archive-actions">
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={t('library.edit_label', { name: project.name })}
+                        onClick={() => {
+                          setEditingProject(project);
+                          setShowEditModal(true);
+                        }}
+                      >
+                        <FaEdit aria-hidden="true" />
+                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          className="icon-button danger"
+                          aria-label={t('library.delete_label', { name: project.name })}
+                          onClick={() => {
+                            setProjectToDelete(project);
+                            setShowDeleteModal(true);
+                          }}
+                        >
+                          <FaTrashAlt aria-hidden="true" />
+                        </button>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
 
-        {/* MODAL DE CRIAÇÃO DE PROJETO */}
+        {/* Janela de nova edificação */}
         <Modal show={showCreateModal} onHide={() => setShowCreateModal(false)} centered size="lg">
           <Form onSubmit={handleCreateProject}>
             <Modal.Header closeButton>
               <Modal.Title className="fw-bold">
-                <FaFolder className="me-2" style={{ color: '#10b981' }} /> Criar Projeto para Biblioteca
+                {t('library.new_building')}
               </Modal.Title>
             </Modal.Header>
             <Modal.Body>
@@ -551,9 +413,9 @@ const Biblioteca: React.FC = () => {
                 </Col>
               </Row>
 
-              {/* SEÇÃO DE SISTEMAS (FACHADA, TELHADO E COBERTURA) */}
+              {/* Sistemas: fachada e cobertura */}
               <div className="border-top pt-3 mt-2 mb-2">
-                <h6 className="fw-bold mb-3 d-flex align-items-center gap-2" style={{ color: '#10b981' }}>
+                <h6 className="fw-bold mb-3 d-flex align-items-center gap-2" style={{ color: 'var(--brand)' }}>
                   Sistemas
                 </h6>
                 <Row>
@@ -633,7 +495,7 @@ const Biblioteca: React.FC = () => {
                 </Row>
               </div>
 
-              {/* UPLOAD DA IMAGEM DE CAPA */}
+              {/* Foto de capa */}
               <div className="border-top pt-3 mt-2">
                 <Form.Group className="mb-3">
                   <Form.Label>Imagem de Capa <span className="text-muted fw-normal small">(opcional)</span></Form.Label>
@@ -684,20 +546,17 @@ const Biblioteca: React.FC = () => {
           </Form>
         </Modal>
 
-        {/* MODAL DE EDIÇÃO DE PROJETO */}
+        {/* Janela de edição */}
         <EditLibraryProjectModal
           show={showEditModal}
-          onHide={() => {
-            setShowEditModal(false);
-            setEditingProject(null);
-          }}
+          onHide={() => setShowEditModal(false)}
           project={editingProject}
           onSuccess={(updatedProject) => {
             setProjects(prev => prev.map(p => p.id === updatedProject.id ? { ...p, ...updatedProject } : p));
           }}
         />
 
-        {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO */}
+        {/* Confirmação de exclusão */}
         <Modal show={showDeleteModal} onHide={() => !deleting && setShowDeleteModal(false)} centered size="sm">
           <Modal.Header closeButton>
             <Modal.Title className="fs-6 fw-bold text-danger">Excluir Edificação</Modal.Title>
@@ -715,7 +574,6 @@ const Biblioteca: React.FC = () => {
             </Button>
           </Modal.Footer>
         </Modal>
-      </Container>
     </div>
   );
 };

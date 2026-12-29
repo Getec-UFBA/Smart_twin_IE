@@ -1,26 +1,35 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
-import { Row, Col, Card, Button, Form, Modal, Alert, Badge, ProgressBar } from 'react-bootstrap';
+import { isCanceled } from '../../services/errors';
+import { useAuth } from '../../contexts/AuthContext';
+import { Row, Col, Button, Form, Modal, Alert, Badge } from 'react-bootstrap';
 import './style.css';
 import path from 'path-browserify';
-import { 
-  FaCog, FaTrash, FaUpload, FaDownload, 
-  FaClipboardList, FaProjectDiagram, FaMapMarkedAlt, 
-  FaImages, FaChartLine, FaPlus, FaMinus, FaCloudUploadAlt, FaTools,
-  FaChevronLeft, FaChevronRight, FaHammer, FaSyncAlt, FaCalendarAlt,
-  FaExclamationTriangle
+import {
+  FaCog, FaChevronLeft, FaChevronRight, FaExclamationTriangle, FaMinus, FaPlus, FaSyncAlt, FaTools, FaTrash, FaUpload
 } from 'react-icons/fa';
-import type { IProject, IInspection } from '../../models/IProject';
+import type { AxiosProgressEvent } from 'axios';
+import type { IProject, IInspectionReportInfo } from '../../models/IProject';
+import AnomalyTag from '../../components/AnomalyTag';
+import ResolvedRing from '../../components/ResolvedRing';
+import BuildingPhoto from '../../components/BuildingPhoto';
 import MaintenanceFeedback from '../../components/MaintenanceFeedback';
+import InspectionReportFields from '../../components/InspectionReportFields';
+import { formatDate } from '../Home/summary';
+import { countAnomalies } from './anomalies';
+import ProcessingStatus from './ProcessingStatus';
+import ProjectOverview from './ProjectOverview';
 
 const isInspectionFuture = (dateStr?: string) => {
   if (!dateStr) return false;
   try {
     const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
     return dateStr > todayStr;
-  } catch (error) {
+  } catch {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const [year, month, day] = dateStr.split('-').map(Number);
@@ -29,8 +38,18 @@ const isInspectionFuture = (dateStr?: string) => {
   }
 };
 
+/** Parte já enviada, de 0 a 100. O navegador nem sempre informa o tamanho total. */
+const uploadPercent = ({ loaded, total }: AxiosProgressEvent) => (total ? Math.round((loaded * 100) / total) : 0);
+
+/** Índice da foto seguinte (`step` 1) ou anterior (`step` -1), dando a volta no fim da lista. */
+const stepIndex = (index: number | null, step: number, count: number) =>
+  index === null || !count ? index : (index + step + count) % count;
+
+/** Página do projeto: visão geral, inspeções, envio para a IA, manutenção e laudo. */
 const ProjectView: React.FC = () => {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const { id } = useParams<{ id: string }>();
   const [project, setProject] = useState<IProject | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,15 +57,18 @@ const ProjectView: React.FC = () => {
   const [processing, setProcessing] = useState(false);
   const [processingType, setProcessingType] = useState<'images' | 'ortho'>('images');
   
-  // Controle de Progresso
+  // Processamento em andamento
   const [progress, setProgress] = useState(0);
   const [progressStatus, setProgressStatus] = useState('');
+  const [processingIndex, setProcessingIndex] = useState(0);
   const progressInterval = useRef<ReturnType<typeof setInterval> | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Controle de Visualização
-  const [activeInspection, setActiveInspection] = useState<IInspection | null>(null);
+  // Inspeção e janelas abertas
+  const [activeInspectionId, setActiveInspectionId] = useState<string | null>(null);
+  // Sai do projeto para acompanhar fotos novas, dados do laudo e anomalias resolvidas
+  const activeInspection = project?.inspections?.find(i => i.id === activeInspectionId) ?? null;
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
 
@@ -70,6 +92,10 @@ const ProjectView: React.FC = () => {
   const [inspectionType, setInspectionType] = useState('Preventiva');
   const [inspectionDate, setInspectionDate] = useState('');
   const [inspectionResponsible, setInspectionResponsible] = useState('');
+  const [reportInfo, setReportInfo] = useState<IInspectionReportInfo>({});
+  const [showReportInfoModal, setShowReportInfoModal] = useState(false);
+  const [savingReportInfo, setSavingReportInfo] = useState(false);
+  const [uploadFailures, setUploadFailures] = useState<string[]>([]);
   const [showCreateInspectionModal, setShowCreateInspectionModal] = useState(false);
   
   const [isGeneratingReport, setIsGeneratingReport] = useState<boolean>(false);
@@ -77,24 +103,25 @@ const ProjectView: React.FC = () => {
   const [editFormData, setEditFormData] = useState<Partial<IProject>>({});
   const [showConfirmEdit, setShowConfirmEdit] = useState(false);
   
-  // Navegação de Imagens Expandidas
+  // Foto ampliada
   const [expandedImageIndex, setExpandedImageIndex] = useState<number | null>(null);
 
-  // Zoom e Pan para Visualização de Imagem
+  // Zoom e deslocamento da foto ampliada
   const [zoomScale, setZoomScale] = useState(1);
   const [zoomPosition, setZoomPosition] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
   const zoomContainerRef = useRef<HTMLDivElement | null>(null);
 
-  // Reseta zoom ao fechar ou trocar de imagem
-  useEffect(() => {
+  /** Abre, troca ou fecha a foto ampliada, sempre no tamanho original. */
+  const showPhoto = useCallback((next: React.SetStateAction<number | null>) => {
+    setExpandedImageIndex(next);
     setZoomScale(1);
     setZoomPosition({ x: 0, y: 0 });
     setIsPanning(false);
-  }, [expandedImageIndex]);
+  }, [setZoomScale, setZoomPosition, setIsPanning]);
 
-  // Hook para capturar wheel event com passive: false (evita scroll da página ao dar zoom com mouse wheel)
+  // O onWheel do React não permite impedir a rolagem da página durante o zoom
   useEffect(() => {
     const container = zoomContainerRef.current;
     if (!container) return;
@@ -119,7 +146,7 @@ const ProjectView: React.FC = () => {
     };
   }, [expandedImageIndex]);
 
-  // Handlers para pan (arrastar a imagem)
+  // Arrastar a foto
   const handleMouseDown = (e: React.MouseEvent<HTMLImageElement>) => {
     if (zoomScale === 1) return;
     e.preventDefault();
@@ -139,61 +166,47 @@ const ProjectView: React.FC = () => {
     setIsPanning(false);
   };
 
-  const fetchProject = useCallback(async () => {
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    api.get<IProject>(`/projects/${id}`)
+      .then(({ data }) => { if (active) setProject(data); })
+      .catch(err => console.error(err))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [id]);
+
+  /** Busca de novo os dados, depois de uma alteração. */
+  const fetchProject = async () => {
     try {
-      const response = await api.get(`/projects/${id}`);
-      const data = response.data;
+      const { data } = await api.get<IProject>(`/projects/${id}`);
       setProject(data);
     } catch (err) {
       console.error(err);
-    } finally {
-      setLoading(false);
     }
-  }, [id]);
+  };
 
+  // No celular a lista é uma faixa: leva até a inspeção aberta
+  const inspectionNavRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (id) fetchProject();
-  }, [id, fetchProject]);
+    const nav = inspectionNavRef.current;
+    const item = nav?.querySelector<HTMLElement>('[aria-current]');
+    if (nav && item) nav.scrollLeft += item.getBoundingClientRect().left - nav.getBoundingClientRect().left - 12;
+  }, [activeInspectionId]);
 
-  // Sincroniza os dados da inspeção ativa quando o projeto é atualizado (ex: após processar imagens)
-  useEffect(() => {
-    if (project && activeInspection) {
-      const updated = project.inspections?.find((i: IInspection) => i.id === activeInspection.id);
-      if (updated) {
-        // Só atualiza se houver mudança real nos dados (comparação simples de arrays para evitar loops)
-        if (updated.images.length !== activeInspection.images.length || 
-            (updated.orthoResults?.length || 0) !== (activeInspection.orthoResults?.length || 0)) {
-          setActiveInspection(updated);
-        }
-      }
-    }
-  }, [project, activeInspection]);
+  const imageCount = activeInspection?.images?.length ?? 0;
 
-  // Navegação por teclado
+  // Setas trocam de foto e Esc fecha
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (expandedImageIndex === null) return;
-      if (e.key === 'ArrowRight') handleNextImage();
-      if (e.key === 'ArrowLeft') handlePrevImage();
-      if (e.key === 'Escape') setExpandedImageIndex(null);
+      if (e.key === 'ArrowRight' && imageCount > 1) showPhoto(i => stepIndex(i, 1, imageCount));
+      if (e.key === 'ArrowLeft' && imageCount > 1) showPhoto(i => stepIndex(i, -1, imageCount));
+      if (e.key === 'Escape') showPhoto(null);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [expandedImageIndex, activeInspection]);
-
-  const handleNextImage = () => {
-    if (activeInspection && expandedImageIndex !== null) {
-      const nextIndex = (expandedImageIndex + 1) % activeInspection.images.length;
-      setExpandedImageIndex(nextIndex);
-    }
-  };
-
-  const handlePrevImage = () => {
-    if (activeInspection && expandedImageIndex !== null) {
-      const prevIndex = (expandedImageIndex - 1 + activeInspection.images.length) % activeInspection.images.length;
-      setExpandedImageIndex(prevIndex);
-    }
-  };
+  }, [expandedImageIndex, imageCount, showPhoto]);
 
   const openEditModal = () => {
     if (project) {
@@ -224,7 +237,7 @@ const ProjectView: React.FC = () => {
       setShowEditModal(false);
       setShowConfirmEdit(false);
       fetchProject();
-    } catch (err) {
+    } catch {
       alert(t('project_view.error_update'));
     }
   };
@@ -237,11 +250,26 @@ const ProjectView: React.FC = () => {
         inspectionObjective: newInspectionObjective,
         inspectionDate,
         inspectionResponsible,
+        reportInfo,
       });
       setShowCreateInspectionModal(false);
       fetchProject();
-    } catch (err) {
+    } catch {
       alert(t('project_view.error_create_insp'));
+    }
+  };
+
+  const handleSaveReportInfo = async () => {
+    if (!project || !activeInspection) return;
+    setSavingReportInfo(true);
+    try {
+      const { data } = await api.put<IProject>(`/projects/${project.id}/inspections/${activeInspection.id}`, { reportInfo });
+      setProject(data);
+      setShowReportInfoModal(false);
+    } catch {
+      alert(t('report_fields.error_save'));
+    } finally {
+      setSavingReportInfo(false);
     }
   };
 
@@ -249,9 +277,9 @@ const ProjectView: React.FC = () => {
     if (!project || !window.confirm(t('project_view.confirm_delete_insp'))) return;
     try {
       await api.delete(`/projects/${project.id}/inspections/${inspectionId}`);
-      if (activeInspection?.id === inspectionId) setActiveInspection(null);
+      if (activeInspection?.id === inspectionId) setActiveInspectionId(null);
       fetchProject();
-    } catch (err) {
+    } catch {
       alert(t('project_view.error_delete_insp'));
     }
   };
@@ -283,6 +311,8 @@ const ProjectView: React.FC = () => {
     setProcessing(false);
     setProgress(0);
     setProgressStatus('');
+    // As fotos analisadas antes do cancelamento já estão salvas
+    fetchProject();
   };
 
   const handleProcess = async () => {
@@ -293,12 +323,14 @@ const ProjectView: React.FC = () => {
     
     setProcessing(true);
     setProgress(0);
+    setProcessingIndex(0);
     setProgressStatus(t('project_view.progress_starting'));
+    setUploadFailures([]);
     
     try {
       if (processingType === 'images') {
         let successCount = 0;
-        let failCount = 0;
+        const failedFiles: File[] = [];
         const totalFiles = selectedFiles.length;
 
         for (let i = 0; i < totalFiles; i++) {
@@ -309,29 +341,30 @@ const ProjectView: React.FC = () => {
           formData.append('projectId', project.id);
           formData.append('inspectionId', activeInspection.id);
 
-          setProgressStatus(`Processando imagem ${i + 1} de ${totalFiles}: ${file.name}`);
+          setProcessingIndex(i);
+          setProgressStatus(t('project_view.progress_photo', { name: file.name }));
           
           try {
             await api.post('/projects/process-images', formData, {
               signal: controller.signal,
-              onUploadProgress: (progressEvent: any) => {
-                const filePercent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-                const totalPercent = Math.round(((successCount + failCount) * 100 + (filePercent * 0.9)) / totalFiles);
+              onUploadProgress: (progressEvent: AxiosProgressEvent) => {
+                const filePercent = uploadPercent(progressEvent);
+                const totalPercent = Math.round(((successCount + failedFiles.length) * 100 + (filePercent * 0.9)) / totalFiles);
                 setProgress(totalPercent);
               }
             });
             successCount++;
-          } catch (err: any) {
-            if (err.name === 'CanceledError' || err.name === 'AbortError' || err.code === 'ERR_CANCELED') {
+          } catch (err) {
+            if (isCanceled(err)) {
               console.log('Upload de imagens cancelado.');
               break;
             }
             console.error(`Falha ao processar ${file.name}:`, err);
-            failCount++;
+            failedFiles.push(file);
           }
           
           if (controller.signal.aborted) break;
-          setProgress(Math.round(((successCount + failCount) * 100) / totalFiles));
+          setProgress(Math.round(((successCount + failedFiles.length) * 100) / totalFiles));
           
           if (i < totalFiles - 1) {
             await new Promise<void>(resolve => {
@@ -346,7 +379,14 @@ const ProjectView: React.FC = () => {
 
         if (controller.signal.aborted) return;
 
-        if (successCount > 0) {
+        if (failedFiles.length > 0) {
+          // Mantém só as que falharam selecionadas, prontas para nova tentativa
+          setUploadFailures(failedFiles.map(file => file.name));
+          setSelectedFiles(failedFiles);
+          setProcessing(false);
+          setProgress(0);
+          if (successCount > 0) fetchProject();
+        } else {
           setProgress(100);
           setProgressStatus(t('project_view.progress_finished'));
           setTimeout(() => {
@@ -355,10 +395,6 @@ const ProjectView: React.FC = () => {
             setProcessing(false);
             setProgress(0);
           }, 1500);
-        } else {
-          alert(t('project_view.error_process'));
-          setProcessing(false);
-          setProgress(0);
         }
 
       } else {
@@ -371,11 +407,11 @@ const ProjectView: React.FC = () => {
 
         const config = {
           signal: controller.signal,
-          onUploadProgress: (progressEvent: any) => {
-            const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          onUploadProgress: (progressEvent: AxiosProgressEvent) => {
+            const percentCompleted = uploadPercent(progressEvent);
             setProgress(percentCompleted * 0.4); 
             if (percentCompleted === 100) {
-              setProgressStatus('Upload concluído! Iniciando IA...');
+              setProgressStatus(t('project_view.progress_ai_start'));
               startFakeProgress(40, 95, 2000);
             } else {
               setProgressStatus(t('project_view.progress_uploading', { percent: percentCompleted }));
@@ -388,11 +424,11 @@ const ProjectView: React.FC = () => {
         
         if (controller.signal.aborted) return;
 
-        setProgressStatus('A IA está recebendo o arquivo...');
+        setProgressStatus(t('project_view.progress_ai_receiving'));
         setProgress(95);
         
         let attempts = 0;
-        const maxAttempts = 120; // 20 minutos
+        const maxAttempts = 120; // 10 minutos, consultando a cada 5 segundos
         
         const pollInterval = setInterval(async () => {
           attempts++;
@@ -402,11 +438,10 @@ const ProjectView: React.FC = () => {
               pollIntervalRef.current = null;
               return;
             }
-            const response = await api.get(`/projects/${project.id}`, { signal: controller.signal });
+            const response = await api.get<IProject>(`/projects/${project.id}`, { signal: controller.signal });
             const updatedProject = response.data;
-            const updatedInspection = updatedProject.inspections?.find((i: any) => i.id === activeInspection.id);
+            const updatedInspection = updatedProject.inspections?.find(i => i.id === activeInspection.id);
             
-            // ATUALIZA O STATUS DA IA NA TELA
             if (updatedInspection?.orthoStatus) {
               setProgressStatus(updatedInspection.orthoStatus);
             }
@@ -418,7 +453,7 @@ const ProjectView: React.FC = () => {
               pollIntervalRef.current = null;
               setProject(updatedProject);
               setProgress(100);
-              setProgressStatus('Processamento concluído com sucesso!');
+              setProgressStatus(t('project_view.progress_ortho_success'));
               setTimeout(() => {
                 setShowUploadModal(false);
                 setProcessing(false);
@@ -427,25 +462,25 @@ const ProjectView: React.FC = () => {
             } else if (attempts >= maxAttempts) {
               clearInterval(pollInterval);
               pollIntervalRef.current = null;
-              setProgressStatus('Tempo esgotado. Verifique a dashboard em instantes.');
+              setProgressStatus(t('project_view.progress_timeout'));
               setTimeout(() => {
                 setProcessing(false);
                 setShowUploadModal(false);
               }, 6000);
             }
-          } catch (err: any) {
-            if (err.name === 'CanceledError' || err.name === 'AbortError' || err.code === 'ERR_CANCELED') {
+          } catch (err) {
+            if (isCanceled(err)) {
               clearInterval(pollInterval);
               pollIntervalRef.current = null;
               return;
             }
             console.error('Polling error:', err);
           }
-        }, 5000); // Polling mais rápido (5s) para pegar os status da IA
+        }, 5000);
         pollIntervalRef.current = pollInterval;
       }
-    } catch (err: any) {
-      if (err.name === 'CanceledError' || err.name === 'AbortError' || err.code === 'ERR_CANCELED') {
+    } catch (err) {
+      if (isCanceled(err)) {
         console.log('Processamento cancelado pelo usuário.');
         return;
       }
@@ -472,7 +507,7 @@ const ProjectView: React.FC = () => {
       link.href = url;
       link.download = `relatorio-${inspectionId}.pdf`;
       link.click();
-    } catch (err) {
+    } catch {
       alert(t('project_view.error_report'));
     } finally {
       setIsGeneratingReport(false);
@@ -482,252 +517,196 @@ const ProjectView: React.FC = () => {
   if (loading) return <div className="p-4">{t('project_view.loading_center')}</div>;
   if (!project) return <div className="p-4">{t('project_view.project_not_found')}</div>;
 
+  const inspections = (project.inspections || [])
+    .filter(insp => !insp.isPast)
+    .sort((a, b) => (b.inspectionDate || '').localeCompare(a.inspectionDate || ''));
+  const modules = (['maintenance', 'security', 'progress'] as const).filter(module => project.modules[module]);
+  const isScheduled = isInspectionFuture(activeInspection?.inspectionDate);
+  const activeAnomalies = countAnomalies(activeInspection ? [activeInspection] : []);
+
   return (
     <div className="project-view-container">
-      {/* SIDEBAR */}
+      {/* Projeto e lista de inspeções */}
       <aside className="project-sidebar">
-        <div className="sidebar-header">
-          <div className="d-flex justify-content-between align-items-start mb-2">
-            <h5 className="mb-0 fw-bold text-truncate" title={project.name}>{project.name}</h5>
-            <Button variant="link" size="sm" className="p-0 text-muted" onClick={openEditModal}>
-              <FaCog />
-            </Button>
-          </div>
-          <p className="small text-muted mb-0 text-truncate">{project.address || t('project_view.no_address')}</p>
-          <div className="mt-3 d-flex gap-1 flex-wrap">
-            {project.modules.maintenance && <Badge className="badge-custom-green" pill>{t('projects.maintenance')}</Badge>}
-            {project.modules.security && <Badge className="badge-custom-warning" pill>{t('projects.security')}</Badge>}
-            {project.modules.progress && <Badge className="badge-custom-info" pill>{t('projects.progress')}</Badge>}
-          </div>
-        </div>
-
-        <div className="sidebar-content">
-          <div className="d-flex justify-content-between align-items-center mb-3">
-            <span className="text-uppercase fw-bold small text-muted">{t('project_view.inspections_title')}</span>
-            <Button variant="link" size="sm" className="p-0 text-success" onClick={() => setShowCreateInspectionModal(true)}>
-              <FaPlus /> {t('project_view.new_button')}
-            </Button>
-          </div>
-
-          <div 
-            className={`inspection-item ${!activeInspection ? 'active' : ''}`}
-            onClick={() => setActiveInspection(null)}
-          >
-            <div className="inspection-icon"><FaChartLine /></div>
-            <div className="inspection-info">
-              <h6>{t('project_view.overview')}</h6>
-              <span>Dashboard do Projeto</span>
+        <div className="project-sidebar-inner">
+          <div className="project-sidebar-head">
+            <Link to="/projetos" className="project-back">{t('projects.title')}</Link>
+            <div className="project-title-row">
+              <p className="project-title">{project.name}</p>
+              <button type="button" className="icon-button" onClick={openEditModal} title={t('project_view.edit_project')} aria-label={t('project_view.edit_project')}>
+                <FaCog aria-hidden="true" />
+              </button>
             </div>
+            <p className="project-address">{project.address || t('project_view.no_address')}</p>
+            {modules.length > 0 && (
+              <ul className="project-modules">
+                {modules.map(module => <li key={module}>{t(`projects.${module}`)}</li>)}
+              </ul>
+            )}
           </div>
 
-          {project.inspections?.filter(insp => !insp.isPast).map(insp => {
-            const isFuture = isInspectionFuture(insp.inspectionDate);
-            return (
-              <div 
+          <div className="inspection-nav-head">
+            <span>{t('project_view.inspections_title')}</span>
+            <button type="button" className="link-button" onClick={() => setShowCreateInspectionModal(true)} aria-label={t('project_view.modal_new_insp_title')}>
+              <FaPlus size={12} aria-hidden="true" /> {t('project_view.new_button')}
+            </button>
+          </div>
+          <nav ref={inspectionNavRef} className="inspection-nav" aria-label={t('project_view.inspections_title')}>
+            <button
+              type="button"
+              className="inspection-item"
+              aria-current={!activeInspection || undefined}
+              onClick={() => setActiveInspectionId(null)}
+            >
+              <span className="inspection-thumb"><BuildingPhoto src={project.coverImageUrl} /></span>
+              <span className="inspection-info">
+                <strong>{t('project_view.overview')}</strong>
+                <span>{t('project_view.overview_hint')}</span>
+              </span>
+            </button>
+            {inspections.map(insp => (
+              <button
+                type="button"
                 key={insp.id}
-                className={`inspection-item ${activeInspection?.id === insp.id ? 'active' : ''}`}
-                onClick={() => setActiveInspection(insp)}
+                className="inspection-item"
+                aria-current={activeInspection?.id === insp.id || undefined}
+                onClick={() => setActiveInspectionId(insp.id)}
               >
-                <div className="inspection-icon">
-                  {isFuture ? (
-                    <FaCalendarAlt className="text-warning" />
-                  ) : insp.orthoResults?.length ? (
-                    <FaMapMarkedAlt className="text-primary" />
-                  ) : (
-                    <FaClipboardList />
-                  )}
-                </div>
-                <div className="inspection-info text-truncate">
-                  <h6 className="text-truncate">{insp.inspectionObjective}</h6>
+                <span className="inspection-thumb">
+                  <BuildingPhoto src={insp.images[0]?.url || insp.orthoResults?.[0]?.previewUrl} />
+                </span>
+                <span className="inspection-info">
+                  <strong>{insp.inspectionObjective}</strong>
                   <span>
-                    {insp.inspectionDate} • {isFuture ? (
-                      <span className="text-warning fw-semibold">{t('project_view.scheduled_inspection')}</span>
-                    ) : (
-                      t('project_view.photos_count', { count: insp.images.length })
-                    )}
+                    {formatDate(insp.inspectionDate)}, {isInspectionFuture(insp.inspectionDate)
+                      ? t('project_view.scheduled')
+                      : t('project_view.photos_count', { count: insp.images.length })}
                   </span>
-                </div>
-              </div>
-            );
-          })}
+                </span>
+              </button>
+            ))}
+          </nav>
         </div>
       </aside>
 
-      {/* VIEWPORT PRINCIPAL */}
-      <main className="main-viewport">
+      <div className="main-viewport">
         {!activeInspection ? (
-          /* DASHBOARD DE VISÃO GERAL */
-          <div className="animate__animated animate__fadeIn">
-            <h3 className="fw-bold mb-4">{t('project_view.dashboard_title')}</h3>
-            <Row>
-              <Col md={4}>
-                <Card className="modern-card stat-card">
-                  <div className="stat-value">
-                    {project.inspections?.filter(i => !i.isPast).length || 0}
-                  </div>
-                  <div className="stat-label">{t('project_view.stat_total_inspections')}</div>
-                </Card>
-              </Col>
-              <Col md={4}>
-                <Card className="modern-card stat-card">
-                  <div className="stat-value">
-                    {project.inspections?.filter(i => !i.isPast).reduce((acc, i) => acc + i.images.length, 0) || 0}
-                  </div>
-                  <div className="stat-label">{t('project_view.stat_analyzed_photos')}</div>
-                </Card>
-              </Col>
-              <Col md={4}>
-                <Card className="modern-card stat-card">
-                  <div className="stat-value">
-                    {project.inspections?.filter(i => !i.isPast).reduce((acc, i) => acc + (i.orthoResults?.length || 0), 0) || 0}
-                  </div>
-                  <div className="stat-label">{t('project_view.stat_processed_maps')}</div>
-                </Card>
-              </Col>
-            </Row>
-            <Card className="modern-card p-5 mt-4 text-center text-muted border-dashed" style={{ border: '2px dashed #ddd' }}>
-              <FaProjectDiagram size={48} className="mb-3 opacity-25" />
-              <h5>{t('project_view.start_analysis_title')}</h5>
-              <p>{t('project_view.start_analysis_desc')}</p>
-              <Button variant="success" onClick={() => setShowCreateInspectionModal(true)} className="mt-2 py-2 px-4 fw-bold">
-                {t('project_view.generate_new_inspection')}
-              </Button>
-            </Card>
-          </div>
+          <ProjectOverview project={project} inspections={inspections} />
         ) : (
-          /* VISUALIZAÇÃO DA INSPEÇÃO ATIVA */
-          <div className="animate__animated animate__fadeIn">
-            <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 project-header-panel">
-              <div className="header-info-group">
-                <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                  <h3 className="fw-bold mb-0">{activeInspection.inspectionObjective}</h3>
-                  <Badge bg="success" className="bg-opacity-10 text-success">
-                    {activeInspection.inspectionType === 'Preventiva' ? t('project_view.modal_insp_type_preventive') : t('project_view.modal_insp_type_corrective')}
-                  </Badge>
-                  {isInspectionFuture(activeInspection.inspectionDate) && (
-                    <Badge bg="warning" className="text-dark bg-opacity-75">
-                      {t('project_view.scheduled_inspection')}
-                    </Badge>
-                  )}
+          <>
+            <header className="inspection-head panel">
+              {activeAnomalies.total > 0 && <ResolvedRing resolved={activeAnomalies.total - activeAnomalies.pending} total={activeAnomalies.total} />}
+              <h1>{activeInspection.inspectionObjective}</h1>
+              <dl className="overview-facts">
+                <div><dt>{t('project_view.modal_insp_date')}</dt><dd>{formatDate(activeInspection.inspectionDate)}</dd></div>
+                <div>
+                  <dt>{t('project_view.modal_insp_type')}</dt>
+                  <dd>{activeInspection.inspectionType === 'Preventiva' ? t('project_view.modal_insp_type_preventive') : t('project_view.modal_insp_type_corrective')}</dd>
                 </div>
-                <p className="text-muted mb-0">
-                  <FaChartLine className="me-1" /> {activeInspection.inspectionDate} • Resp: {activeInspection.inspectionResponsible}
-                </p>
-              </div>
+                <div><dt>{t('project_view.modal_insp_responsible')}</dt><dd>{activeInspection.inspectionResponsible}</dd></div>
+                {activeAnomalies.total > 0 && (
+                  <div>
+                    <dt>{t('project_view.anomalies')}</dt>
+                    <dd>{t('project_view.resolved_of', { resolved: activeAnomalies.total - activeAnomalies.pending, total: activeAnomalies.total })}</dd>
+                  </div>
+                )}
+              </dl>
               <div className="project-action-buttons">
-                <Button 
-                  variant="primary" 
-                  disabled={isInspectionFuture(activeInspection.inspectionDate)}
-                  title={isInspectionFuture(activeInspection.inspectionDate) ? t('project_view.scheduled_inspection_upload_blocked') : ''}
+                <Button
+                  variant="primary"
+                  disabled={isScheduled}
+                  title={isScheduled ? t('project_view.scheduled_inspection_upload_blocked') : ''}
                   onClick={() => {
                     setSelectedFiles([]);
+                    setUploadFailures([]);
                     setProgress(0);
                     setShowUploadModal(true);
                   }}
                 >
-                  <FaCloudUploadAlt /> {t('project_view.process_new_data')}
+                  {t('project_view.process_new_data')}
                 </Button>
-                <Button 
-                  variant="outline-primary" 
+                <Button variant="outline-primary" onClick={() => setShowMaintenanceModal(true)}>
+                  {t('project_view.maintenance', 'Manutenção')}
+                </Button>
+                <Button
+                  variant="outline-primary"
+                  onClick={() => {
+                    setReportInfo(activeInspection.reportInfo || {});
+                    setShowReportInfoModal(true);
+                  }}
+                >
+                  {t('report_fields.title')}
+                </Button>
+                <Button
+                  variant="outline-primary"
                   onClick={() => handleGenerateInspectionPdfReport(activeInspection.id)}
                   disabled={isGeneratingReport}
                 >
-                  {isGeneratingReport ? t('project_view.generating') : <><FaDownload /> PDF</>}
+                  {isGeneratingReport ? t('project_view.generating') : t('project_view.report_pdf')}
                 </Button>
-                <Button 
-                  variant="outline-success" 
-                  onClick={() => setShowMaintenanceModal(true)}
-                >
-                  <FaHammer /> {t('project_view.maintenance', 'Manutenção')}
-                </Button>
-                <Button variant="outline-danger" onClick={() => handleDeleteInspection(activeInspection.id)} title={t('project_view.delete_insp', 'Excluir Inspeção')}>
-                  <FaTrash />
-                </Button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    className="icon-button danger"
+                    onClick={() => handleDeleteInspection(activeInspection.id)}
+                    title={t('project_view.delete_insp', 'Excluir Inspeção')}
+                    aria-label={t('project_view.delete_insp', 'Excluir Inspeção')}
+                  >
+                    <FaTrash aria-hidden="true" />
+                  </button>
+                )}
               </div>
-            </div>
+            </header>
 
-            {isInspectionFuture(activeInspection.inspectionDate) && (
-              <Alert variant="warning" className="d-flex align-items-center gap-2 mt-3 mb-4 animate__animated animate__fadeIn">
-                <FaCalendarAlt size={20} className="text-warning" />
-                <div>
-                  <strong>{t('project_view.scheduled_inspection')}:</strong> {t('project_view.scheduled_inspection_upload_blocked')}
-                </div>
-              </Alert>
+            {isScheduled && (
+              <p className="view-notice">
+                <strong>{t('project_view.scheduled_inspection')}.</strong> {t('project_view.scheduled_inspection_upload_blocked')}
+              </p>
             )}
 
-            {/* Seção de Ortomosaicos */}
-            {activeInspection.orthoResults && activeInspection.orthoResults.length > 0 && (
-              <div className="mb-5">
-                <h5 className="fw-bold mb-3 d-flex align-items-center gap-2">
-                  <FaMapMarkedAlt className="text-success" /> {t('project_view.ortho_section_title')}
-                </h5>
-                <Row>
-                  {activeInspection.orthoResults.map((ortho, idx) => (
-                    <Col md={12} key={idx} className="mb-3">
-                      <Card className="modern-card overflow-hidden">
-                        <Row className="g-0">
-                          <Col md={4}>
-                            <div 
-                              className="position-relative"
-                              style={{ cursor: 'pointer', height: '100%', minHeight: '200px', background: 'var(--bg-main)' }}
-                            >
-                              <img 
-                                src={ortho.previewUrl} 
-                                className="w-100 h-100 object-fit-cover" 
-                                alt="Preview" 
-                              />
-                            </div>
-                          </Col>
-                          <Col md={8}>
-                            <Card.Body className="d-flex flex-column justify-content-center">
-                              <h6 className="fw-bold mb-1">{path.basename(ortho.url)}</h6>
-                              <div className="ortho-info-badge mb-3 w-fit-content">
-                                {t('project_view.anomalies_detected', { count: ortho.detections.length })}
-                              </div>
-                              <div className="d-flex gap-2">
-                                <Button size="sm" variant="primary" onClick={() => window.open(ortho.url)}>
-                                  <FaDownload className="me-1" /> {t('project_view.download_tiff')}
-                                </Button>
-                              </div>
-                            </Card.Body>
-                          </Col>
-                        </Row>
-                      </Card>
-                    </Col>
-                  ))}
-                </Row>
-              </div>
+            {!!activeInspection.orthoResults?.length && (
+              <section className="view-section">
+                <h2>{t('project_view.ortho_section_title')}</h2>
+                {activeInspection.orthoResults.map((ortho, idx) => (
+                  <article className="ortho-result" key={idx}>
+                    <img src={ortho.previewUrl} alt="" />
+                    <div>
+                      <h3>{ortho.originalName || path.basename(ortho.url)}</h3>
+                      <p>{t('project_view.anomalies_detected', { count: ortho.detections.length })}</p>
+                      <Button variant="outline-primary" onClick={() => window.open(ortho.url)}>{t('project_view.download_tiff')}</Button>
+                    </div>
+                  </article>
+                ))}
+              </section>
             )}
 
-            {/* Galeria de Imagens */}
-            <div>
-              <h5 className="fw-bold mb-3 d-flex align-items-center gap-2">
-                <FaImages className="text-success" /> {t('project_view.gallery_title')} ({activeInspection.images.length})
-              </h5>
+            <section className="view-section">
+              <h2>{t('project_view.gallery_title')} ({activeInspection.images.length})</h2>
               {activeInspection.images.length > 0 ? (
-                <div className="results-grid">
+                <ul className="results-grid">
                   {activeInspection.images.map((img, idx) => (
-                    <img 
-                      key={idx}
-                      src={img.url} 
-                      className="result-card-img"
-                      alt={`Defeito ${idx}`}
-                      onClick={() => setExpandedImageIndex(idx)}
-                    />
+                    <li key={idx}>
+                      <button type="button" className="photo-result" onClick={() => showPhoto(idx)}>
+                        <span className="photo-frame">
+                          <img src={img.url} alt={t('project_view.photo_alt', { number: idx + 1 })} loading="lazy" />
+                          {img.detections && <AnomalyTag count={img.detections.length} />}
+                        </span>
+                        <span className="photo-name">
+                          {img.originalName || t('project_view.photo_position', { number: idx + 1, total: activeInspection.images.length })}
+                        </span>
+                      </button>
+                    </li>
                   ))}
-                </div>
+                </ul>
               ) : (
-                <div className="text-center py-5 border rounded-4 bg-custom-light opacity-50">
-                  <FaImages size={32} className="mb-2" />
-                  <p className="mb-0">{t('project_view.no_images')}</p>
-                </div>
+                <p className="view-empty">{t('project_view.no_images')}</p>
               )}
-            </div>
-          </div>
+            </section>
+          </>
         )}
-      </main>
+      </div>
 
-      {/* MODAL DE UPLOAD / PROCESSAMENTO */}
+      {/* Janela de envio e processamento */}
       <Modal 
         show={showUploadModal} 
         onHide={() => {
@@ -747,55 +726,56 @@ const ProjectView: React.FC = () => {
         <Modal.Body>
           {!processing ? (
             <>
-              <Alert variant="info" className="border-0 rounded-4 mb-4">
+              <p className="upload-target">
                 {t('project_view.modal_upload_alert')} <strong>{activeInspection?.inspectionObjective}</strong>
-              </Alert>
- 
-              <Form.Group className="mb-4 text-center">
-                <div className="d-flex justify-content-center gap-4">
-                  <Form.Check
-                    type="radio"
-                    label={t('project_view.modal_p_type_images')}
-                    name="pType"
-                    checked={processingType === 'images'}
-                    onChange={() => {
-                      setProcessingType('images');
-                      setSelectedFiles([]);
-                    }}
-                  />
-                  <Form.Check
-                    type="radio"
-                    label={t('project_view.modal_p_type_ortho')}
-                    name="pType"
-                    checked={processingType === 'ortho'}
-                    onChange={() => {
-                      setProcessingType('ortho');
-                      setSelectedFiles([]);
-                    }}
-                  />
-                </div>
-              </Form.Group>
- 
+              </p>
+
+              <div className="type-choice" role="radiogroup" aria-label={t('project_view.modal_upload_title')}>
+                {(['images', 'ortho'] as const).map(type => (
+                  <label key={type}>
+                    <input
+                      type="radio"
+                      name="pType"
+                      checked={processingType === type}
+                      onChange={() => {
+                        setProcessingType(type);
+                        setSelectedFiles([]);
+                      }}
+                    />
+                    <strong>{t(`project_view.modal_p_type_${type}`)}</strong>
+                    <span>{t(`project_view.modal_upload_support_${type}`)}</span>
+                  </label>
+                ))}
+              </div>
+
               <div 
-                className="p-5 border-2 border-dashed rounded-4 text-center bg-light"
-                style={{ border: '2px dashed #10b98144', cursor: 'pointer' }}
+                className="upload-box"
                 onClick={() => document.getElementById('fileInput')?.click()}
               >
                 <FaUpload size={32} className="text-success mb-3" />
                 <h6 className="fw-bold">
                   {selectedFiles.length ? t('project_view.modal_upload_ready', { count: selectedFiles.length }) : t('project_view.modal_upload_click')}
                 </h6>
-                <p className="small text-muted mb-0">
-                  {processingType === 'images' ? t('project_view.modal_upload_support_images') : t('project_view.modal_upload_support_ortho')}
-                </p>
                 <input 
                   id="fileInput"
                   type="file" 
                   multiple={processingType === 'images'} 
                   className="d-none" 
-                  onChange={e => e.target.files && setSelectedFiles(Array.from(e.target.files))}
+                  onChange={e => {
+                    if (!e.target.files) return;
+                    setSelectedFiles(Array.from(e.target.files));
+                    setUploadFailures([]);
+                  }}
                 />
               </div>
+
+              {uploadFailures.length > 0 && (
+                <Alert variant="danger" className="border-0 rounded-4 my-3">
+                  <strong>{t('project_view.upload_failed_title', { count: uploadFailures.length })}</strong>
+                  <div className="small text-break">{uploadFailures.join(', ')}</div>
+                  <div className="small mt-1">{t('project_view.upload_failed_hint')}</div>
+                </Alert>
+              )}
 
               {duplicateFiles.length > 0 && (
                 <Alert variant="warning" className="border-0 rounded-4 my-3 d-flex align-items-center gap-2 animate__animated animate__fadeIn">
@@ -808,13 +788,13 @@ const ProjectView: React.FC = () => {
               )}
 
               {selectedFiles.length > 0 && (
-                <div className="mt-3 selected-files-list text-start" style={{ maxHeight: '150px', overflowY: 'auto', border: '1px solid #eee', padding: '10px', borderRadius: '8px' }}>
+                <div className="selected-files-list">
                   <div className="text-muted small mb-2 fw-semibold">{t('project_view.selected_files_list')}</div>
                   {selectedFiles.map((file, index) => {
                     const isDuplicate = duplicateFiles.includes(file);
                     return (
                       <div key={index} className="d-flex justify-content-between align-items-center py-1 border-bottom">
-                        <span className={`text-truncate small ${isDuplicate ? 'text-warning fw-semibold' : ''}`} style={{ maxWidth: '80%' }}>
+                        <span className={`text-truncate small ${isDuplicate ? 'is-duplicate' : ''}`} style={{ maxWidth: '80%' }}>
                           {file.name} {isDuplicate && ` (${t('project_view.duplicate_label')})`}
                         </span>
                         {isDuplicate && (
@@ -838,34 +818,33 @@ const ProjectView: React.FC = () => {
               </Button>
             </>
           ) : (
-            <div className="py-4 text-center">
-              <h5 className="fw-bold mb-3">{progressStatus}</h5>
-              <ProgressBar 
-                animated 
-                now={progress} 
-                label={`${progress}%`} 
-                variant="success" 
-                style={{ height: '25px', borderRadius: '10px' }} 
-              />
-              <p className="text-muted mt-3 mb-4 small">
-                {processingType === 'ortho' 
-                  ? t('project_view.modal_process_ortho_tip') 
-                  : t('project_view.modal_process_images_tip')}
-              </p>
-              <Button 
-                variant="danger" 
-                className="px-4 py-2 fw-bold"
-                onClick={handleCancelProcessing}
-              >
-                {t('project_view.modal_cancel_process')}
-              </Button>
-            </div>
+            <ProcessingStatus
+              type={processingType}
+              file={selectedFiles[processingIndex]}
+              index={processingIndex}
+              total={selectedFiles.length}
+              progress={progress}
+              status={progressStatus}
+              onCancel={handleCancelProcessing}
+            />
           )}
         </Modal.Body>
       </Modal>
 
-      {/* MODAL DE CRIAÇÃO DE INSPEÇÃO */}
-      <Modal show={showCreateInspectionModal} onHide={() => setShowCreateInspectionModal(false)} centered>
+      {/* Janela de nova inspeção */}
+      <Modal show={showReportInfoModal} onHide={() => setShowReportInfoModal(false)} centered size="lg">
+        <Modal.Header closeButton><Modal.Title className="fw-bold">{activeInspection?.inspectionObjective}</Modal.Title></Modal.Header>
+        <Modal.Body>
+          <Form onSubmit={e => { e.preventDefault(); handleSaveReportInfo(); }}>
+            <InspectionReportFields value={reportInfo} onChange={setReportInfo} project={project} />
+            <Button variant="primary" type="submit" className="w-100" disabled={savingReportInfo}>
+              {t('report_fields.save')}
+            </Button>
+          </Form>
+        </Modal.Body>
+      </Modal>
+
+      <Modal show={showCreateInspectionModal} onShow={() => setReportInfo({})} onHide={() => setShowCreateInspectionModal(false)} centered size="lg">
         <Modal.Header closeButton><Modal.Title className="fw-bold">{t('project_view.modal_new_insp_title')}</Modal.Title></Modal.Header>
         <Modal.Body>
           <Form onSubmit={e => { e.preventDefault(); handleCreateInspection(); }}>
@@ -895,15 +874,16 @@ const ProjectView: React.FC = () => {
               <Form.Label>{t('project_view.modal_insp_responsible')}</Form.Label>
               <Form.Control required value={inspectionResponsible} onChange={e => setInspectionResponsible(e.target.value)} placeholder={t('project_view.modal_insp_responsible_placeholder')} />
             </Form.Group>
+            <InspectionReportFields value={reportInfo} onChange={setReportInfo} project={project} />
             <Button variant="primary" type="submit" className="w-100">{t('project_view.modal_insp_create')}</Button>
           </Form>
         </Modal.Body>
       </Modal>
 
-      {/* VISUALIZAÇÃO EXPANDIDA COM NAVEGAÇÃO */}
+      {/* Foto ampliada */}
       <Modal 
         show={expandedImageIndex !== null} 
-        onHide={() => setExpandedImageIndex(null)} 
+        onHide={() => showPhoto(null)} 
         size="xl" 
         centered 
         className="expanded-image-modal"
@@ -911,18 +891,17 @@ const ProjectView: React.FC = () => {
         <Modal.Header closeButton className="border-0 pb-0">
           <Modal.Title className="small text-muted">
             {expandedImageIndex !== null && activeInspection && (
-              `${t('project_results.save_button')} ${expandedImageIndex + 1} de ${activeInspection.images.length} — ${path.basename(activeInspection.images[expandedImageIndex].url)}`
+              t('project_view.photo_position', { number: expandedImageIndex + 1, total: activeInspection.images.length })
             )}
           </Modal.Title>
         </Modal.Header>
-        <Modal.Body className="text-center p-0 position-relative bg-black d-flex align-items-center justify-content-center" style={{ minHeight: '80vh' }}>
+        <Modal.Body className="text-center p-0 position-relative bg-black d-flex align-items-center justify-content-center" style={{ height: '75vh' }}>
           {expandedImageIndex !== null && activeInspection && (
             <>
-              {/* Botão Anterior */}
               <button 
                 className="carousel-control-prev border-0 bg-transparent" 
                 style={{ width: '10%' }}
-                onClick={(e) => { e.stopPropagation(); handlePrevImage(); }}
+                onClick={(e) => { e.stopPropagation(); if (imageCount > 1) showPhoto(i => stepIndex(i, -1, imageCount)); }}
               >
                 <FaChevronLeft size={40} className="text-white opacity-50 hover-opacity-100" />
               </button>
@@ -930,13 +909,13 @@ const ProjectView: React.FC = () => {
               <div 
                 ref={zoomContainerRef}
                 className="overflow-hidden position-relative w-100 d-flex align-items-center justify-content-center"
-                style={{ height: '85vh', cursor: zoomScale > 1 ? (isPanning ? 'grabbing' : 'grab') : 'default' }}
+                style={{ height: '100%', cursor: zoomScale > 1 ? (isPanning ? 'grabbing' : 'grab') : 'default' }}
               >
                 <img 
                   src={activeInspection.images[expandedImageIndex].url} 
                   style={{ 
                     maxWidth: '100%', 
-                    maxHeight: '85vh', 
+                    maxHeight: '100%', 
                     objectFit: 'contain',
                     transform: `translate(${zoomPosition.x}px, ${zoomPosition.y}px) scale(${zoomScale})`,
                     transition: isPanning ? 'none' : 'transform 0.15s ease-out',
@@ -951,7 +930,7 @@ const ProjectView: React.FC = () => {
                 />
               </div>
 
-              {/* Controle Flutuante de Zoom */}
+              {/* Zoom */}
               <div 
                 className="position-absolute d-flex gap-2 p-2 bg-dark bg-opacity-75 rounded-pill shadow"
                 style={{ bottom: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 12 }}
@@ -1000,11 +979,10 @@ const ProjectView: React.FC = () => {
                 </Button>
               </div>
 
-              {/* Botão Próximo */}
               <button 
                 className="carousel-control-next border-0 bg-transparent" 
                 style={{ width: '10%' }}
-                onClick={(e) => { e.stopPropagation(); handleNextImage(); }}
+                onClick={(e) => { e.stopPropagation(); if (imageCount > 1) showPhoto(i => stepIndex(i, 1, imageCount)); }}
               >
                 <FaChevronRight size={40} className="text-white opacity-50 hover-opacity-100" />
               </button>
@@ -1013,9 +991,9 @@ const ProjectView: React.FC = () => {
         </Modal.Body>
       </Modal>
 
-      {/* MODAL EDITAR PROJETO */}
+      {/* Janela de edição do projeto */}
       <Modal show={showEditModal} onHide={() => setShowEditModal(false)} size="lg" centered>
-        <Modal.Header closeButton><Modal.Title>{t('projects.modal_create_title')}</Modal.Title></Modal.Header>
+        <Modal.Header closeButton><Modal.Title>{t('project_view.edit_project')}</Modal.Title></Modal.Header>
         <Modal.Body>
           {showConfirmEdit ? (
             <div className="text-center py-4">
@@ -1110,7 +1088,7 @@ const ProjectView: React.FC = () => {
         </Modal.Body>
       </Modal>
 
-      {/* MODAL DE FEEDBACK DE MANUTENÇÃO */}
+      {/* Janela de manutenção */}
       {activeInspection && project && (
         <MaintenanceFeedback 
           show={showMaintenanceModal}

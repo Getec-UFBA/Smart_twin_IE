@@ -1,6 +1,22 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import { Request, Response } from 'express';
 import crypto, { randomUUID } from 'crypto';
+import path from 'path';
+import fs from 'fs/promises';
+import fsSync from 'fs';
+import { AuthRequest } from '../middlewares/auth';
+import ProjectService from '../services/ProjectService';
+import ProjectRepository from '../repositories/ProjectRepository';
+import ImageProcessingService from '../services/ImageProcessingService';
+import ReportService from '../services/ReportService';
+import { IDetection, IGeoDetection, IImage, IInspection, IInspectionReportInfo } from '../models/IProject';
+import uploadConfig from '../config/upload';
+import busboy from 'busboy';
+import { createCallbackToken } from '../config/serviceAuth';
+import { errorMessage } from '../utils/errors';
 
+/** Identifica o conteúdo do arquivo, para reconhecer fotos repetidas mesmo com outro nome. */
 function getFileMd5(filePath: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const hash = crypto.createHash('md5');
@@ -10,23 +26,37 @@ function getFileMd5(filePath: string): Promise<string> {
     stream.on('error', err => reject(err));
   });
 }
-import path from 'path';
-import fs from 'fs/promises';
-import fsSync from 'fs';
-import { AuthRequest } from '../middlewares/auth';
-import ProjectService from '../services/ProjectService';
-import ProjectRepository from '../repositories/ProjectRepository';
-import ImageProcessingService from '../services/ImageProcessingService';
-import ReportService from '../services/ReportService';
-import { IDetection, IImage } from '../models/IProject';
-import uploadConfig from '../config/upload';
-import busboy from 'busboy';
 
+/** Campos cadastrais editáveis. Inspeções e arquivos têm rotas próprias, com permissões próprias. */
+const EDITABLE_PROJECT_FIELDS = [
+  'name', 'address', 'type', 'responsible', 'buildingYear', 'builtArea', 'facadeTypology',
+  'roofTypology', 'buildingAcronym', 'unitDirector', 'coverImageUrl', 'modules',
+] as const;
+
+const REPORT_INFO_FIELDS = [
+  'dronePilot', 'observer', 'requester', 'unitResponsible', 'unitContact',
+  'buildingYear', 'builtArea', 'roofTypology', 'address',
+] as const;
+
+/** Mantém só os campos conhecidos e preenchidos. Retorna undefined se nada foi enviado. */
+function parseReportInfo(input: unknown): IInspectionReportInfo | undefined {
+  if (!input || typeof input !== 'object') return undefined;
+  const values = input as Record<string, unknown>;
+  const info: IInspectionReportInfo = {};
+  for (const key of REPORT_INFO_FIELDS) {
+    const value = values[key];
+    const text = typeof value === 'string' ? value.trim().slice(0, 200) : '';
+    if (text) info[key] = text;
+  }
+  return info;
+}
+
+/** Compara com a data de hoje em Salvador/Brasília, no formato AAAA-MM-DD. */
 function isFutureDate(dateStr: string): boolean {
   try {
     const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
     return dateStr > todayStr;
-  } catch (error) {
+  } catch {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const [year, month, day] = dateStr.split('-').map(Number);
@@ -35,7 +65,6 @@ function isFutureDate(dateStr: string): boolean {
   }
 }
 
-// Interfaces for the review flow
 interface IPendingReviewImage {
   imageId: string;
   originalFileName: string;
@@ -47,6 +76,7 @@ interface IReviewData {
   images: IPendingReviewImage[];
 }
 
+/** Projetos, inspeções, envio para a IA, manutenção, laudo e arquivos da Biblioteca. */
 class ProjectController {
   public async index(req: AuthRequest, res: Response): Promise<Response> {
     const projectRepository = new ProjectRepository();
@@ -70,7 +100,7 @@ class ProjectController {
     
     const bb = busboy({ headers: req.headers });
     const files: { path: string; originalname: string }[] = [];
-    const fields: any = {};
+    const fields: Record<string, string> = {};
     const filePromises: Promise<void>[] = [];
 
     bb.on('field', (name: string, val: string) => {
@@ -94,7 +124,6 @@ class ProjectController {
 
     bb.on('finish', async () => {
       try {
-        // Aguarda todos os arquivos terminarem de ser gravados no disco
         await Promise.all(filePromises);
 
         const { projectId, inspectionId } = fields;
@@ -108,7 +137,7 @@ class ProjectController {
         const imageProcessingService = new ImageProcessingService();
         const projectService = new ProjectService();
         const isDirectSave = !!(projectId && inspectionId);
-        let inspection: any = null;
+        let inspection: IInspection | undefined;
 
         if (isDirectSave) {
           const projectRepository = new ProjectRepository();
@@ -145,19 +174,17 @@ class ProjectController {
         const warnings: string[] = [];
         const errors: { fileName: string; error: string }[] = [];
         let processedCount = 0;
+        const seenHashes = new Set((inspection?.images || []).map(img => img.hash));
 
-        // Processa as imagens SEQUENCIALMENTE para não sobrecarregar a IA (Evita 503/502)
+        // Uma imagem por vez: em paralelo, a IA fica sobrecarregada e responde 502 ou 503
         for (const file of files) {
           try {
             console.log(`[ProjectController] Processando arquivo: ${file.originalname}`);
 
-            // Detecta duplicatas
+            // Compara o conteúdo do arquivo original: drones repetem nomes (DJI_0001.JPG) entre voos
+            const fileHash = await getFileMd5(file.path);
             if (isDirectSave) {
-              const fileHash = await getFileMd5(file.path);
-              const isDuplicate = inspection?.images?.some((img: any) => 
-                img.hash === fileHash || 
-                img.originalName?.toLowerCase() === file.originalname.toLowerCase()
-              );
+              const isDuplicate = seenHashes.has(fileHash);
               if (isDuplicate) {
                 console.log(`[ProjectController] Arquivo duplicado ignorado: ${file.originalname}`);
                 warnings.push(`O arquivo "${file.originalname}" foi ignorado pois já existe nesta inspeção.`);
@@ -174,8 +201,10 @@ class ProjectController {
                 inspectionId,
                 base64Data: processedImageBase64,
                 detections,
-                originalFileName: file.originalname
+                originalFileName: file.originalname,
+                originalHash: fileHash,
               });
+              seenHashes.add(fileHash);
             } else if (reviewDir && reviewId) {
               const imageBuffer = Buffer.from(processedImageBase64, 'base64');
               const imageId = randomUUID();
@@ -183,7 +212,7 @@ class ProjectController {
               const jsonFileName = `${imageId}.json`;
 
               await fs.writeFile(path.join(reviewDir, imageFileName), imageBuffer);
-              await fs.writeFile(path.join(reviewDir, jsonFileName), JSON.stringify({ detections, originalFileName: file.originalname }));
+              await fs.writeFile(path.join(reviewDir, jsonFileName), JSON.stringify({ detections, originalFileName: file.originalname, originalHash: fileHash }));
             }
             processedCount++;
           } catch (error) {
@@ -223,7 +252,7 @@ class ProjectController {
       }
     });
 
-    bb.on('error', (err: any) => {
+    bb.on('error', (err: unknown) => {
       console.error('[Busboy Error]', err);
       if (!res.headersSent) {
         res.status(500).json({ error: 'Erro no stream de upload.' });
@@ -231,8 +260,8 @@ class ProjectController {
     });
 
     // Em Firebase Functions, o corpo já pode estar em rawBody
-    if ((req as any).rawBody) {
-      bb.end((req as any).rawBody);
+    if (req.rawBody) {
+      bb.end(req.rawBody);
     } else {
       req.pipe(bb);
     }
@@ -244,7 +273,7 @@ class ProjectController {
     try {
       const bb = busboy({ headers: req.headers });
       let uploadedFile: { path: string; originalname: string } | null = null;
-      const fields: any = {};
+      const fields: Record<string, string> = {};
       const filePromises: Promise<void>[] = [];
 
       bb.on('field', (name: string, val: string) => {
@@ -298,22 +327,21 @@ class ProjectController {
             return;
           }
 
-          // RESPOSTA IMEDIATA: Libera o frontend agora!
+          // Responde já: a análise pode levar vários minutos
           if (!res.headersSent) {
             res.status(202).json({
               message: 'Upload concluído com sucesso! O processamento foi iniciado em segundo plano pela IA. Você pode continuar usando o sistema normalmente.',
             });
           }
 
-          // TRABALHO EM SEGUNDO PLANO (Não trava mais o navegador)
           const imageProcessingService = new ImageProcessingService();
           const host = req.get('host');
           const protocol = host?.includes('localhost') ? req.protocol : 'https';
           const hasApiPrefix = req.originalUrl.startsWith('/api/');
           const callbackUrl = `${protocol}://${host}${hasApiPrefix ? '/api' : ''}/projects/ortho-callback`;
 
-          // Dispara para a IA sem dar 'await' no ciclo de resposta do Express
-          imageProcessingService.processOrtho(uploadedFile.path, projectId, inspectionId, callbackUrl)
+          // Sem await: o resultado chega depois, por handleOrthoCallback
+          imageProcessingService.processOrtho(uploadedFile.path, projectId, inspectionId, callbackUrl, createCallbackToken(projectId, inspectionId))
             .then(() => {
               console.log(`[ProjectController] IA confirmou recebimento do projeto ${projectId}`);
             })
@@ -330,13 +358,13 @@ class ProjectController {
         }
       });
 
-      bb.on('error', (err: any) => {
+      bb.on('error', (err: unknown) => {
         console.error('[Busboy Error]', err);
         if (!res.headersSent) res.status(500).json({ error: 'Erro no stream de upload.' });
       });
 
-      if ((req as any).rawBody) {
-        bb.end((req as any).rawBody);
+      if (req.rawBody) {
+        bb.end(req.rawBody);
       } else {
         req.pipe(bb);
       }
@@ -354,7 +382,7 @@ class ProjectController {
       const projectService = new ProjectService();
       await projectService.updateInspectionOrthoStatus(projectId, inspectionId, status);
       return res.status(200).json({ message: 'Status atualizado.' });
-    } catch (error) {
+    } catch {
       return res.status(500).json({ error: 'Falha ao atualizar status.' });
     }
   }
@@ -367,18 +395,16 @@ class ProjectController {
     try {
       const imageProcessingService = new ImageProcessingService();
       const projectService = new ProjectService();
-      // @ts-ignore
       const bucket = projectService.bucket;
 
       const requestUuid = randomUUID();
 
-      // Download e Upload do Ortomosaico Anotado
+      // Os arquivos ficam só por um tempo no serviço de IA: copia para o Storage
       const annotatedBuffer = await imageProcessingService.downloadFile(annotated_ortho_url);
       const finalOrthoName = `${requestUuid}_annotated${path.extname(filename)}`;
       const orthoStoragePath = `projects/${projectId}/inspections/${inspectionId}/ortho/${finalOrthoName}`;
       await bucket.file(orthoStoragePath).save(annotatedBuffer, { metadata: { contentType: 'image/tiff' }, public: true });
 
-      // Download e Upload do Preview
       const previewBuffer = await imageProcessingService.downloadFile(preview_url);
       const finalPreviewName = `${requestUuid}_preview.jpg`;
       const previewStoragePath = `projects/${projectId}/inspections/${inspectionId}/ortho/${finalPreviewName}`;
@@ -387,7 +413,7 @@ class ProjectController {
       const orthoResult = {
         url: `https://storage.googleapis.com/${bucket.name}/${orthoStoragePath}`,
         previewUrl: `https://storage.googleapis.com/${bucket.name}/${previewStoragePath}`,
-        detections: detections.map((d: any) => ({ ...d, id: randomUUID() })),
+        detections: detections.map((d: IGeoDetection) => ({ ...d, id: randomUUID() })),
         originalName: filename,
       };
 
@@ -445,7 +471,7 @@ class ProjectController {
     try {
       await fs.access(imagePath);
       res.sendFile(imagePath);
-    } catch (error) {
+    } catch {
       res.status(404).json({ error: 'Imagem não encontrada na revisão.' });
     }
   }
@@ -482,16 +508,11 @@ class ProjectController {
         const tempJsonPath = path.join(reviewDir, `${imageId}.json`);
         
         const jsonContent = await fs.readFile(tempJsonPath, 'utf-8');
-        const { detections, originalFileName } = JSON.parse(jsonContent);
+        const { detections, originalFileName, originalHash: fileHash } = JSON.parse(jsonContent);
 
-        const fileBuffer = await fs.readFile(tempImagePath);
-        const fileHash = crypto.createHash('md5').update(fileBuffer).digest('hex');
-        const fileSize = fileBuffer.length;
+        const fileSize = (await fs.stat(tempImagePath)).size;
 
-        const isDuplicate = inspection?.images?.some(img => 
-          img.hash === fileHash || 
-          img.originalName?.toLowerCase() === originalFileName?.toLowerCase()
-        );
+        const isDuplicate = inspection?.images?.some(img => img.hash === fileHash);
 
         if (isDuplicate) {
           console.log(`[ProjectController] saveReview: ignorando duplicado: ${originalFileName}`);
@@ -535,7 +556,7 @@ class ProjectController {
       const processedImageResponse = await imageProcessingService.processImage(imagePath);
       return {
         processedImageBase64: processedImageResponse.processed_image_base64,
-        detections: processedImageResponse.detections.map((d: any) => ({ ...d, id: randomUUID() })),
+        detections: processedImageResponse.detections.map(d => ({ ...d, id: randomUUID() })),
       };
     } catch (error) {
       console.error(`Error in getProcessedImageData for ${imagePath}:`, error);
@@ -601,8 +622,10 @@ class ProjectController {
 
   public async update(req: AuthRequest, res: Response): Promise<Response> {
     const { id } = req.params;
-    const data = req.body;
-    delete data.userId;
+    const body = req.body || {};
+    const data = Object.fromEntries(
+      EDITABLE_PROJECT_FIELDS.filter(field => body[field] !== undefined).map(field => [field, body[field]])
+    );
 
     const projectService = new ProjectService();
 
@@ -642,7 +665,8 @@ class ProjectController {
     const { projectId } = req.params;
     const { inspectionType, inspectionObjective, inspectionDate, inspectionResponsible, isPast } = req.body;
 
-    if (!projectId || !inspectionObjective.trim() || !inspectionDate || !inspectionResponsible.trim()) {
+    const isFilled = (value: unknown) => typeof value === 'string' && value.trim() !== '';
+    if (!projectId || ![inspectionObjective, inspectionDate, inspectionResponsible].every(isFilled)) {
       return res.status(400).json({ error: 'ID do projeto, objetivo, data e responsável pela inspeção são obrigatórios.' });
     }
 
@@ -655,6 +679,7 @@ class ProjectController {
         inspectionDate,
         inspectionResponsible,
         isPast: Boolean(isPast),
+        reportInfo: parseReportInfo(req.body.reportInfo),
       });
       return res.status(201).json(newInspection);
     } catch (error) {
@@ -681,8 +706,8 @@ class ProjectController {
         images,
       });
       return res.status(200).json(updatedProject);
-    } catch (error: any) {
-      return res.status(400).json({ error: error.message || 'Erro ao adicionar imagens à inspeção.' });
+    } catch (error) {
+      return res.status(400).json({ error: errorMessage(error) || 'Erro ao adicionar imagens à inspeção.' });
     }
   }
 
@@ -753,11 +778,12 @@ class ProjectController {
         inspectionObjective,
         inspectionType,
         inspectionDate,
-        inspectionResponsible
+        inspectionResponsible,
+        reportInfo: parseReportInfo(req.body.reportInfo),
       });
       return res.json(updatedProject);
-    } catch (error: any) {
-      return res.status(400).json({ error: error.message });
+    } catch (error) {
+      return res.status(400).json({ error: errorMessage(error) });
     }
   }
 
@@ -845,7 +871,7 @@ class ProjectController {
     }
   }
 
-  // --- BIBLIOTECA: CAD CONTROLLER ---
+  // Biblioteca: arquivos CAD
   public async addCadFile(req: AuthRequest, res: Response): Promise<Response> {
     const { projectId } = req.params;
     const { file } = req.body;
@@ -856,8 +882,8 @@ class ProjectController {
     try {
       const updated = await projectService.addCadFile(projectId, file);
       return res.status(201).json(updated);
-    } catch (error: any) {
-      return res.status(400).json({ error: error.message });
+    } catch (error) {
+      return res.status(400).json({ error: errorMessage(error) });
     }
   }
 
@@ -867,12 +893,12 @@ class ProjectController {
     try {
       const updated = await projectService.deleteCadFile(projectId, fileId);
       return res.json(updated);
-    } catch (error: any) {
-      return res.status(400).json({ error: error.message });
+    } catch (error) {
+      return res.status(400).json({ error: errorMessage(error) });
     }
   }
 
-  // --- BIBLIOTECA: BIM CONTROLLER ---
+  // Biblioteca: modelos BIM
   public async addBimFile(req: AuthRequest, res: Response): Promise<Response> {
     const { projectId } = req.params;
     const { file } = req.body;
@@ -883,8 +909,8 @@ class ProjectController {
     try {
       const updated = await projectService.addBimFile(projectId, file);
       return res.status(201).json(updated);
-    } catch (error: any) {
-      return res.status(400).json({ error: error.message });
+    } catch (error) {
+      return res.status(400).json({ error: errorMessage(error) });
     }
   }
 
@@ -894,12 +920,39 @@ class ProjectController {
     try {
       const updated = await projectService.deleteBimFile(projectId, fileId);
       return res.json(updated);
-    } catch (error: any) {
-      return res.status(400).json({ error: error.message });
+    } catch (error) {
+      return res.status(400).json({ error: errorMessage(error) });
     }
   }
 
-  // --- BIBLIOTECA: PRODUTOS FOTOGRAMÉTRICOS CONTROLLER ---
+  // Biblioteca: documentos extras
+  public async addExtraFile(req: AuthRequest, res: Response): Promise<Response> {
+    const { projectId } = req.params;
+    const { file } = req.body;
+    if (!projectId || !file) {
+      return res.status(400).json({ error: 'ID do projeto e dados do documento extra são obrigatórios.' });
+    }
+    const projectService = new ProjectService();
+    try {
+      const updated = await projectService.addExtraFile(projectId, file);
+      return res.status(201).json(updated);
+    } catch (error) {
+      return res.status(400).json({ error: errorMessage(error) });
+    }
+  }
+
+  public async deleteExtraFile(req: AuthRequest, res: Response): Promise<Response> {
+    const { projectId, fileId } = req.params;
+    const projectService = new ProjectService();
+    try {
+      const updated = await projectService.deleteExtraFile(projectId, fileId);
+      return res.json(updated);
+    } catch (error) {
+      return res.status(400).json({ error: errorMessage(error) });
+    }
+  }
+
+  // Biblioteca: levantamentos fotogramétricos
   public async createPhotogrammetryBatch(req: AuthRequest, res: Response): Promise<Response> {
     const { projectId } = req.params;
     const { batch } = req.body;
@@ -910,8 +963,8 @@ class ProjectController {
     try {
       const updated = await projectService.createPhotogrammetryBatch(projectId, batch);
       return res.status(201).json(updated);
-    } catch (error: any) {
-      return res.status(400).json({ error: error.message });
+    } catch (error) {
+      return res.status(400).json({ error: errorMessage(error) });
     }
   }
 
@@ -925,8 +978,8 @@ class ProjectController {
     try {
       const updated = await projectService.addFilesToPhotogrammetryBatch(projectId, batchId, files);
       return res.json(updated);
-    } catch (error: any) {
-      return res.status(400).json({ error: error.message });
+    } catch (error) {
+      return res.status(400).json({ error: errorMessage(error) });
     }
   }
 
@@ -936,8 +989,8 @@ class ProjectController {
     try {
       const updated = await projectService.deletePhotogrammetryBatch(projectId, batchId);
       return res.json(updated);
-    } catch (error: any) {
-      return res.status(400).json({ error: error.message });
+    } catch (error) {
+      return res.status(400).json({ error: errorMessage(error) });
     }
   }
 
@@ -954,8 +1007,8 @@ class ProjectController {
         description
       });
       return res.json(updated);
-    } catch (error: any) {
-      return res.status(400).json({ error: error.message });
+    } catch (error) {
+      return res.status(400).json({ error: errorMessage(error) });
     }
   }
 
@@ -965,8 +1018,8 @@ class ProjectController {
     try {
       const updated = await projectService.deletePhotogrammetryFile(projectId, batchId, fileId);
       return res.json(updated);
-    } catch (error: any) {
-      return res.status(400).json({ error: error.message });
+    } catch (error) {
+      return res.status(400).json({ error: errorMessage(error) });
     }
   }
 }

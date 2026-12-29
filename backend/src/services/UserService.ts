@@ -1,7 +1,11 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import { auth as firebaseAuth, db } from '../config/firebase';
 import { IUser } from '../models/IUser';
 import UserRepository from '../repositories/UserRepository';
+import { errorCode } from '../utils/errors';
 
+/** Contas e papéis, mantidos iguais no Firestore e no Firebase Auth. */
 class UserService {
   private userRepository: UserRepository;
 
@@ -15,23 +19,26 @@ class UserService {
     return doc.exists;
   }
 
-  public async registerUser(userData: IUser): Promise<IUser> {
-    const cleanEmail = userData.email.toLowerCase().trim();
+  public async registerUser(newUser: Omit<IUser, 'role'>, emailVerified: boolean): Promise<IUser> {
+    const cleanEmail = newUser.email.toLowerCase().trim();
+    const existingUser = await this.userRepository.findById(newUser.id);
     
-    // Sem controle de acesso: qualquer um pode se cadastrar direto sem pré-cadastro
-    let finalRole: 'admin' | 'user' = userData.role || 'user';
+    // Quem se cadastra é 'user'. Um papel pré-autorizado só vale com e-mail verificado;
+    // sem isso, um admin precisa promover a conta depois (POST /users/authorize).
+    // Um papel já definido prevalece: rebaixar alguém não pode ser desfeito refazendo o cadastro.
+    let finalRole: 'admin' | 'user' = existingUser?.role || 'user';
 
     try {
       const authDoc = await db.collection('authorized_emails').doc(cleanEmail).get();
-      if (authDoc.exists) {
+      if (authDoc.exists && emailVerified) {
         const authData = authDoc.data();
-        if (authData?.role) {
+        if (!existingUser?.role && authData?.role) {
           finalRole = authData.role;
         }
         await authDoc.ref.update({ 
           status: 'registered', 
           registeredAt: new Date(),
-          uid: userData.id,
+          uid: newUser.id,
           role: finalRole
         });
       }
@@ -39,13 +46,11 @@ class UserService {
       console.warn('authorized_emails não consultado/erro ignorado:', authDocErr);
     }
 
-    userData.email = cleanEmail;
-    userData.role = finalRole;
-    userData.createdAt = new Date();
+    const userData: IUser = { ...newUser, email: cleanEmail, role: finalRole, createdAt: new Date() };
 
     const user = await this.userRepository.saveUser(userData);
     
-    // Sincroniza Custom Claims no Firebase Auth para admin/user
+    // O papel também vai no token (custom claims)
     try {
       await firebaseAuth.setCustomUserClaims(userData.id, { role: finalRole });
     } catch (claimErr) {
@@ -73,7 +78,7 @@ class UserService {
             email: authUser.email || '',
             name: authUser.displayName || authUser.email?.split('@')[0] || 'Usuário',
             avatarUrl: authUser.photoURL || undefined,
-            role: (authUser.customClaims?.role as any) || 'user',
+            role: authUser.customClaims?.role || 'user',
             createdAt: authUser.metadata.creationTime ? new Date(authUser.metadata.creationTime) : new Date(),
           };
           userMap.set(authUser.uid, newUser);
@@ -98,7 +103,7 @@ class UserService {
       return userData;
     }
 
-    // Fallback: se não estiver no Firestore, tenta buscar no Firebase Auth
+    // Contas que nunca concluíram o cadastro só existem no Firebase Auth
     try {
       const authUser = await firebaseAuth.getUser(id);
       if (authUser) {
@@ -107,22 +112,40 @@ class UserService {
           email: authUser.email || '',
           name: authUser.displayName || authUser.email?.split('@')[0] || 'Usuário',
           avatarUrl: authUser.photoURL || undefined,
-          role: (authUser.customClaims?.role as any) || 'user',
+          role: authUser.customClaims?.role || 'user',
           createdAt: authUser.metadata.creationTime ? new Date(authUser.metadata.creationTime) : new Date(),
         };
       }
-    } catch (err) {
-      // Ignora erro se não encontrar
+    } catch {
+      // Conta inexistente: devolve null
     }
 
     return null;
+  }
+
+  /** Muda o papel de uma conta. Retorna false se ela não existir. */
+  public async updateRole(id: string, role: 'admin' | 'user'): Promise<boolean> {
+    let authUser;
+    try {
+      authUser = await firebaseAuth.getUser(id);
+    } catch (error) {
+      if (errorCode(error) === 'auth/user-not-found') return false;
+      throw error;
+    }
+
+    await firebaseAuth.setCustomUserClaims(id, { ...authUser.customClaims, role });
+    await db.collection('users').doc(id).set({
+      role,
+      ...(authUser.email ? { email: authUser.email.toLowerCase() } : {}),
+    }, { merge: true });
+    return true;
   }
 
   public async authorizeEmail(email: string, role: 'admin' | 'user' = 'user'): Promise<void> {
     const cleanEmail = email.toLowerCase().trim();
     let existingUid: string | null = null;
 
-    // 1. Se o usuário já existe na coleção 'users' do Firestore, atualiza sua role imediatamente
+    // Quem já tem perfil muda de papel na hora
     const existingUser = await this.userRepository.findByEmail(cleanEmail);
     if (existingUser) {
       existingUid = existingUser.id;
@@ -130,7 +153,7 @@ class UserService {
       await this.userRepository.updateUser(existingUser);
     }
 
-    // 2. Se o usuário já está criado no Firebase Auth, garante sincronização no Firestore e nas Claims
+    // Quem só tem conta no Firebase Auth ganha o papel no Firestore e no token
     try {
       const authUser = await firebaseAuth.getUserByEmail(cleanEmail);
       if (authUser) {
@@ -142,11 +165,10 @@ class UserService {
 
         await firebaseAuth.setCustomUserClaims(authUser.uid, { role });
       }
-    } catch (authError) {
-      // Usuário ainda não registrado no Firebase Auth (normal em novos pré-cadastros)
+    } catch {
+      // Ainda sem conta: o papel fica reservado para quando ela for criada
     }
 
-    // 3. Salva / atualiza o registro na coleção authorized_emails
     await db.collection('authorized_emails').doc(cleanEmail).set({
       authorizedAt: new Date(),
       status: existingUid ? 'registered' : 'pending',
@@ -155,7 +177,7 @@ class UserService {
     }, { merge: true });
   }
 
-  public async listAuthorizedEmails(): Promise<any[]> {
+  public async listAuthorizedEmails(): Promise<Array<{ email: string }>> {
     const snapshot = await db.collection('authorized_emails').get();
     return snapshot.docs.map(doc => ({ email: doc.id, ...doc.data() }));
   }

@@ -1,84 +1,194 @@
-.main-content {
+/* © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE. */
+
+/* CABEÇALHO */
+.site-shell {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  transition: margin-left 0.3s ease-in-out, width 0.3s ease-in-out;
-  padding-top: 72px; /* Aumentado de 56px para 72px */
-  width: 100%;
 }
 
-.main-content.sidebar-closed {
-  margin-left: 0;
-  width: 100%;
-}
-
-.main-content.sidebar-open {
-  margin-left: 260px;
-  width: calc(100% - 260px);
-}
-
-.main-content.no-sidebar {
-  margin-left: 0;
-  width: 100%;
-}
-
-.sidebar-backdrop {
-  position: fixed;
+.site-header {
+  position: sticky;
   top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(2px);
-  z-index: 1040;
-  animation: fadeIn 0.2s ease-out;
+  z-index: 1020;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--chrome-line);
 }
 
-@media (max-width: 768px) {
-  .main-content.sidebar-open {
-    margin-left: 0;
-  }
+.site-header-inner {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: var(--header-height);
+  padding: 0 24px;
 }
 
-/* Navbar mais robusta */
-.navbar {
-  padding-top: 12px !important;
-  padding-bottom: 12px !important;
-  min-height: 72px;
+.site-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-.navbar-brand-custom {
-  font-weight: bold;
-  font-size: 1.5rem;
-  color: var(--bs-primary) !important;
+.site-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
 }
 
-/* Garante que o container principal cresça para preencher o espaço disponível */
-main.flex-grow-1 {
-  flex: 1;
+.site-login-link {
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.avatar-dropdown-toggle {
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--bs-secondary-color);
+}
+
+.avatar-dropdown-toggle.dropdown-toggle::after {
+  display: none;
+}
+
+.avatar-dropdown-toggle:hover,
+.avatar-dropdown-toggle:focus-visible {
+  outline: 2px solid var(--chrome-accent);
 }
 
 .navbar-avatar {
   width: 36px;
   height: 36px;
   object-fit: cover;
-  border: 2px solid rgba(255, 255, 255, 0.1);
-  transition: border-color 0.2s;
 }
 
-.avatar-dropdown-toggle:hover .navbar-avatar {
-  border-color: #10b981;
+.navbar-initial {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #fff;
+  color: #0d3b26;
+  font-weight: 700;
 }
 
-.avatar-dropdown-toggle {
-  padding: 0 !important;
+.user-dropdown-setting {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 16px;
+  font-size: 0.9rem;
 }
 
-/* User Dropdown Menu Premium */
+/* Idioma e tema no cabeçalho */
+.header-settings {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.header-settings > .language-switcher {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: none;
+  color: #fff;
+}
+
+.header-settings > .language-switcher .lang-option {
+  opacity: 0.75;
+}
+
+.header-settings > .language-switcher .lang-option.active {
+  color: var(--chrome-accent);
+  opacity: 1;
+}
+
+.header-settings > .switch input:checked + .slider {
+  background-color: #2a9d6c;
+}
+
+/* CONTEÚDO */
+.site-header {
+  font-family: var(--font-brand);
+}
+
+.site-main {
+  flex: 1;
+  padding-top: 28px;
+  padding-bottom: 48px;
+}
+
+/* TELAS DE VISITANTE */
+.showcase .site-main.restyled {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  padding: 0;
+}
+
+/* Quem entrou em tela estreita acha idioma e tema no menu da conta */
+@media (max-width: 991.98px) {
+  .header-settings.in-menu-on-mobile {
+    display: none;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .site-header-inner {
+    padding: 0 16px;
+  }
+
+  .showcase .site-header-inner {
+    gap: 8px;
+  }
+
+  .showcase .site-header-actions,
+  .showcase .header-settings {
+    gap: 8px;
+  }
+
+  .showcase .site-brand {
+    gap: 6px;
+    font-size: 0.95rem;
+  }
+
+  /* Espaço para a barra de navegação fixa embaixo */
+  .has-nav {
+    padding-bottom: calc(60px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Celular: nome em duas linhas, para caber com idioma, tema e login */
+@media (max-width: 480px) {
+  .showcase .site-brand {
+    line-height: 1.1;
+    white-space: normal;
+  }
+
+  .showcase .site-brand img {
+    width: 40px;
+    height: auto;
+  }
+
+  .showcase .site-brand span {
+    width: 4.4em;
+  }
+}
+
+/* MENU DO USUÁRIO */
 .user-dropdown-menu {
-  border-radius: 16px !important;
+  border-radius: var(--radius) !important;
   border: 1px solid var(--bs-border-color) !important;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
   padding: 8px !important;
@@ -103,7 +213,7 @@ main.flex-grow-1 {
 }
 
 .user-dropdown-item {
-  border-radius: 10px !important;
+  border-radius: var(--radius-sm) !important;
   padding: 10px 16px !important;
   font-size: 0.9rem !important;
   font-weight: 500 !important;
@@ -114,83 +224,12 @@ main.flex-grow-1 {
   transition: all 0.2s !important;
 }
 
-.user-dropdown-item svg {
-  font-size: 1rem;
-  color: var(--bs-secondary-color);
-  transition: color 0.2s;
-}
-
 .user-dropdown-item:hover {
   background-color: rgba(16, 185, 129, 0.08) !important;
-  color: #10b981 !important;
-}
-
-.user-dropdown-item:hover svg {
-  color: #10b981;
+  color: var(--brand) !important;
 }
 
 .user-dropdown-item.logout-item:hover {
   background-color: rgba(220, 53, 69, 0.08) !important;
   color: #dc3545 !important;
-}
-
-.user-dropdown-item.logout-item:hover svg {
-  color: #dc3545;
-}
-
-.navbar-dark .nav-link {
-    color: rgba(255, 255, 255, 0.55);
-}
-
-.navbar-dark .nav-link:hover {
-    color: rgba(255, 255, 255, 0.75);
-}
-
-/* Footer Moderno - Sempre Escuro */
-.footer-custom {
-  background-color: #0f111a !important; /* Quase preto */
-  color: #cbd5e1 !important; /* Texto levemente mais claro para melhor leitura */
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-  font-size: 1rem; /* Aumentado de 0.85rem para 1rem */
-  line-height: 1.6;
-}
-
-/* Garante que os textos e títulos sejam visíveis no fundo preto */
-.footer-custom h6, 
-.footer-custom .footer-brand {
-  color: #f1f5f9 !important;
-  font-size: 1.1rem; /* Títulos levemente maiores */
-}
-
-.footer-custom .footer-link {
-  color: #cbd5e1 !important;
-  text-decoration: none;
-  transition: color 0.2s;
-  font-size: 0.95rem;
-}
-
-.footer-custom .footer-link:hover {
-  color: #10b981 !important; /* Verde GETEC no hover */
-}
-
-.footer-custom .footer-version {
-  font-family: monospace;
-  background: rgba(255, 255, 255, 0.05);
-  padding: 4px 10px;
-  border-radius: 6px;
-  color: #f1f5f9 !important;
-  font-size: 0.9rem;
-}
-
-.footer-custom hr {
-  border-color: rgba(255, 255, 255, 0.1) !important;
-  margin: 2rem 0;
-}
-
-.footer-custom p {
-  font-size: 0.95rem;
-}
-
-.text-getec {
-  color: #10b981 !important;
 }

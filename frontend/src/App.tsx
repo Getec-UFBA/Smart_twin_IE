@@ -1,3 +1,5 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import { useContext, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
@@ -5,16 +7,12 @@ import Login from './pages/Login';
 import Home from './pages/Home';
 import Projetos from './pages/Projetos';
 import ProjectView from './pages/ProjectView';
-import ProjectResults from './pages/ProjectResults';
-import OtherModules from './pages/OtherModules';
-import Dashboard from './pages/Dashboard';
 import RegisterUser from './pages/RegisterUser';
 import ForgotPassword from './pages/ForgotPassword';
 import Profile from './pages/Profile';
 import ChangePassword from './pages/ChangePassword'; 
 import AdminDashboard from './pages/AdminDashboard';
 import ProtectedRoute from './components/ProtectedRoute';
-import ReviewImages from './pages/ReviewImages'; // Import the new component
 import Biblioteca from './pages/Biblioteca';
 import BibliotecaView from './pages/BibliotecaView';
 import { ThemeContext } from './contexts/ThemeContext';
@@ -41,26 +39,6 @@ function App() {
         <Route path="projetos/:id" element={
           <ProtectedRoute>
             <ProjectView />
-          </ProtectedRoute>
-        } />
-        <Route path="projetos/:id/results" element={
-          <ProtectedRoute>
-            <ProjectResults />
-          </ProtectedRoute>
-        } />
-        <Route path="projetos/outros-modulos" element={
-          <ProtectedRoute>
-            <OtherModules />
-          </ProtectedRoute>
-        } />
-        <Route path="projetos/:id/dashboard" element={ 
-          <ProtectedRoute>
-            <Dashboard />
-          </ProtectedRoute>
-        } />
-        <Route path="review/:reviewId" element={
-          <ProtectedRoute>
-            <ReviewImages />
           </ProtectedRoute>
         } />
         <Route path="profile" element={

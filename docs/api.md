@@ -1,373 +1,309 @@
-# Especificacao e Contrato da API REST
-### Smart Twin IE (Smart Inspects) — Referencia de Endpoints
+# API REST
 
-> **Finalidade deste documento:** Este manual documenta todos os endpoints da API REST disponibilizados pelo Backend Node.js e pelo Microservico de Inteligencia Artificial (FastAPI). Serve como contrato de integracao para o frontend web, futuros aplicativos moveis e integracoes externas.
+Rotas do backend (Node.js) e do serviço de IA (FastAPI). As rotas do backend estão em [`backend/src/routes/`](../backend/src/routes) e as da IA em [`ai-service/main.py`](../ai-service/main.py).
 
----
+## Índice
 
-## Indice
-
-1. [Padroes Globais e Autenticacao](#1-padroes-globais-e-autenticacao)
-2. [Enderecos Base (Base URLs)](#2-enderecos-base-base-urls)
-3. [Modulo de Usuarios e Acesso (/users)](#3-modulo-de-usuarios-e-acesso-users)
-4. [Modulo de Perfil do Usuario (/profile)](#4-modulo-de-perfil-do-usuario-profile)
-5. [Modulo de Recuperacao de Senha (/auth)](#5-modulo-de-recuperacao-de-senha-auth)
-6. [Modulo de Projetos e Inspecoes (/projects)](#6-modulo-de-projetos-e-inspecoes-projects)
-7. [Modulo de Revisao Humana e Inferencia](#7-modulo-de-revisao-humana-e-inferencia)
-8. [Endpoints do Servico de IA (ai-service)](#8-endpoints-do-servico-de-ia-ai-service)
+1. [Regras gerais](#1-regras-gerais)
+2. [Sessão (`/auth`)](#2-sessão-auth)
+3. [Usuários (`/users`)](#3-usuários-users)
+4. [Perfil (`/profile`)](#4-perfil-profile)
+5. [Projetos (`/projects`)](#5-projetos-projects)
+6. [Inspeções](#6-inspeções)
+7. [Análise por IA](#7-análise-por-ia)
+8. [Biblioteca](#8-biblioteca)
+9. [Serviço de IA](#9-serviço-de-ia)
 
 ---
 
-## 1. Padroes Globais e Autenticacao
+## 1. Regras gerais
 
-### Formato de Cabecalho para Rotas Protegidas
-A maioria das rotas exige um token de autenticacao emitido pelo Firebase Auth no cabecalho HTTP:
+### Endereços
+
+| Ambiente | Backend | Serviço de IA |
+| :--- | :--- | :--- |
+| Local | `http://localhost:3001/api` | `http://localhost:8001` |
+| Produção | `https://smart-twins-ie.web.app/api` | `https://ai-service-924973446777.us-central1.run.app` |
+
+### Autenticação
+
+Quase todas as rotas exigem o token do Firebase Auth:
 
 ```http
 Authorization: Bearer <ID_TOKEN_DO_FIREBASE>
-Content-Type: application/json
 ```
 
-### Niveis de Acesso (RBAC)
-* **Publico:** Nao exige cabecalho de autenticacao.
-* **Autenticado (`admin`, `user`):** Exige token valido de qualquer usuario registrado.
-* **Exclusivo Admin (`admin`):** O token precisa pertencer a um usuario com `role: "admin"` no Firestore/Claims. Retorna `403 Forbidden` se for usuario comum.
+| Acesso | Quem pode |
+| :--- | :--- |
+| **Público** | Qualquer um, sem token |
+| **Membro** | Qualquer usuário autenticado (`user` ou `admin`) |
+| **Admin** | Só `admin`; os demais recebem `403` |
 
-### Respostas de Erro Padronizadas
+Membros criam e editam. **Todas as rotas `DELETE` são exclusivas de administradores.**
+
+### Limites
+
+Por usuário e por minuto: 60 envios para a IA (`process-images` e `process-ortho`) e 10 laudos em PDF. Acima disso, a resposta é `429`.
+
+### Erros
+
+O corpo traz a descrição em `error` ou, nas rotas de `/users` e nas falhas de autenticação, em `message`.
+
 ```json
-{
-  "error": "Descricao do erro ocorrido."
-}
-```
-ou
-```json
-{
-  "message": "Descricao da falha na validacao."
-}
+{ "error": "Projeto não encontrado." }
 ```
 
 ---
 
-## 2. Enderecos Base (Base URLs)
+## 2. Sessão (`/auth`)
 
-| Ambiente | Backend API (Node.js) | Servico de IA (Python FastAPI) |
+O login, a troca e a recuperação de senha são feitos no navegador, direto com o Firebase Auth. O backend só valida o token.
+
+| Método e rota | Acesso | Descrição |
 | :--- | :--- | :--- |
-| **Desenvolvimento Local** | `http://localhost:3001/api` | `http://localhost:8001` |
-| **Producao (Nuvem)** | `https://smart-twins-ie.web.app/api` | `https://ai-service-924973446777.us-central1.run.app` |
+| `POST /auth/login` | Público | Recebe `{ "token": "..." }` e devolve `{ token, user }`. `401` se o token for inválido. |
+
+`GET /debug-fb` (público) mostra se o Firebase Admin foi iniciado. Serve só para diagnóstico.
 
 ---
 
-## 3. Modulo de Usuarios e Acesso (/users)
+## 3. Usuários (`/users`)
 
-Arquivo responsavel: [`backend/src/controllers/UserController.ts`](../backend/src/controllers/UserController.ts)
+| Método e rota | Acesso | Descrição |
+| :--- | :--- | :--- |
+| `POST /users` | Membro | Conclui o próprio cadastro, depois de criar a conta no Firebase Auth. |
+| `GET /users` | Membro | Lista todos os usuários. |
+| `GET /users/:id` | Membro | Perfil de um usuário. |
+| `PATCH /users/:id/role` | Admin | Promove ou rebaixa: `{ "role": "admin" }` ou `{ "role": "user" }`. Vale na hora. Ninguém altera o próprio papel (`400`). |
+| `POST /users/authorize` | Admin | Reserva um papel para um e-mail: `{ "email": "...", "role": "admin" }`. Se a conta já existe, muda o papel na hora. |
+| `GET /users/authorized` | Admin | Lista os e-mails com papel reservado. |
 
-### 3.1. Finalizar Cadastro de Usuario
-* **Metodo / Rota:** `POST /users`
-* **Permissao:** Publico (chamado logo apos o usuario criar a conta no Firebase Auth).
-* **Descricao:** Registra o perfil do usuario no Firestore em `users/{uid}`. Nao exige pre-autorizacao previa (auto-cadastro liberado). Caso o e-mail conste previamente na tabela `authorized_emails`, sua `role` predefinida e aplicada; caso contrario, assume `role: 'user'` por padrao.
-* **Corpo da Requisicao:**
-  ```json
-  {
-    "id": "cM65TfRPhJN8LjGSbtxI6bdgFPj1",
-    "email": "engenheiro@empresa.com",
-    "name": "Nome Completo",
-    "company": "Nome da Empresa",
-    "role": "user"
-  }
-  ```
-* **Resposta de Sucesso (201 Created):** Retorna o objeto do usuario salvo.
-* **Resposta de Erro (400 Bad Request):** `"Erro ao registrar usuário."`
+### Cadastro
 
-### 3.2. Listar Todos os Usuarios da Plataforma
-* **Metodo / Rota:** `GET /users`
-* **Permissao:** Autenticado (qualquer usuario autenticado pode visualizar todos os perfis cadastrados no Painel de Usuarios `/usuarios`).
-* **Descricao:** Retorna a relacao de todos os usuarios cadastrados com nome, empresa, e-mail, papel e avatar.
-* **Resposta de Sucesso (200 OK):**
-  ```json
-  [
+```json
+{ "name": "Nome Completo", "company": "Nome da Instituição" }
+```
+
+O cadastro é aberto, e toda conta nova é `user`. O `id` e o e-mail vêm do token; `id`, `email` e `role` enviados no corpo são ignorados. Um papel reservado em `authorized_emails` só vale se o e-mail da conta estiver verificado.
+
+### Exemplo de usuário
+
+```json
+{
+  "id": "uid-de-exemplo",
+  "name": "Maria Exemplo",
+  "email": "maria@exemplo.com",
+  "role": "user",
+  "company": "GETEC UFBA",
+  "avatarUrl": "https://firebasestorage.googleapis.com/.../avatar.jpg"
+}
+```
+
+---
+
+## 4. Perfil (`/profile`)
+
+| Método e rota | Acesso | Descrição |
+| :--- | :--- | :--- |
+| `GET /profile/me` | Membro | Dados de quem está logado. |
+| `PUT /profile/me` | Membro | Atualiza `name`, `company` e `bio`. |
+| `PATCH /profile/avatar` | Membro | Troca a foto: `{ "avatarUrl": "https://..." }`. O navegador envia o arquivo ao Cloud Storage antes; aqui chega só o link. |
+
+---
+
+## 5. Projetos (`/projects`)
+
+Um projeto é uma edificação. O mesmo registro aparece em **Projetos com IA** e na **Biblioteca**; com `onlyLibrary: true`, só na Biblioteca.
+
+| Método e rota | Acesso | Descrição |
+| :--- | :--- | :--- |
+| `GET /projects` | Membro | Lista todos os projetos. |
+| `POST /projects` | Membro | Cria um projeto. |
+| `GET /projects/:id` | Membro | Projeto completo, com inspeções, anomalias e arquivos da Biblioteca. |
+| `PUT /projects/:id` | Membro | Altera só os dados cadastrais. Inspeções, arquivos e `userId` enviados no corpo são ignorados. |
+| `DELETE /projects/:id` | Admin | Exclui o projeto e os arquivos dele no Storage. |
+
+### Criar projeto
+
+```json
+{
+  "name": "Pavilhão de Aulas",
+  "address": "Campus Ondina, Salvador, BA",
+  "type": "Edificação educacional",
+  "responsible": "Eng. Responsável",
+  "buildingYear": "2015",
+  "builtArea": "3200",
+  "facadeTypology": "Pintura acrílica sobre argamassa",
+  "roofTypology": "Telha metálica termoacústica",
+  "buildingAcronym": "PAF",
+  "unitDirector": "Direção da unidade",
+  "coverImageUrl": "https://firebasestorage.googleapis.com/.../capa.jpg",
+  "onlyLibrary": false,
+  "modules": { "progress": true, "security": true, "maintenance": true }
+}
+```
+
+A capa e o modelo BIM (`bimModelUrl`) são opcionais e também são enviados ao Storage pelo navegador.
+
+---
+
+## 6. Inspeções
+
+Todas as rotas começam com `/projects/:projectId/inspections`.
+
+| Método e rota | Acesso | Descrição |
+| :--- | :--- | :--- |
+| `POST /` | Membro | Cria uma inspeção. |
+| `PUT /:inspectionId` | Membro | Altera objetivo, tipo, data, responsável e dados do laudo. |
+| `DELETE /:inspectionId` | Admin | Exclui a inspeção e os arquivos dela. |
+| `POST /:inspectionId/images` | Membro | Guarda fotos **sem** passar pela IA (Biblioteca). |
+| `POST /:inspectionId/save-image` | Membro | Guarda uma imagem em base64 (`imageData`) com as detecções informadas. Nenhuma tela usa hoje. |
+| `PATCH /:inspectionId/detections` | Membro | Registra a manutenção de uma ou mais anomalias. |
+| `DELETE /:inspectionId/images/:imageName` | Admin | Exclui uma foto. |
+| `DELETE /:inspectionId/ortho/:orthoName` | Admin | Exclui um ortomosaico. |
+
+### Criar inspeção
+
+```json
+{
+  "inspectionType": "Cobertura",
+  "inspectionObjective": "Levantar anomalias no telhado",
+  "inspectionDate": "2026-09-20",
+  "inspectionResponsible": "Eng. Responsável",
+  "isPast": false,
+  "reportInfo": { "dronePilot": "Nome do piloto", "observer": "Nome do observador" }
+}
+```
+
+- `inspectionObjective`, `inspectionDate` e `inspectionResponsible` são obrigatórios.
+- `inspectionResponsible` é o responsável técnico, com seção própria no laudo. O piloto vai em `reportInfo.dronePilot`.
+- `isPast: true` marca as inspeções criadas na Biblioteca: só guardam fotos, sem IA.
+- `reportInfo` é opcional: `dronePilot`, `observer`, `requester`, `unitResponsible`, `unitContact`, `buildingYear`, `builtArea`, `roofTypology` e `address`. O que faltar vem do cadastro do projeto, quando existe. No `PUT`, substitui o conjunto inteiro.
+
+### Registrar manutenção
+
+```json
+{
+  "detectionIds": ["id-da-anomalia-1", "id-da-anomalia-2"],
+  "status": "resolved",
+  "maintenanceAt": "2026-09-25",
+  "maintenanceResponsible": "Equipe de campo",
+  "maintenanceNotes": "Telhas substituídas.",
+  "maintenanceCost": 450.00
+}
+```
+
+`detectionIds` e `status` (`pending` ou `resolved`) são obrigatórios. Os campos de manutenção omitidos são apagados do registro.
+
+### Guardar fotos na Biblioteca
+
+```json
+{
+  "images": [
+    { "url": "https://firebasestorage.googleapis.com/.../foto1.jpg", "originalName": "foto1.jpg", "size": 2048576 }
+  ]
+}
+```
+
+### Laudo em PDF
+
+`GET /projects/:projectId/report/pdf/inspections/:inspectionId` (membro) devolve o arquivo `relatorio-inspecao-<id>.pdf`.
+
+---
+
+## 7. Análise por IA
+
+Envios em `multipart/form-data`, com os campos `projectId` e `inspectionId` e os arquivos. Inspeções com data futura são recusadas (`400`).
+
+| Método e rota | Acesso | Descrição |
+| :--- | :--- | :--- |
+| `POST /projects/process-images` | Membro | Analisa uma ou mais fotos e já grava o resultado na inspeção. Fotos repetidas são ignoradas. |
+| `POST /projects/process-ortho` | Membro | Recebe um ortomosaico e responde `202`; a análise continua em segundo plano. |
+
+`process-images` responde quando termina:
+
+```json
+{
+  "message": "Sucesso: 3 imagens processadas.",
+  "reviewId": null,
+  "warnings": ["O arquivo \"DJI_0001.JPG\" foi ignorado pois já existe nesta inspeção."]
+}
+```
+
+O andamento do ortomosaico fica em `orthoStatus`, na inspeção.
+
+### Retorno da IA
+
+Chamadas só pelo serviço de IA, com a assinatura temporária no cabeçalho `X-Callback-Token` (válida por 6 horas e para uma única inspeção).
+
+| Método e rota | Descrição |
+| :--- | :--- |
+| `POST /projects/ortho-status` | Atualiza a etapa mostrada na tela. |
+| `POST /projects/ortho-callback` | Entrega as anomalias e os endereços das imagens geradas. |
+
+### Revisão antes de salvar
+
+Se `process-images` for chamada sem `projectId` e `inspectionId`, nada é gravado: a resposta traz um `reviewId`. **Nenhuma tela usa este caminho hoje.**
+
+| Método e rota | Descrição |
+| :--- | :--- |
+| `GET /projects/review/:reviewId` | Imagens e anomalias da revisão. |
+| `GET /projects/review/:reviewId/images/:imageId` | Uma imagem. |
+| `POST /projects/review/:reviewId/save` | Grava na inspeção: `{ "projectId": "...", "inspectionId": "..." }`. |
+
+---
+
+## 8. Biblioteca
+
+Todas as rotas começam com `/projects/:projectId/library`. Os arquivos vão do navegador direto ao Storage; a API guarda os links e apaga o arquivo quando ele é excluído.
+
+| Conteúdo | Adicionar (membro) | Excluir (admin) |
+| :--- | :--- | :--- |
+| CAD | `POST /cad` | `DELETE /cad/:fileId` |
+| BIM | `POST /bim` | `DELETE /bim/:fileId` |
+| Documentos extras | `POST /extra` | `DELETE /extra/:fileId` |
+
+```json
+{ "file": { "id": "...", "name": "planta.dwg", "url": "https://...", "size": 1024, "uploadedAt": "2026-09-28T10:30:00.000Z" } }
+```
+
+### Levantamentos fotogramétricos
+
+| Método e rota | Acesso | Corpo |
+| :--- | :--- | :--- |
+| `POST /photogrammetry` | Membro | `{ "batch": { "id": "...", "date": "2026-08-15", "title": "...", "files": [] } }` |
+| `PUT /photogrammetry/:batchId` | Membro | `title`, `date`, `responsible` e `description` |
+| `POST /photogrammetry/:batchId/files` | Membro | `{ "files": [ ... ] }` |
+| `DELETE /photogrammetry/:batchId` | Admin | |
+| `DELETE /photogrammetry/:batchId/files/:fileId` | Admin | |
+
+---
+
+## 9. Serviço de IA
+
+Chamado só pelo backend. Todas as rotas, inclusive `/outputs`, exigem `X-Service-Token` com o valor de `AI_SERVICE_TOKEN`; sem ele, a resposta é `401`. Localmente, sem a variável configurada, a chave não é exigida.
+
+| Método e rota | Descrição |
+| :--- | :--- |
+| `POST /process-image/` | Analisa uma foto (campo `file`). A barra no final é obrigatória. |
+| `POST /process-ortho/` | Analisa um ortomosaico em segundo plano. Campos: `file`, `projectId`, `inspectionId`, `callbackUrl` e `callbackToken`. Responde `202`. |
+| `POST /generate-pdf` | Converte `{ "html": "..." }` em PDF A4. |
+| `GET /switch-model/{best ou last}` | Troca o modelo em uso, só naquela instância e até ela reiniciar. |
+| `GET /outputs/{arquivo}` | Imagens geradas, guardadas por pouco tempo. |
+
+### Resposta de `/process-image/`
+
+```json
+{
+  "processed_image_base64": "/9j/4AAQSkZJRg...",
+  "detections": [
     {
-      "id": "cM65TfRPhJN8LjGSbtxI6bdgFPj1",
-      "name": "Matheus Rafael",
-      "email": "matheus@ufba.br",
-      "role": "admin",
-      "company": "GETEC UFBA",
-      "avatarUrl": "https://..."
+      "class_name": "C02",
+      "confidence": 0.94,
+      "box": { "x1": 120.5, "y1": 45.2, "x2": 260.1, "y2": 190.4 }
     }
   ]
-  ```
+}
+```
 
-### 3.3. Obter Perfil de Usuario por ID
-* **Metodo / Rota:** `GET /users/:id`
-* **Permissao:** Autenticado.
-* **Descricao:** Retorna os dados publicos do perfil de um usuario especifico.
-
-### 3.4. Autorizar Novo E-mail (Pre-cadastro e Promocao)
-* **Metodo / Rota:** `POST /users/authorize`
-* **Permissao:** Autenticado / Admin.
-* **Descricao:** Grava a permissao na colecao `authorized_emails`. Se o usuario ja existir, atualiza imediatamente seu papel no Firestore e nas Custom Claims do Firebase Auth.
-* **Corpo da Requisicao:**
-  ```json
-  {
-    "email": "novo.engenheiro@empresa.com",
-    "role": "admin"
-  }
-  ```
-* **Resposta de Sucesso (200 OK):**
-  ```json
-  {
-    "message": "E-mail autorizado com sucesso."
-  }
-  ```
-
-### 3.5. Listar E-mails Autorizados
-* **Metodo / Rota:** `GET /users/authorized`
-* **Permissao:** Autenticado.
-* **Descricao:** Retorna a lista de todos os e-mails liberados, pendentes ou ja cadastrados na tabela de controle.
-
----
-
-## 4. Modulo de Perfil do Usuario (/profile)
-
-Arquivo responsavel: [`backend/src/controllers/ProfileController.ts`](../backend/src/controllers/ProfileController.ts)
-
-### 4.1. Consultar Perfil Atual
-* **Metodo / Rota:** `GET /profile/me`
-* **Permissao:** Autenticado.
-* **Descricao:** Retorna os dados cadastrais do usuario autenticado pelo token JWT, sem expor informacoes sensiveis.
-* **Resposta de Sucesso (200 OK):**
-  ```json
-  {
-    "id": "cM65TfRPhJN8LjGSbtxI6bdgFPj1",
-    "email": "engenheiro@empresa.com",
-    "name": "Nome Completo",
-    "role": "admin",
-    "company": "GETEC UFBA",
-    "avatarUrl": "https://firebasestorage.googleapis.com/.../avatar.jpg"
-  }
-  ```
-
-### 4.2. Atualizar Dados Cadastrais
-* **Metodo / Rota:** `PUT /profile/me`
-* **Permissao:** Autenticado.
-* **Corpo da Requisicao:**
-  ```json
-  {
-    "name": "Novo Nome",
-    "company": "Nova Empresa",
-    "bio": "Engenheiro Eletricista responsavel"
-  }
-  ```
-
-### 4.3. Upload de Avatar / Foto de Perfil
-* **Metodo / Rota:** `PATCH /profile/avatar`
-* **Permissao:** Autenticado.
-* **Tipo:** `multipart/form-data` (campo `avatar`).
-* **Descricao:** Faz upload da imagem para o Cloud Storage e salva o link publico no perfil.
-
----
-
-## 5. Modulo de Recuperacao de Senha (/auth)
-
-Arquivo responsavel: [`backend/src/controllers/AuthController.ts`](../backend/src/controllers/AuthController.ts)
-
-* `POST /auth/forgot-password`: Recebe `{"email": "..."}`, verifica pergunta de seguranca cadastrada ou envia link de recuperacao.
-* `POST /auth/reset-password`: Recebe `{"token": "...", "newPassword": "..."}` para consolidar nova credencial.
-
----
-
-## 6. Modulo de Projetos e Inspecoes (/projects)
-
-Arquivo responsavel: [`backend/src/controllers/ProjectController.ts`](../backend/src/controllers/ProjectController.ts)
-
-### 6.1. Listar Projetos
-* **Metodo / Rota:** `GET /projects`
-* **Permissao:** Autenticado.
-* **Descricao:** Retorna todos os projetos visiveis.
-
-### 6.2. Criar Novo Projeto / Edificacao
-* **Metodo / Rota:** `POST /projects`
-* **Permissao:** Exclusivo Admin.
-* **Corpo da Requisicao:**
-  ```json
-  {
-    "name": "Pavilhao de Aulas Glauber Rocha",
-    "address": "Campus Ondina - Salvador, BA",
-    "type": "Edificacao Educacional",
-    "responsible": "Eng. Matheus Rafael",
-    "buildingYear": "2015",
-    "builtArea": "3200",
-    "facadeTypology": "Pintura Acrilica sobre Argamassa",
-    "roofTypology": "Telha Metalica Termoacustica",
-    "buildingAcronym": "PAF-III",
-    "unitDirector": "Prof. Coordenador",
-    "coverImageUrl": "https://firebasestorage.googleapis.com/.../capa.jpg",
-    "onlyLibrary": false,
-    "modules": {
-      "progress": true,
-      "security": true,
-      "maintenance": true
-    }
-  }
-  ```
-  > **Nota sobre a Imagem de Capa:** A foto de capa (`coverImageUrl`) e opcional. Ao criar a edificacao pelo modal da Biblioteca ou de Projetos, o usuario pode selecionar um arquivo local que e enviado ao Cloud Storage, ou manter sem capa (o sistema exibe uma capa padrao).
-  > **Nota sobre `onlyLibrary`:** Quando enviado como `true` (criacao feita na Biblioteca), a edificacao nao sera listada na pagina de Projetos (`/projetos`), garantindo o fluxo unidirecional.
-
-### 6.3. Detalhes de um Projeto
-* **Metodo / Rota:** `GET /projects/:id`
-* **Permissao:** Autenticado.
-* **Descricao:** Retorna o objeto integral do projeto incluindo todas as inspecoes, fotos, ortofotos anotadas, patologias, acervo CAD, modelos BIM e lotes fotogrametricos.
-
-### 6.4. Criar Inspecao em um Projeto
-* **Metodo / Rota:** `POST /projects/:projectId/inspections`
-* **Permissao:** Exclusivo Admin.
-* **Corpo da Requisicao:**
-  ```json
-  {
-    "inspectionType": "Voo de Drone com Termografia",
-    "inspectionObjective": "Mapeamento termografico de paineis e isoladores",
-    "inspectionDate": "2026-09-20",
-    "inspectionResponsible": "Eng. Responsavel",
-    "isPast": false
-  }
-  ```
-  > `isPast`: Quando `true`, indica que a inspecao foi criada diretamente na **Biblioteca** como acervo historico documental (habilita upload livre de fotos sem disparar inferencia YOLO nem plano de acao). Quando `false` ou omitido, refere-se a uma inspecao orientada a gemeo digital criada no modulo de Projetos.
-
-### 6.5. Atualizar Manutencao de Deteccoes / Patologias
-* **Metodo / Rota:** `PATCH /projects/:projectId/inspections/:inspectionId/detections`
-* **Permissao:** Autenticado.
-* **Descricao:** Atualiza em lote o status de correcao de patologias identificadas pela IA.
-* **Corpo da Requisicao:**
-  ```json
-  {
-    "detectionIds": ["det_001", "det_002"],
-    "status": "resolved",
-    "maintenanceResponsible": "Equipe de Campo",
-    "maintenanceNotes": "Isolador substituto instalado conforme norma.",
-    "maintenanceCost": 450.00
-  }
-  ```
-
-### 6.6. Download de Relatorio Tecnico em PDF
-* **Metodo / Rota:** `GET /projects/:projectId/report/pdf/inspections/:inspectionId`
-* **Permissao:** Autenticado.
-* **Descricao:** Compila o documento oficial de inspecao tecnica utilizando o motor Chromium e devolve o fluxo binario em formato PDF.
-* **Resposta de Sucesso (200 OK):**
-  * `Content-Type: application/pdf`
-  * `Content-Disposition: attachment; filename=relatorio-inspecao-<id>.pdf`
-
----
-
-### 6.7. Endpoints da Biblioteca Tecnica e Acervo Documental
-
-Modulo responsavel: [`backend/src/controllers/ProjectController.ts`](../backend/src/controllers/ProjectController.ts#L828-L934)
-
-#### 6.7.1. Upload de Imagens em Inspecao da Biblioteca
-* **Metodo / Rota:** `POST /projects/:projectId/inspections/:inspectionId/images`
-* **Permissao:** Autenticado.
-* **Descricao:** Salva uma lista de fotos no array `images` de uma inspecao (utilizado na Biblioteca para fotos historicas com `isPast: true`). Inspecoes originarias de Projetos (`!isPast`) sao tratadas como somente leitura na Biblioteca para preservar a integridade das deteccoes do gemeo digital.
-* **Corpo da Requisicao:**
-  ```json
-  {
-    "images": [
-      {
-        "url": "https://firebasestorage.googleapis.com/.../foto1.jpg",
-        "originalName": "foto1.jpg",
-        "size": 2048576
-      }
-    ]
-  }
-  ```
-
-#### 6.7.2. Gerenciamento de Projetos CAD
-* **Adicionar Arquivo CAD:** `POST /projects/:projectId/library/cad`
-  * Corpo: `{ "file": { "id": "...", "name": "Planta.dwg", "url": "https://...", "size": 1024, "uploadedAt": "..." } }`
-* **Excluir Arquivo CAD:** `DELETE /projects/:projectId/library/cad/:fileId`
-
-#### 6.7.3. Gerenciamento de Modelos BIM
-* **Adicionar Modelo BIM:** `POST /projects/:projectId/library/bim`
-  * Corpo: `{ "file": { "id": "...", "name": "Estrutura.ifc", "url": "https://...", "size": 5242880, "uploadedAt": "..." } }`
-* **Excluir Modelo BIM:** `DELETE /projects/:projectId/library/bim/:fileId`
-
-#### 6.7.4. Gerenciamento de Levantamentos Fotogrametricos
-* **Criar Lote Fotogrametrico por Data:** `POST /projects/:projectId/library/photogrammetry`
-  * Corpo: `{ "batch": { "id": "...", "date": "2026-08-15", "title": "Campanha Norte", "description": "...", "files": [] } }`
-* **Adicionar Arquivos a Lote Existente:** `POST /projects/:projectId/library/photogrammetry/:batchId/files`
-  * Corpo: `{ "files": [ { "id": "...", "name": "nuvem.las", "url": "https://...", "size": 10485760, "uploadedAt": "..." } ] }`
-* **Excluir Lote Fotogrametrico Inteiro:** `DELETE /projects/:projectId/library/photogrammetry/:batchId`
-* **Excluir Arquivo Especifico de um Lote:** `DELETE /projects/:projectId/library/photogrammetry/:batchId/files/:fileId`
-
----
-
-## 7. Modulo de Revisao Humana e Inferencia
-
-### 7.1. Processar Lote de Imagens para Revisao
-* **Metodo / Rota:** `POST /projects/process-images`
-* **Permissao:** Autenticado.
-* **Tipo:** `multipart/form-data`.
-* **Descricao:** Envia fotos brutas para deteccao preliminar do YOLO e retorna um `reviewId` para inspecao visual na tela de revisao.
-
-### 7.2. Processar Ortomosaico GeoTIFF
-* **Metodo / Rota:** `POST /projects/process-ortho`
-* **Permissao:** Autenticado.
-* **Tipo:** `multipart/form-data` (arquivo `.tif` ou `.tiff`).
-* **Descricao:** Transmite o GeoTIFF bruto para o servico de IA iniciar o fatiamento matricial em background.
-
-### 7.3. Confirmar e Salvar Revisao Humana
-* **Metodo / Rota:** `POST /projects/review/:reviewId/save`
-* **Permissao:** Autenticado.
-* **Descricao:** Valida as fotos confirmadas pelo engenheiro e consolida permanentemente na inspecao dentro do Firestore.
-
----
-
-## 8. Endpoints do Servico de IA (ai-service)
-
-Arquivo responsavel: [`ai-service/main.py`](../ai-service/main.py)
-
-### 8.1. Inferencia Rapida em Imagem Unica
-* **Metodo / Rota:** `POST /process-image/`
-* **Tipo:** `multipart/form-data` (campo `file`).
-* **Resposta:**
-  ```json
-  {
-    "processed_image_base64": "/9j/4AAQSkZJRg...",
-    "detections": [
-      {
-        "class_name": "isolador_polimerico",
-        "confidence": 0.94,
-        "box": { "x1": 120.5, "y1": 45.2, "x2": 260.1, "y2": 190.4 }
-      }
-    ]
-  }
-  ```
-
-### 8.2. Fatiamento e Analise Geoespacial de Ortofoto
-* **Metodo / Rota:** `POST /process-ortho/`
-* **Tipo:** `multipart/form-data`
-  * `file`: Arquivo GeoTIFF.
-  * `projectId`: Identificador do projeto.
-  * `inspectionId`: Identificador da inspecao.
-  * `callbackUrl`: URL do backend para receber o webhook ao concluir (`https://.../api/projects/ortho-callback`).
-* **Resposta Imediata (202 Accepted):**
-  ```json
-  {
-    "message": "Processamento iniciado."
-  }
-  ```
-
-### 8.3. Geracao de Relatorio PDF em Alta Resolucao
-* **Metodo / Rota:** `POST /generate-pdf`
-* **Tipo:** `application/json`
-* **Corpo da Requisicao:**
-  ```json
-  {
-    "html": "<!DOCTYPE html><html><head>...</head><body>...</body></html>"
-  }
-  ```
-* **Resposta de Sucesso (200 OK):**
-  * `Content-Type: application/pdf`
-  * Stream binario do arquivo PDF A4 gerado com Playwright e Chromium headless nativo.
-
-### 8.4. Alternar Modelo Neural Ativo
-* **Metodo / Rota:** `GET /switch-model/{model_name}`
-* **Parametros de URL:** `model_name` = `'best'` ou `'last'`.
-* **Resposta:** `{"message": "Switched to 'best'."}`
+O `class_name` é o nome gravado no modelo. O laudo converte esse nome no código e na descrição da anomalia (veja [`fluxo_inspecao.md`](fluxo_inspecao.md#tipos-de-anomalia)).

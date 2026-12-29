@@ -1,6 +1,9 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import { db } from '../config/firebase';
 import { IUser } from '../models/IUser';
 
+/** Acesso à coleção `users`. */
 class UserRepository {
   private collection = db.collection('users');
 
@@ -23,7 +26,7 @@ class UserRepository {
   }
 
   public async saveUser(user: IUser): Promise<IUser> {
-    // Usamos o ID do Firebase Auth (UID) como ID do documento no Firestore
+    // O documento usa como ID o UID do Firebase Auth
     const { id, ...userData } = user;
     await this.collection.doc(id).set({ id, ...userData }, { merge: true });
     return user;
@@ -31,7 +34,7 @@ class UserRepository {
 
   public async updateUser(updatedUser: IUser): Promise<IUser> {
     const { id, ...userData } = updatedUser;
-    await this.collection.doc(id).update(userData as any);
+    await this.collection.doc(id).update({ ...userData });
     return updatedUser;
   }
 

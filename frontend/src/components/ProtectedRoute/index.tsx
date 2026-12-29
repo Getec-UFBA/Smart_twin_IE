@@ -1,3 +1,5 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -7,23 +9,21 @@ interface ProtectedRouteProps {
   roles?: Array<'admin' | 'user'>;
 }
 
-const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, roles: _roles }) => {
+/** Só deixa passar quem entrou na conta; os demais vão para o login. */
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, roles }) => {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return <div>Carregando...</div>; // Ou um spinner de carregamento
+    return <div>Carregando...</div>;
   }
 
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  // Branch sem controle de acesso: qualquer usuário autenticado tem acesso total
-  /*
   if (roles && !roles.includes(user.role)) {
     return <Navigate to="/" replace />;
   }
-  */
 
   return <>{children}</>;
 };

@@ -1,10 +1,12 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import axios from 'axios';
-import { Readable } from 'stream';
 import FormData from 'form-data';
 import sharp from 'sharp';
 import fs from 'fs/promises';
 import fsSync from 'fs';
 import path from 'path';
+import { aiServiceHeaders } from '../config/serviceAuth';
 
 interface IDetection {
   class_name: string;
@@ -17,23 +19,7 @@ interface IProcessImageResponse {
   detections: IDetection[];
 }
 
-interface IGeoDetection {
-  class_name: string;
-  confidence: number;
-  pixel_box: { x1: number; y1: number; x2: number; y2: number };
-  geo_box: { lat1: number; lon1: number; lat2: number; lon2: number };
-  center: { lat: number; lon: number };
-}
-
-interface IProcessOrthoResponse {
-  filename: string;
-  detections_count: number;
-  detections: IGeoDetection[];
-  preview_base64: string;
-  annotated_ortho_url: string;
-  preview_url: string;
-}
-
+/** Cliente HTTP do serviço de IA. */
 class ImageProcessingService {
   private pythonServiceUrl: string;
 
@@ -46,8 +32,17 @@ class ImageProcessingService {
 
   public async downloadFile(fileUrl: string): Promise<Buffer> {
     try {
-      const response = await axios.get(`${this.pythonServiceUrl}${fileUrl}`, {
+      // O caminho vem do callback: só aceita arquivos de /outputs/ do próprio serviço de IA
+      const base = new URL(this.pythonServiceUrl);
+      const target = new URL(fileUrl, base);
+      if (target.origin !== base.origin || !target.pathname.startsWith('/outputs/')) {
+        throw new Error('Caminho de arquivo fora do serviço de IA.');
+      }
+
+      const response = await axios.get(target.href, {
         responseType: 'arraybuffer',
+        headers: aiServiceHeaders(),
+        maxRedirects: 0,
       });
       return Buffer.from(response.data);
     } catch (error) {
@@ -100,6 +95,7 @@ class ImageProcessingService {
       const response = await axios.post<IProcessImageResponse>(`${this.pythonServiceUrl}/process-image/`, formData, {
         headers: {
           ...formData.getHeaders(),
+          ...aiServiceHeaders(),
         },
         timeout: 120000,
       });
@@ -121,12 +117,11 @@ class ImageProcessingService {
     }
   }
 
-  public async processOrtho(orthoPath: string, projectId: string, inspectionId: string, callbackUrl?: string): Promise<{ message: string; request_id: string }> {
+  public async processOrtho(orthoPath: string, projectId: string, inspectionId: string, callbackUrl?: string, callbackToken?: string): Promise<{ message: string; request_id: string }> {
     console.log(`[ImageProcessingService] Iniciando envio de ortomosaico para IA: ${path.basename(orthoPath)}`);
     console.log(`[ImageProcessingService] URL da IA: ${this.pythonServiceUrl.substring(0, 20)}...`);
     
     try {
-      // Verifica se o arquivo existe e o tamanho
       const stats = await fs.stat(orthoPath);
       console.log(`[ImageProcessingService] Tamanho do arquivo: ${(stats.size / (1024 * 1024)).toFixed(2)} MB`);
 
@@ -138,17 +133,19 @@ class ImageProcessingService {
       formData.append('inspectionId', inspectionId);
       if (callbackUrl) {
         formData.append('callbackUrl', callbackUrl);
+        if (callbackToken) formData.append('callbackToken', callbackToken);
         console.log(`[ImageProcessingService] Callback configurado: ${callbackUrl}`);
       }
 
-      // IMPORTANTE: Adicionada a barra '/' final para evitar Redirect 307
+      // Sem a barra no final, a IA responde com redirecionamento 307 e o envio falha
       const response = await axios.post(`${this.pythonServiceUrl}/process-ortho/`, formData, {
         headers: {
           ...formData.getHeaders(),
+          ...aiServiceHeaders(),
         },
         maxContentLength: Infinity,
         maxBodyLength: Infinity,
-        timeout: 300000, // Aumentado para 5 minutos (apenas para o UPLOAD)
+        timeout: 300000, // 5 minutos, só para o envio
       });
 
       console.log(`[ImageProcessingService] Resposta da IA: ${response.status} ${JSON.stringify(response.data)}`);
@@ -177,7 +174,7 @@ class ImageProcessingService {
 
   public async switchModel(modelName: 'best' | 'last'): Promise<string> {
     try {
-      const response = await axios.get(`${this.pythonServiceUrl}/switch-model/${modelName}`);
+      const response = await axios.get(`${this.pythonServiceUrl}/switch-model/${modelName}`, { headers: aiServiceHeaders() });
       return response.data.message;
     } catch (error) {
       console.error('Error switching model with Python service:', error);

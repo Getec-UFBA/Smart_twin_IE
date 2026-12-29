@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
+import React, { useCallback, useState, useEffect, useRef, useMemo } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Container, Button, Modal, Form, Badge, ProgressBar, Row, Col } from 'react-bootstrap';
 import { 
   FaArrowLeft, 
-  FaFolder, 
   FaCalendarAlt, 
   FaPlus, 
   FaTrashAlt, 
@@ -23,40 +24,66 @@ import {
   FaMapMarkedAlt, 
   FaFileAlt,
   FaInfoCircle,
-  FaEdit
+  FaEdit,
+  FaRobot,
+  FaArchive
 } from 'react-icons/fa';
 import api from '../../services/api';
+import { errorDetails } from '../../services/errors';
 import { useAuth } from '../../contexts/AuthContext';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../config/firebase';
-import type { IProject, IInspection, IImage, ILibraryFile, IPhotogrammetryBatch } from '../../models/IProject';
+import type { IProject, IInspection, IInspectionReportInfo, IImage, ILibraryFile, IPhotogrammetryBatch } from '../../models/IProject';
 import EditLibraryProjectModal from '../../components/EditLibraryProjectModal';
+import InspectionReportFields from '../../components/InspectionReportFields';
+import { formatDate } from '../Home/summary';
+import BuildingPhoto from '../../components/BuildingPhoto';
 import './style.css';
 
 const generateId = () => Date.now().toString(36) + Math.random().toString(36).substring(2, 9);
 
-type ActiveTabType = 'inspections' | 'cad' | 'bim' | 'photogrammetry';
+const alertFailedUploads = (failed: string[], total: number) => {
+  if (failed.length === 0) return;
+  alert(`${failed.length} de ${total} arquivo(s) não foram salvos:\n- ${failed.join('\n- ')}\n\nEnvie-os novamente.`);
+};
 
+// isPast: criada na Biblioteca, só guardada. As demais vêm de Projetos com IA e aparecem aqui só para consulta.
+const OriginTag: React.FC<{ isPast?: boolean }> = ({ isPast }) => {
+  const { t } = useTranslation();
+  return isPast
+    ? <span className="origin-tag"><FaArchive aria-hidden="true" /> {t('library.tag_archive')}</span>
+    : <span className="origin-tag ai"><FaRobot aria-hidden="true" /> {t('library.tag_ai')}</span>;
+};
+
+const EDIT_INSPECTION_TYPES = [
+  'Visual', 'Cadastral', 'Rotina', 'Histórica', 'Especial', 'Termográfica', 'Estrutural', 'Drone / Voo', 'Outro',
+];
+
+type ActiveTabType = 'inspections' | 'cad' | 'bim' | 'photogrammetry' | 'extra';
+
+/** Arquivos de uma edificação: inspeções, CAD, BIM, fotogrametria e documentos. */
 const BibliotecaView: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation();
   const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const navigate = useNavigate();
 
   const [project, setProject] = useState<IProject | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<ActiveTabType>('inspections');
 
-  // --- EDIÇÃO DA EDIFICAÇÃO (PROJETO) ---
+  // Edição da edificação
   const [showEditProjectModal, setShowEditProjectModal] = useState(false);
 
-  // --- PILAR 1: INSPEÇÕES (SEPARADAS POR DATA) ---
+  // Inspeções, por data
   const [activeInspection, setActiveInspection] = useState<IInspection | null>(null);
   const [showCreateInspModal, setShowCreateInspModal] = useState(false);
   const [newInspObjective, setNewInspObjective] = useState('');
   const [newInspType, setNewInspType] = useState('Visual');
   const [newInspDate, setNewInspDate] = useState('');
   const [newInspResponsible, setNewInspResponsible] = useState(user?.name || '');
+  const [newInspReportInfo, setNewInspReportInfo] = useState<IInspectionReportInfo>({});
   const [creatingInsp, setCreatingInsp] = useState(false);
 
   // Edição de inspeção
@@ -65,6 +92,7 @@ const BibliotecaView: React.FC = () => {
   const [editInspType, setEditInspType] = useState('Visual');
   const [editInspDate, setEditInspDate] = useState('');
   const [editInspResponsible, setEditInspResponsible] = useState('');
+  const [editInspReportInfo, setEditInspReportInfo] = useState<IInspectionReportInfo>({});
   const [savingInsp, setSavingInsp] = useState(false);
 
   // Upload de fotos da inspeção
@@ -78,20 +106,27 @@ const BibliotecaView: React.FC = () => {
   const [imageToDelete, setImageToDelete] = useState<IImage | null>(null);
   const [inspectionToDelete, setInspectionToDelete] = useState<IInspection | null>(null);
 
-  // --- PILAR 2: PROJETOS CAD ---
+  // Arquivos CAD
   const cadInputRef = useRef<HTMLInputElement>(null);
   const [showCadModal, setShowCadModal] = useState(false);
   const [cadCategory, setCadCategory] = useState('Arquitetura');
   const [uploadingCad, setUploadingCad] = useState(false);
   const [cadToDelete, setCadToDelete] = useState<ILibraryFile | null>(null);
 
-  // --- PILAR 3: PROJETOS BIM ---
+  // Modelos BIM
   const bimInputRef = useRef<HTMLInputElement>(null);
   const [showBimModal, setShowBimModal] = useState(false);
   const [uploadingBim, setUploadingBim] = useState(false);
   const [bimToDelete, setBimToDelete] = useState<ILibraryFile | null>(null);
 
-  // --- PILAR 4: PRODUTOS FOTOGRAMÉTRICOS (SEPARADOS POR DATA) ---
+  // Documentos extras
+  const extraInputRef = useRef<HTMLInputElement>(null);
+  const [showExtraModal, setShowExtraModal] = useState(false);
+  const [extraCategory, setExtraCategory] = useState('Geral');
+  const [uploadingExtra, setUploadingExtra] = useState(false);
+  const [extraToDelete, setExtraToDelete] = useState<ILibraryFile | null>(null);
+
+  // Levantamentos fotogramétricos, em lotes por data
   const [activeBatch, setActiveBatch] = useState<IPhotogrammetryBatch | null>(null);
   const [showCreateBatchModal, setShowCreateBatchModal] = useState(false);
   const [batchTitle, setBatchTitle] = useState('');
@@ -112,71 +147,78 @@ const BibliotecaView: React.FC = () => {
   const [editBatchDescription, setEditBatchDescription] = useState('');
   const [savingBatch, setSavingBatch] = useState(false);
 
-  const fetchProject = async () => {
-    if (!id) return;
-    try {
-      const response = await api.get(`/projects/${id}`);
-      const data: IProject = response.data;
-      setProject(data);
+  const showProject = useCallback((data: IProject) => {
+    setProject(data);
 
-      // Sincroniza inspeção ativa com TODAS as inspeções do projeto
-      const allInspList = data.inspections || [];
-      if (allInspList.length > 0) {
-        setActiveInspection(prev => {
-          if (prev) {
-            const found = allInspList.find(i => i.id === prev.id);
-            return found || allInspList[0];
-          }
-          return allInspList[0];
-        });
-      } else {
-        setActiveInspection(null);
-      }
-
-      // Sincroniza lote fotogramétrico ativo (manuais + ortomosaicos de inspeções)
-      const batchList: IPhotogrammetryBatch[] = [...(data.photogrammetryProducts || [])];
-      data.inspections?.forEach(insp => {
-        if (insp.orthoResults && insp.orthoResults.length > 0) {
-          batchList.push({
-            id: `ortho-${insp.id}`,
-            title: `Ortomosaico - ${insp.inspectionObjective}`,
-            date: insp.inspectionDate || 'Sem data',
-            responsible: insp.inspectionResponsible || 'Sistema',
-            description: 'Gerado a partir do processamento fotogramétrico da inspeção',
-            files: insp.orthoResults.map((ortho, idx) => ({
-              id: `ortho-file-${insp.id}-${idx}`,
-              name: ortho.originalName || `Ortomosaico_${idx + 1}.tif`,
-              url: ortho.url,
-              uploadedAt: insp.inspectionDate || '',
-              format: 'GeoTIFF / Ortomosaico'
-            }))
-          });
+    // Mantém aberta a mesma inspeção, com os dados novos
+    const allInspList = data.inspections || [];
+    if (allInspList.length > 0) {
+      setActiveInspection(prev => {
+        if (prev) {
+          const found = allInspList.find(i => i.id === prev.id);
+          return found || allInspList[0];
         }
+        return allInspList[0];
       });
+    } else {
+      setActiveInspection(null);
+    }
 
-      if (batchList.length > 0) {
-        setActiveBatch(prev => {
-          if (prev) {
-            const found = batchList.find(b => b.id === prev.id);
-            return found || batchList[0];
-          }
-          return batchList[0];
+    // Mantém aberto o mesmo lote. Os ortomosaicos das inspeções também contam como lotes
+    const batchList: IPhotogrammetryBatch[] = [...(data.photogrammetryProducts || [])];
+    data.inspections?.forEach(insp => {
+      if (insp.orthoResults && insp.orthoResults.length > 0) {
+        batchList.push({
+          id: `ortho-${insp.id}`,
+          title: `Ortomosaico - ${insp.inspectionObjective}`,
+          date: insp.inspectionDate || 'Sem data',
+          responsible: insp.inspectionResponsible || 'Sistema',
+          description: 'Gerado a partir do processamento fotogramétrico da inspeção',
+          files: insp.orthoResults.map((ortho, idx) => ({
+            id: `ortho-file-${insp.id}-${idx}`,
+            name: ortho.originalName || `Ortomosaico_${idx + 1}.tif`,
+            url: ortho.url,
+            uploadedAt: insp.inspectionDate || '',
+            format: 'GeoTIFF / Ortomosaico'
+          }))
         });
-      } else {
-        setActiveBatch(null);
       }
+    });
+
+    if (batchList.length > 0) {
+      setActiveBatch(prev => {
+        if (prev) {
+          const found = batchList.find(b => b.id === prev.id);
+          return found || batchList[0];
+        }
+        return batchList[0];
+      });
+    } else {
+      setActiveBatch(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    api.get<IProject>(`/projects/${id}`)
+      .then(({ data }) => { if (active) showProject(data); })
+      .catch(err => console.error('Erro ao carregar edificação da biblioteca:', err))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [id, showProject]);
+
+  /** Busca de novo os dados, depois de uma alteração. */
+  const fetchProject = async () => {
+    try {
+      const { data } = await api.get<IProject>(`/projects/${id}`);
+      showProject(data);
     } catch (err) {
       console.error('Erro ao carregar edificação da biblioteca:', err);
-    } finally {
-      setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchProject();
-  }, [id]);
-
-  // Todas as inspeções do projeto ordenadas pela data (mais recentes primeiro)
+  // Mais recentes primeiro
   const inspectionsList = useMemo(() => {
     const list = project?.inspections || [];
     return [...list].sort((a, b) => {
@@ -186,7 +228,7 @@ const BibliotecaView: React.FC = () => {
     });
   }, [project]);
 
-  // Modelos BIM incluindo o modelo principal do projeto
+  // Inclui o modelo principal do projeto
   const allBimFiles = useMemo(() => {
     const files = [...(project?.bimFiles || [])];
     if (project?.bimModelUrl && !files.some(f => f.url === project.bimModelUrl)) {
@@ -201,7 +243,7 @@ const BibliotecaView: React.FC = () => {
     return files;
   }, [project]);
 
-  // Produtos fotogramétricos unindo lotes manuais e ortomosaicos de inspeções
+  // Lotes criados à mão mais os ortomosaicos das inspeções
   const allPhotogrammetryBatches = useMemo(() => {
     const manualBatches = project?.photogrammetryProducts || [];
     const orthoBatches: IPhotogrammetryBatch[] = [];
@@ -245,9 +287,7 @@ const BibliotecaView: React.FC = () => {
     document.body.removeChild(link);
   };
 
-  // ==========================================
-  // HANDLERS: PILAR 1 - INSPEÇÕES PASSADAS
-  // ==========================================
+  // Ações: inspeções
   const handleCreateInspection = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!project) return;
@@ -259,6 +299,7 @@ const BibliotecaView: React.FC = () => {
         inspectionDate: newInspDate,
         inspectionResponsible: newInspResponsible.trim() || user?.name || 'Responsável',
         isPast: true,
+        reportInfo: newInspReportInfo,
       };
 
       const response = await api.post(`/projects/${project.id}/inspections`, payload);
@@ -266,11 +307,12 @@ const BibliotecaView: React.FC = () => {
       setShowCreateInspModal(false);
       setNewInspObjective('');
       setNewInspDate('');
+      setNewInspReportInfo({});
       await fetchProject();
       setActiveInspection(created);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Erro ao criar inspeção:', err);
-      alert(err.response?.data?.error || 'Erro ao criar inspeção.');
+      alert(errorDetails(err).response?.data?.error || 'Erro ao criar inspeção.');
     } finally {
       setCreatingInsp(false);
     }
@@ -287,6 +329,7 @@ const BibliotecaView: React.FC = () => {
     setUploadingPhotos(true);
     setPhotoUploadProgress({ current: 0, total: fileArray.length });
     const uploadedImages: IImage[] = [];
+    let failed: string[] = [];
 
     for (let i = 0; i < fileArray.length; i++) {
       const file = fileArray[i];
@@ -306,6 +349,7 @@ const BibliotecaView: React.FC = () => {
         });
       } catch (uploadErr) {
         console.error(`Erro ao subir imagem ${file.name}:`, uploadErr);
+        failed.push(file.name);
       }
     }
 
@@ -317,12 +361,14 @@ const BibliotecaView: React.FC = () => {
         await fetchProject();
       } catch (apiErr) {
         console.error('Erro ao salvar imagens:', apiErr);
+        failed = fileArray.map(file => file.name);
       }
     }
 
     setUploadingPhotos(false);
     setPhotoUploadProgress(null);
     if (photoInputRef.current) photoInputRef.current.value = '';
+    alertFailedUploads(failed, fileArray.length);
   };
 
   const confirmDeleteImage = async () => {
@@ -335,7 +381,7 @@ const BibliotecaView: React.FC = () => {
       setImageToDelete(null);
       if (lightboxIndex !== null) setLightboxIndex(null);
       await fetchProject();
-    } catch (err) {
+    } catch {
       alert('Erro ao excluir foto.');
     }
   };
@@ -346,7 +392,7 @@ const BibliotecaView: React.FC = () => {
       await api.delete(`/projects/${project.id}/inspections/${inspectionToDelete.id}`);
       setInspectionToDelete(null);
       await fetchProject();
-    } catch (err) {
+    } catch {
       alert('Erro ao excluir inspeção.');
     }
   };
@@ -356,6 +402,7 @@ const BibliotecaView: React.FC = () => {
     setEditInspType(insp.inspectionType || 'Visual');
     setEditInspDate(insp.inspectionDate || '');
     setEditInspResponsible(insp.inspectionResponsible || '');
+    setEditInspReportInfo(insp.reportInfo || {});
     setShowEditInspModal(true);
   };
 
@@ -369,6 +416,7 @@ const BibliotecaView: React.FC = () => {
         inspectionType: editInspType,
         inspectionDate: editInspDate,
         inspectionResponsible: editInspResponsible,
+        reportInfo: editInspReportInfo,
       };
       const response = await api.put(`/projects/${project.id}/inspections/${activeInspection.id}`, payload);
       const updatedProject: IProject = response.data;
@@ -394,12 +442,12 @@ const BibliotecaView: React.FC = () => {
     );
   }, [activeInspection, searchPhotoTerm]);
 
-  // ==========================================
-  // HANDLERS: PILAR 2 - PROJETOS CAD
-  // ==========================================
+  // Ações: arquivos CAD
   const handleCadUpload = async (files: FileList | null) => {
     if (!files || files.length === 0 || !project) return;
     setUploadingCad(true);
+    const failed: string[] = [];
+    const total = files.length;
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -424,6 +472,7 @@ const BibliotecaView: React.FC = () => {
         await api.post(`/projects/${project.id}/library/cad`, { file: newCadFile });
       } catch (err) {
         console.error('Erro ao enviar arquivo CAD:', err);
+        failed.push(file.name);
       }
     }
 
@@ -431,6 +480,7 @@ const BibliotecaView: React.FC = () => {
     setShowCadModal(false);
     if (cadInputRef.current) cadInputRef.current.value = '';
     await fetchProject();
+    alertFailedUploads(failed, total);
   };
 
   const confirmDeleteCad = async () => {
@@ -439,17 +489,17 @@ const BibliotecaView: React.FC = () => {
       await api.delete(`/projects/${project.id}/library/cad/${cadToDelete.id}`);
       setCadToDelete(null);
       await fetchProject();
-    } catch (err) {
+    } catch {
       alert('Erro ao excluir arquivo CAD.');
     }
   };
 
-  // ==========================================
-  // HANDLERS: PILAR 3 - PROJETOS BIM
-  // ==========================================
+  // Ações: modelos BIM
   const handleBimUpload = async (files: FileList | null) => {
     if (!files || files.length === 0 || !project) return;
     setUploadingBim(true);
+    const failed: string[] = [];
+    const total = files.length;
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -473,6 +523,7 @@ const BibliotecaView: React.FC = () => {
         await api.post(`/projects/${project.id}/library/bim`, { file: newBimFile });
       } catch (err) {
         console.error('Erro ao enviar arquivo BIM:', err);
+        failed.push(file.name);
       }
     }
 
@@ -480,6 +531,7 @@ const BibliotecaView: React.FC = () => {
     setShowBimModal(false);
     if (bimInputRef.current) bimInputRef.current.value = '';
     await fetchProject();
+    alertFailedUploads(failed, total);
   };
 
   const confirmDeleteBim = async () => {
@@ -488,14 +540,64 @@ const BibliotecaView: React.FC = () => {
       await api.delete(`/projects/${project.id}/library/bim/${bimToDelete.id}`);
       setBimToDelete(null);
       await fetchProject();
-    } catch (err) {
+    } catch {
       alert('Erro ao excluir modelo BIM.');
     }
   };
 
-  // ==========================================
-  // HANDLERS: PILAR 4 - PRODUTOS FOTOGRAMÉTRICOS
-  // ==========================================
+  // Ações: documentos extras
+  const handleExtraUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0 || !project) return;
+    setUploadingExtra(true);
+    const failed: string[] = [];
+    const total = files.length;
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      try {
+        const fileExt = file.name.split('.').pop()?.toUpperCase() || 'DOC';
+        const uniqueName = `${generateId()}_${file.name}`;
+        const storagePath = `projects/${project.id}/library/extra/${uniqueName}`;
+        const storageReference = ref(storage, storagePath);
+        const snapshot = await uploadBytes(storageReference, file);
+        const downloadUrl = await getDownloadURL(snapshot.ref);
+
+        const newExtraFile: ILibraryFile = {
+          id: generateId(),
+          name: file.name,
+          url: downloadUrl,
+          size: file.size,
+          uploadedAt: new Date().toLocaleDateString(),
+          format: fileExt,
+          category: extraCategory,
+        };
+
+        await api.post(`/projects/${project.id}/library/extra`, { file: newExtraFile });
+      } catch (err) {
+        console.error('Erro ao enviar documento extra:', err);
+        failed.push(file.name);
+      }
+    }
+
+    setUploadingExtra(false);
+    setShowExtraModal(false);
+    if (extraInputRef.current) extraInputRef.current.value = '';
+    await fetchProject();
+    alertFailedUploads(failed, total);
+  };
+
+  const confirmDeleteExtra = async () => {
+    if (!project || !extraToDelete) return;
+    try {
+      await api.delete(`/projects/${project.id}/library/extra/${extraToDelete.id}`);
+      setExtraToDelete(null);
+      await fetchProject();
+    } catch {
+      alert('Erro ao excluir documento extra.');
+    }
+  };
+
+  // Ações: levantamentos fotogramétricos
   const handleCreateBatch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!project) return;
@@ -517,7 +619,7 @@ const BibliotecaView: React.FC = () => {
       setBatchDescription('');
       await fetchProject();
       setActiveBatch(newBatch);
-    } catch (err) {
+    } catch {
       alert('Erro ao criar lote fotogramétrico.');
     } finally {
       setCreatingBatch(false);
@@ -528,6 +630,8 @@ const BibliotecaView: React.FC = () => {
     if (!files || files.length === 0 || !project || !activeBatch) return;
     setUploadingPhotoGram(true);
     const uploadedList: ILibraryFile[] = [];
+    const allNames = Array.from(files, file => file.name);
+    let failed: string[] = [];
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -549,18 +653,25 @@ const BibliotecaView: React.FC = () => {
         });
       } catch (err) {
         console.error('Erro ao enviar arquivo fotogramétrico:', err);
+        failed.push(file.name);
       }
     }
 
     if (uploadedList.length > 0) {
-      await api.post(`/projects/${project.id}/library/photogrammetry/${activeBatch.id}/files`, {
-        files: uploadedList
-      });
-      await fetchProject();
+      try {
+        await api.post(`/projects/${project.id}/library/photogrammetry/${activeBatch.id}/files`, {
+          files: uploadedList
+        });
+        await fetchProject();
+      } catch (err) {
+        console.error('Erro ao salvar arquivos fotogramétricos:', err);
+        failed = allNames;
+      }
     }
 
     setUploadingPhotoGram(false);
     if (photoGramInputRef.current) photoGramInputRef.current.value = '';
+    alertFailedUploads(failed, allNames.length);
   };
 
   const confirmDeleteBatch = async () => {
@@ -569,7 +680,7 @@ const BibliotecaView: React.FC = () => {
       await api.delete(`/projects/${project.id}/library/photogrammetry/${batchToDelete.id}`);
       setBatchToDelete(null);
       await fetchProject();
-    } catch (err) {
+    } catch {
       alert('Erro ao excluir lote fotogramétrico.');
     }
   };
@@ -580,7 +691,7 @@ const BibliotecaView: React.FC = () => {
       await api.delete(`/projects/${project.id}/library/photogrammetry/${activeBatch.id}/files/${photoGramFileToDelete.id}`);
       setPhotoGramFileToDelete(null);
       await fetchProject();
-    } catch (err) {
+    } catch {
       alert('Erro ao excluir arquivo fotogramétrico.');
     }
   };
@@ -621,7 +732,7 @@ const BibliotecaView: React.FC = () => {
   if (loading) {
     return (
       <Container className="pt-5 text-center">
-        <div className="spinner-border" style={{ color: '#10b981' }} role="status"></div>
+        <div className="spinner-border" style={{ color: 'var(--brand)' }} role="status"></div>
         <p className="mt-2 text-muted">Carregando edificação...</p>
       </Container>
     );
@@ -630,7 +741,7 @@ const BibliotecaView: React.FC = () => {
   if (!project) {
     return (
       <Container className="pt-5 text-center">
-        <h4>Edificação não encontrada na biblioteca.</h4>
+        <h4>Edificação não encontrada na Biblioteca.</h4>
         <Button variant="primary" className="mt-3" onClick={() => navigate('/biblioteca')}>
           <FaArrowLeft className="me-2" /> Voltar à Biblioteca
         </Button>
@@ -640,144 +751,63 @@ const BibliotecaView: React.FC = () => {
 
   return (
     <div className="biblioteca-view-container animate-fade-in">
-      <Container fluid className="px-lg-5">
-        {/* TOPO: EDIFICAÇÃO X */}
+      <Container fluid className="p-0">
+        {/* Edificação */}
         <div className="bib-view-top-bar mb-4">
-          <Button 
-            variant="outline-secondary" 
-            className="d-inline-flex align-items-center gap-2 back-btn"
-            onClick={() => navigate('/biblioteca')}
-          >
-            <FaArrowLeft /> {t('library.back_to_projects', 'Voltar aos Projetos da Biblioteca')}
-          </Button>
+          <nav className="bib-breadcrumb" aria-label="Você está em">
+            <Link to="/biblioteca">{t('sidebar.library')}</Link>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page">{project.name}</span>
+          </nav>
 
-          <div className="project-quick-info mt-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-            <div>
-              <div className="d-flex align-items-center gap-2 flex-wrap">
-                <FaFolder className="fs-3" style={{ color: '#10b981' }} />
-                <h2 className="mb-0 fw-bold">{project.name}</h2>
-                <Badge bg="primary" className="ms-2">{project.type}</Badge>
-                {project.buildingAcronym && (
-                  <Badge bg="secondary" className="ms-1">{project.buildingAcronym}</Badge>
-                )}
-              </div>
-              <p className="text-muted mb-0 mt-1">
-                {project.address} &bull; Responsável: {project.responsible || 'Engenharia'}
-                {project.unitDirector && <span> &bull; Direção: {project.unitDirector}</span>}
-              </p>
-              {(project.buildingYear || project.builtArea || project.facadeTypology || project.roofTypology) && (
-                <div className="d-flex flex-wrap gap-2 mt-2">
-                  {project.buildingYear && (
-                    <span className="badge bg-light text-dark border px-2 py-1">
-                      <strong>Ano:</strong> {project.buildingYear}
-                    </span>
-                  )}
-                  {project.builtArea && (
-                    <span className="badge bg-light text-dark border px-2 py-1">
-                      <strong>Área:</strong> {project.builtArea} m²
-                    </span>
-                  )}
-                  {project.facadeTypology && (
-                    <span className="badge bg-light text-dark border px-2 py-1">
-                      <strong>Fachada:</strong> {project.facadeTypology}
-                    </span>
-                  )}
-                  {project.roofTypology && (
-                    <span className="badge bg-light text-dark border px-2 py-1">
-                      <strong>Telhado/Cobertura:</strong> {project.roofTypology}
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <Button
-                variant="outline-primary"
-                className="d-flex align-items-center gap-2"
-                onClick={() => setShowEditProjectModal(true)}
-              >
-                <FaEdit /> Editar Edificação
-              </Button>
+          <div className="building-head">
+            <div className="building-photo-box"><BuildingPhoto src={project.coverImageUrl} /></div>
+            <div className="building-info">
+              <h1>{project.name}</h1>
+              <p className="page-lead">{project.address}</p>
+              <dl className="building-facts">
+                {([
+                  ['Tipo', project.type],
+                  ['Sigla', project.buildingAcronym],
+                  ['Responsável', project.responsible],
+                  ['Direção', project.unitDirector],
+                  ['Ano', project.buildingYear],
+                  ['Área', project.builtArea && `${project.builtArea} m²`],
+                  ['Fachada', project.facadeTypology],
+                  ['Telhado', project.roofTypology],
+                ] as const).filter(([, value]) => value).map(([label, value]) => (
+                  <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                ))}
+              </dl>
+              <button type="button" className="link-button" onClick={() => setShowEditProjectModal(true)}>
+                <FaEdit className="me-1" aria-hidden="true" /> Editar edificação
+              </button>
             </div>
           </div>
         </div>
 
-        {/* 4 PILARES DA EDIFICAÇÃO (IMAGE.PNG) */}
-        <div className="pillars-nav-bar mb-4">
-          <div className="pillars-grid">
-            {/* PILAR 1 */}
-            <button 
-              className={`pillar-btn ${activeTab === 'inspections' ? 'active' : ''}`}
-              onClick={() => setActiveTab('inspections')}
-            >
-              <div className="pillar-icon"><FaCalendarAlt style={{ color: '#10b981' }} /></div>
-              <div className="pillar-text">
-                <span className="pillar-title">Inspeções</span>
-                <span className="pillar-sub">(separadas por data)</span>
-              </div>
-              <Badge bg="secondary" className="ms-auto pill-count">
-                {inspectionsList.length}
-              </Badge>
+        <div className="list-filters building-tabs" role="group" aria-label="Conteúdo da edificação">
+          {([
+            ['inspections', 'Inspeções', inspectionsList.length],
+            ['cad', 'Projetos CAD', project.cadFiles?.length || 0],
+            ['bim', 'Projetos BIM', allBimFiles.length],
+            ['photogrammetry', 'Produtos fotogramétricos', allPhotogrammetryBatches.length],
+            ['extra', 'Documentos extra', project.extraFiles?.length || 0],
+          ] as const).map(([tab, label, count]) => (
+            <button key={tab} type="button" aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)}>
+              {label} ({count})
             </button>
-
-            {/* PILAR 2 */}
-            <button 
-              className={`pillar-btn ${activeTab === 'cad' ? 'active' : ''}`}
-              onClick={() => setActiveTab('cad')}
-            >
-              <div className="pillar-icon"><FaDraftingCompass style={{ color: '#10b981' }} /></div>
-              <div className="pillar-text">
-                <span className="pillar-title">Projetos CAD</span>
-                <span className="pillar-sub">Plantas e Desenhos</span>
-              </div>
-              <Badge bg="secondary" className="ms-auto pill-count">
-                {project.cadFiles?.length || 0}
-              </Badge>
-            </button>
-
-            {/* PILAR 3 */}
-            <button 
-              className={`pillar-btn ${activeTab === 'bim' ? 'active' : ''}`}
-              onClick={() => setActiveTab('bim')}
-            >
-              <div className="pillar-icon"><FaCube style={{ color: '#10b981' }} /></div>
-              <div className="pillar-text">
-                <span className="pillar-title">Projetos BIM</span>
-                <span className="pillar-sub">Modelos Digitais</span>
-              </div>
-              <Badge bg="secondary" className="ms-auto pill-count">
-                {allBimFiles.length}
-              </Badge>
-            </button>
-
-            {/* PILAR 4 */}
-            <button 
-              className={`pillar-btn ${activeTab === 'photogrammetry' ? 'active' : ''}`}
-              onClick={() => setActiveTab('photogrammetry')}
-            >
-              <div className="pillar-icon"><FaMapMarkedAlt style={{ color: '#10b981' }} /></div>
-              <div className="pillar-text">
-                <span className="pillar-title">Produtos fotogramétricos</span>
-                <span className="pillar-sub">(separados por data)</span>
-              </div>
-              <Badge bg="secondary" className="ms-auto pill-count">
-                {allPhotogrammetryBatches.length}
-              </Badge>
-            </button>
-          </div>
+          ))}
         </div>
 
-        {/* ========================================================= */}
-        {/* CONTEÚDO DO PILAR 1: INSPEÇÕES SEPARADAS POR DATA         */}
-        {/* ========================================================= */}
+        {/* Aba de inspeções */}
         {activeTab === 'inspections' && (
           <div className="tab-pane-content">
-            {/* SELETOR DE INSPEÇÕES POR DATA */}
+            {/* Escolha da inspeção */}
             <div className="past-inspections-selector-card mb-4">
               <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                <span className="fw-bold text-uppercase small text-muted">
-                  <FaCalendarAlt className="me-2" style={{ color: '#10b981' }} />
+                <span className="fw-bold">
+                  <FaCalendarAlt className="me-2" style={{ color: 'var(--brand)' }} />
                   Inspeções da Edificação ({inspectionsList.length})
                 </span>
                 <Button variant="primary" size="sm" onClick={() => setShowCreateInspModal(true)}>
@@ -805,10 +835,11 @@ const BibliotecaView: React.FC = () => {
                         <div className="pill-content">
                           <div className="pill-title">{insp.inspectionObjective}</div>
                           <div className="pill-sub">
-                            <span>{insp.inspectionDate}</span>
+                            <span>{formatDate(insp.inspectionDate)}</span>
                             <span>&bull;</span>
                             <span>{insp.images?.length || 0} fotos</span>
                           </div>
+                          <OriginTag isPast={insp.isPast} />
                         </div>
                       </button>
                     );
@@ -817,26 +848,18 @@ const BibliotecaView: React.FC = () => {
               )}
             </div>
 
-            {/* GALERIA DE FOTOS DA INSPEÇÃO SELECIONADA */}
+            {/* Fotos da inspeção aberta */}
             {activeInspection && (
               <div className="active-inspection-card">
                 <div className="inspection-header-bar">
                   <div>
                     <h3 className="mb-1 fw-bold">{activeInspection.inspectionObjective}</h3>
                     <div className="d-flex flex-wrap gap-3 text-secondary small align-items-center">
-                      <span><strong>Data:</strong> {activeInspection.inspectionDate}</span>
+                      <span><strong>Data:</strong> {formatDate(activeInspection.inspectionDate)}</span>
                       <span><strong>Tipo:</strong> {activeInspection.inspectionType}</span>
                       <span><strong>Responsável:</strong> {activeInspection.inspectionResponsible}</span>
                       <span><strong>Total de Fotos:</strong> {activeInspection.images?.length || 0}</span>
-                      {activeInspection.isPast ? (
-                        <Badge bg="success" className="bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">
-                          Inspeção da Biblioteca
-                        </Badge>
-                      ) : (
-                        <Badge bg="success" className="bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">
-                          Sincronizada do Projeto
-                        </Badge>
-                      )}
+                      <OriginTag isPast={activeInspection.isPast} />
                     </div>
                   </div>
                   <div className="d-flex align-items-center gap-2">
@@ -848,7 +871,7 @@ const BibliotecaView: React.FC = () => {
                     >
                       <FaEdit /> Editar Inspeção
                     </Button>
-                    {activeInspection.isPast && (
+                    {isAdmin && activeInspection.isPast && (
                       <Button 
                         variant="outline-danger" 
                         size="sm"
@@ -861,7 +884,7 @@ const BibliotecaView: React.FC = () => {
                   </div>
                 </div>
 
-                {/* DROPZONE DE UPLOAD - APENAS PARA INSPEÇÕES CRIADAS NA BIBLIOTECA */}
+                {/* Envio de fotos: só nas inspeções criadas na Biblioteca */}
                 {activeInspection.isPast ? (
                   <div 
                     className={`bib-upload-dropzone ${isPhotoDragging ? 'dragging' : ''} ${uploadingPhotos ? 'uploading' : ''}`}
@@ -901,10 +924,11 @@ const BibliotecaView: React.FC = () => {
                       </div>
                     ) : (
                       <div className="upload-idle-box">
-                        <FaCloudUploadAlt className="upload-cloud-icon" style={{ color: '#10b981' }} />
+                        <FaCloudUploadAlt className="upload-cloud-icon" style={{ color: 'var(--brand)' }} />
                         <h4>Arraste e solte fotos da inspeção aqui</h4>
                         <p className="text-muted mb-3">
-                          ou clique para selecionar fotos do seu computador (suporta múltiplas imagens)
+                          ou clique para escolher no computador.{' '}
+                          <strong>{t('library.upload_notice')}</strong>
                         </p>
                         <Button variant="primary" size="sm" className="px-4">
                           <FaCloudUploadAlt className="me-2" /> Upload de Imagens
@@ -914,23 +938,27 @@ const BibliotecaView: React.FC = () => {
                   </div>
                 ) : (
                   <div className="project-inspection-readonly-banner mb-4 p-3 rounded-3 d-flex align-items-center gap-3">
-                    <FaInfoCircle className="fs-3 flex-shrink-0" style={{ color: '#10b981' }} />
+                    <FaInfoCircle className="fs-3 flex-shrink-0" style={{ color: 'var(--brand)' }} />
                     <div className="small">
                       <div className="fw-bold" style={{ color: 'var(--bs-body-color)' }}>
-                        Inspeção sincronizada da aba de Projetos
+                        {t('library.ai_notice_title')}
                       </div>
                       <div className="text-muted">
-                        Esta inspeção foi criada diretamente no projeto. O upload e gerenciamento de novas fotos devem ser realizados na aba de Projetos.
+                        {t('library.ai_notice_text')}
                       </div>
                     </div>
+                    {!project.onlyLibrary && (
+                      <Button variant="outline-primary" size="sm" className="ms-auto flex-shrink-0" onClick={() => navigate(`/projetos/${project.id}`)}>
+                        {t('library.open_in_projects')}
+                      </Button>
+                    )}
                   </div>
                 )}
 
-                {/* CONTROLES E GALERIA */}
                 {activeInspection.images && activeInspection.images.length > 0 && (
                   <div className="bib-gallery-controls mt-4 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div className="search-image-box">
-                      <FaSearch className="search-icon" style={{ color: '#10b981' }} />
+                      <FaSearch className="search-icon" style={{ color: 'var(--brand)' }} />
                       <input 
                         type="text" 
                         placeholder="Buscar fotos por nome..."
@@ -943,13 +971,13 @@ const BibliotecaView: React.FC = () => {
                         className={`btn-mode ${photoViewMode === 'grid' ? 'active' : ''}`}
                         onClick={() => setPhotoViewMode('grid')}
                       >
-                        <FaThLarge style={{ color: photoViewMode === 'grid' ? '#10b981' : undefined }} />
+                        <FaThLarge style={{ color: photoViewMode === 'grid' ? 'var(--brand)' : undefined }} />
                       </button>
                       <button 
                         className={`btn-mode ${photoViewMode === 'list' ? 'active' : ''}`}
                         onClick={() => setPhotoViewMode('list')}
                       >
-                        <FaList style={{ color: photoViewMode === 'list' ? '#10b981' : undefined }} />
+                        <FaList style={{ color: photoViewMode === 'list' ? 'var(--brand)' : undefined }} />
                       </button>
                     </div>
                   </div>
@@ -957,7 +985,7 @@ const BibliotecaView: React.FC = () => {
 
                 {activeInspection.images && activeInspection.images.length === 0 ? (
                   <div className="text-center py-5 text-muted">
-                    <FaFileImage className="fs-1 mb-2" style={{ color: '#10b981', opacity: 0.5 }} />
+                    <FaFileImage className="fs-1 mb-2" style={{ color: 'var(--brand)', opacity: 0.5 }} />
                     <p>Nenhuma foto adicionada nesta inspeção ainda.</p>
                   </div>
                 ) : photoViewMode === 'grid' ? (
@@ -967,7 +995,7 @@ const BibliotecaView: React.FC = () => {
                         <div className="card-image-box" onClick={() => setLightboxIndex(idx)}>
                           <img src={img.url} alt={img.originalName || 'Foto'} loading="lazy" />
                           <div className="card-image-overlay">
-                            <button className="overlay-btn view"><FaExpand style={{ color: '#10b981' }} /></button>
+                            <button className="overlay-btn view"><FaExpand style={{ color: 'var(--brand)' }} /></button>
                           </div>
                         </div>
                         <div className="card-details-box">
@@ -975,9 +1003,9 @@ const BibliotecaView: React.FC = () => {
                           {img.size && <span className="card-filesize text-muted">{formatFileSize(img.size)}</span>}
                           <div className="card-actions-bar mt-2 d-flex justify-content-between">
                             <Button variant="outline-secondary" size="sm" onClick={() => handleDownloadFile(img.url, img.originalName)}>
-                              <FaDownload style={{ color: '#10b981' }} />
+                              <FaDownload style={{ color: 'var(--brand)' }} />
                             </Button>
-                            {activeInspection.isPast && (
+                            {isAdmin && activeInspection.isPast && (
                               <Button variant="outline-danger" size="sm" onClick={() => setImageToDelete(img)}>
                                 <FaTrashAlt />
                               </Button>
@@ -1010,12 +1038,12 @@ const BibliotecaView: React.FC = () => {
                             <td className="text-muted">{formatFileSize(img.size) || '---'}</td>
                             <td className="text-end">
                               <Button variant="outline-primary" size="sm" className="me-2" onClick={() => setLightboxIndex(idx)}>
-                                <FaExpand style={{ color: '#10b981' }} />
+                                <FaExpand style={{ color: 'var(--brand)' }} />
                               </Button>
                               <Button variant="outline-secondary" size="sm" className="me-2" onClick={() => handleDownloadFile(img.url, img.originalName)}>
-                                <FaDownload style={{ color: '#10b981' }} />
+                                <FaDownload style={{ color: 'var(--brand)' }} />
                               </Button>
-                              {activeInspection.isPast && (
+                              {isAdmin && activeInspection.isPast && (
                                 <Button variant="outline-danger" size="sm" onClick={() => setImageToDelete(img)}>
                                   <FaTrashAlt />
                                 </Button>
@@ -1032,9 +1060,7 @@ const BibliotecaView: React.FC = () => {
           </div>
         )}
 
-        {/* ========================================================= */}
-        {/* CONTEÚDO DO PILAR 2: PROJETOS CAD                          */}
-        {/* ========================================================= */}
+        {/* Aba de arquivos CAD */}
         {activeTab === 'cad' && (
           <div className="tab-pane-content animate-fade-in">
             <div className="section-card">
@@ -1050,7 +1076,7 @@ const BibliotecaView: React.FC = () => {
 
               {!project.cadFiles || project.cadFiles.length === 0 ? (
                 <div className="text-center py-5 border rounded-4 bg-light">
-                  <FaDraftingCompass className="fs-1 mb-3" style={{ color: '#10b981', opacity: 0.7 }} />
+                  <FaDraftingCompass className="fs-1 mb-3" style={{ color: 'var(--brand)', opacity: 0.7 }} />
                   <h4>Nenhum arquivo CAD cadastrado</h4>
                   <p className="text-muted mb-3">Armazene desenhos técnicos, cortes, plantas baixas e detalhamentos.</p>
                   <Button variant="outline-primary" onClick={() => setShowCadModal(true)}>
@@ -1077,7 +1103,7 @@ const BibliotecaView: React.FC = () => {
                             <Badge bg="success" className="px-2 py-1">{file.format || 'CAD'}</Badge>
                           </td>
                           <td className="fw-semibold">
-                            <FaDraftingCompass className="me-2" style={{ color: '#10b981' }} /> {file.name}
+                            <FaDraftingCompass className="me-2" style={{ color: 'var(--brand)' }} /> {file.name}
                           </td>
                           <td>
                             <Badge bg="info" className="bg-opacity-10 text-info border border-info border-opacity-25">
@@ -1093,15 +1119,17 @@ const BibliotecaView: React.FC = () => {
                               className="me-2"
                               onClick={() => handleDownloadFile(file.url, file.name)}
                             >
-                              <FaDownload className="me-1" style={{ color: '#10b981' }} /> Baixar
+                              <FaDownload className="me-1" style={{ color: 'var(--brand)' }} /> Baixar
                             </Button>
-                            <Button 
-                              variant="outline-danger" 
-                              size="sm" 
-                              onClick={() => setCadToDelete(file)}
-                            >
-                              <FaTrashAlt />
-                            </Button>
+                            {isAdmin && (
+                              <Button 
+                                variant="outline-danger" 
+                                size="sm" 
+                                onClick={() => setCadToDelete(file)}
+                              >
+                                <FaTrashAlt />
+                              </Button>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -1113,9 +1141,7 @@ const BibliotecaView: React.FC = () => {
           </div>
         )}
 
-        {/* ========================================================= */}
-        {/* CONTEÚDO DO PILAR 3: PROJETOS BIM                          */}
-        {/* ========================================================= */}
+        {/* Aba de modelos BIM */}
         {activeTab === 'bim' && (
           <div className="tab-pane-content animate-fade-in">
             <div className="section-card">
@@ -1131,7 +1157,7 @@ const BibliotecaView: React.FC = () => {
 
               {!allBimFiles || allBimFiles.length === 0 ? (
                 <div className="text-center py-5 border rounded-4 bg-light">
-                  <FaCube className="fs-1 mb-3" style={{ color: '#10b981', opacity: 0.7 }} />
+                  <FaCube className="fs-1 mb-3" style={{ color: 'var(--brand)', opacity: 0.7 }} />
                   <h4>Nenhum modelo BIM cadastrado</h4>
                   <p className="text-muted mb-3">Armazene arquivos .IFC, .RVT ou vincule modelos digitais 3D.</p>
                   <Button variant="outline-primary" onClick={() => setShowBimModal(true)}>
@@ -1157,7 +1183,7 @@ const BibliotecaView: React.FC = () => {
                             <Badge bg="primary" className="px-2 py-1">{file.format || 'BIM'}</Badge>
                           </td>
                           <td className="fw-semibold">
-                            <FaCube className="me-2" style={{ color: '#10b981' }} /> {file.name}
+                            <FaCube className="me-2" style={{ color: 'var(--brand)' }} /> {file.name}
                           </td>
                           <td className="text-muted">{formatFileSize(file.size) || '---'}</td>
                           <td className="text-muted">{file.uploadedAt}</td>
@@ -1168,9 +1194,9 @@ const BibliotecaView: React.FC = () => {
                               className="me-2"
                               onClick={() => handleDownloadFile(file.url, file.name)}
                             >
-                              <FaDownload className="me-1" style={{ color: '#10b981' }} /> Baixar
+                              <FaDownload className="me-1" style={{ color: 'var(--brand)' }} /> Baixar
                             </Button>
-                            {file.id !== 'main-bim-model' && (
+                            {isAdmin && file.id !== 'main-bim-model' && (
                               <Button 
                                 variant="outline-danger" 
                                 size="sm" 
@@ -1190,16 +1216,14 @@ const BibliotecaView: React.FC = () => {
           </div>
         )}
 
-        {/* ========================================================= */}
-        {/* CONTEÚDO DO PILAR 4: PRODUTOS FOTOGRAMÉTRICOS (POR DATA)  */}
-        {/* ========================================================= */}
+        {/* Aba de levantamentos fotogramétricos */}
         {activeTab === 'photogrammetry' && (
           <div className="tab-pane-content animate-fade-in">
-            {/* SELETOR DE LOTES POR DATA */}
+            {/* Escolha do lote */}
             <div className="past-inspections-selector-card mb-4">
               <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                <span className="fw-bold text-uppercase small text-muted">
-                  <FaMapMarkedAlt className="me-2" style={{ color: '#10b981' }} />
+                <span className="fw-bold">
+                  <FaMapMarkedAlt className="me-2" style={{ color: 'var(--brand)' }} />
                   Levantamentos Fotogramétricos ({allPhotogrammetryBatches.length})
                 </span>
                 <Button variant="primary" size="sm" onClick={() => setShowCreateBatchModal(true)}>
@@ -1239,7 +1263,7 @@ const BibliotecaView: React.FC = () => {
               )}
             </div>
 
-            {/* ARQUIVOS DO LOTE FOTOGRAMÉTRICO SELECIONADO */}
+            {/* Arquivos do lote aberto */}
             {activeBatch && (
               <div className="section-card">
                 <div className="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
@@ -1279,14 +1303,16 @@ const BibliotecaView: React.FC = () => {
                         >
                           <FaEdit /> Editar
                         </Button>
-                        <Button 
-                          variant="outline-danger" 
-                          size="sm" 
-                          onClick={() => setBatchToDelete(activeBatch)}
-                          title="Excluir Levantamento"
-                        >
-                          <FaTrashAlt />
-                        </Button>
+                        {isAdmin && (
+                          <Button 
+                            variant="outline-danger" 
+                            size="sm" 
+                            onClick={() => setBatchToDelete(activeBatch)}
+                            title="Excluir Levantamento"
+                          >
+                            <FaTrashAlt />
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>
@@ -1294,7 +1320,7 @@ const BibliotecaView: React.FC = () => {
 
                 {!activeBatch.files || activeBatch.files.length === 0 ? (
                   <div className="text-center py-5 border rounded-4 bg-light">
-                    <FaMapMarkedAlt className="fs-1 mb-3" style={{ color: '#10b981', opacity: 0.7 }} />
+                    <FaMapMarkedAlt className="fs-1 mb-3" style={{ color: 'var(--brand)', opacity: 0.7 }} />
                     <h4>Nenhum produto cadastrado neste levantamento</h4>
                     <p className="text-muted mb-3">
                       Faça o upload de ortomosaicos (.tif, .geotiff, .jpg), nuvens de pontos (.las, .laz) ou modelos 3D.
@@ -1324,7 +1350,7 @@ const BibliotecaView: React.FC = () => {
                               <Badge bg="secondary" className="px-2 py-1">{file.format || 'FOTO'}</Badge>
                             </td>
                             <td className="fw-semibold">
-                              <FaFileAlt className="me-2" style={{ color: '#10b981' }} /> {file.name}
+                              <FaFileAlt className="me-2" style={{ color: 'var(--brand)' }} /> {file.name}
                             </td>
                             <td className="text-muted">{formatFileSize(file.size) || '---'}</td>
                             <td className="text-muted">{file.uploadedAt}</td>
@@ -1335,9 +1361,9 @@ const BibliotecaView: React.FC = () => {
                                 className="me-2"
                                 onClick={() => handleDownloadFile(file.url, file.name)}
                               >
-                                <FaDownload className="me-1" style={{ color: '#10b981' }} /> Baixar
+                                <FaDownload className="me-1" style={{ color: 'var(--brand)' }} /> Baixar
                               </Button>
-                              {!activeBatch.id.startsWith('ortho-') && (
+                              {isAdmin && !activeBatch.id.startsWith('ortho-') && (
                                 <Button 
                                   variant="outline-danger" 
                                   size="sm" 
@@ -1358,16 +1384,94 @@ const BibliotecaView: React.FC = () => {
           </div>
         )}
 
-        {/* ========================================================= */}
-        {/* MODAIS DE APOIO                                            */}
-        {/* ========================================================= */}
+        {/* Aba de documentos extras */}
+        {activeTab === 'extra' && (
+          <div className="tab-pane-content animate-fade-in">
+            <div className="section-card">
+              <div className="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+                <div>
+                  <h3 className="fw-bold mb-1">Documentos Extra da Edificação</h3>
+                  <p className="text-muted mb-0">Laudos técnicos, memoriais descritivos, alvarás, relatórios complementares e planilhas</p>
+                </div>
+                <Button variant="primary" onClick={() => setShowExtraModal(true)}>
+                  <FaPlus className="me-2" /> Adicionar Documento Extra
+                </Button>
+              </div>
 
-        {/* MODAL CRIAÇÃO DE INSPEÇÃO */}
-        <Modal show={showCreateInspModal} onHide={() => setShowCreateInspModal(false)} centered>
+              {!project.extraFiles || project.extraFiles.length === 0 ? (
+                <div className="text-center py-5 border rounded-4 bg-light">
+                  <FaFileAlt className="fs-1 mb-3" style={{ color: 'var(--brand)', opacity: 0.7 }} />
+                  <h4>Nenhum documento extra cadastrado</h4>
+                  <p className="text-muted mb-3">Armazene arquivos complementares, laudos, relatórios externos e memoriais descritivos.</p>
+                  <Button variant="outline-primary" onClick={() => setShowExtraModal(true)}>
+                    <FaCloudUploadAlt className="me-2" /> Fazer Upload de Documento
+                  </Button>
+                </div>
+              ) : (
+                <div className="table-responsive">
+                  <table className="bib-images-table">
+                    <thead>
+                      <tr>
+                        <th>Formato</th>
+                        <th>Nome do Documento</th>
+                        <th>Categoria / Tipo</th>
+                        <th>Tamanho</th>
+                        <th>Data de Envio</th>
+                        <th className="text-end">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {project.extraFiles.map((file) => (
+                        <tr key={file.id}>
+                          <td>
+                            <Badge bg="success" className="px-2 py-1">{file.format || 'DOC'}</Badge>
+                          </td>
+                          <td className="fw-semibold">
+                            <FaFileAlt className="me-2" style={{ color: 'var(--brand)' }} /> {file.name}
+                          </td>
+                          <td>
+                            <Badge bg="info" className="bg-opacity-10 text-info border border-info border-opacity-25">
+                              {file.category || 'Geral'}
+                            </Badge>
+                          </td>
+                          <td className="text-muted">{formatFileSize(file.size) || '---'}</td>
+                          <td className="text-muted">{file.uploadedAt}</td>
+                          <td className="text-end">
+                            <Button 
+                              variant="outline-primary" 
+                              size="sm" 
+                              className="me-2"
+                              onClick={() => handleDownloadFile(file.url, file.name)}
+                            >
+                              <FaDownload className="me-1" style={{ color: 'var(--brand)' }} /> Baixar
+                            </Button>
+                            {isAdmin && (
+                              <Button 
+                                variant="outline-danger" 
+                                size="sm" 
+                                onClick={() => setExtraToDelete(file)}
+                              >
+                                <FaTrashAlt />
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+
+        {/* Janela de nova inspeção */}
+        <Modal show={showCreateInspModal} onHide={() => setShowCreateInspModal(false)} centered size="lg">
           <Form onSubmit={handleCreateInspection}>
             <Modal.Header closeButton>
               <Modal.Title className="fw-bold">
-                <FaCalendarAlt className="me-2" style={{ color: '#10b981' }} /> Nova Inspeção
+                <FaCalendarAlt className="me-2" style={{ color: 'var(--brand)' }} /> Nova Inspeção
               </Modal.Title>
             </Modal.Header>
             <Modal.Body>
@@ -1414,6 +1518,7 @@ const BibliotecaView: React.FC = () => {
                   onChange={(e) => setNewInspResponsible(e.target.value)} 
                 />
               </Form.Group>
+              <InspectionReportFields value={newInspReportInfo} onChange={setNewInspReportInfo} project={project} />
             </Modal.Body>
             <Modal.Footer>
               <Button variant="secondary" onClick={() => setShowCreateInspModal(false)}>Cancelar</Button>
@@ -1424,11 +1529,11 @@ const BibliotecaView: React.FC = () => {
           </Form>
         </Modal>
 
-        {/* MODAL UPLOAD CAD */}
+        {/* Janela de envio de CAD */}
         <Modal show={showCadModal} onHide={() => setShowCadModal(false)} centered>
           <Modal.Header closeButton>
             <Modal.Title className="fw-bold">
-              <FaDraftingCompass className="me-2" style={{ color: '#10b981' }} /> Adicionar Arquivo CAD
+              <FaDraftingCompass className="me-2" style={{ color: 'var(--brand)' }} /> Adicionar Arquivo CAD
             </Modal.Title>
           </Modal.Header>
           <Modal.Body>
@@ -1450,12 +1555,12 @@ const BibliotecaView: React.FC = () => {
                 type="file" 
                 ref={cadInputRef}
                 multiple 
-                onChange={(e: any) => handleCadUpload(e.target.files)} 
+                onChange={e => handleCadUpload((e.target as HTMLInputElement).files)} 
               />
             </Form.Group>
             {uploadingCad && (
-              <div className="text-center py-2" style={{ color: '#10b981' }}>
-                <div className="spinner-border spinner-border-sm me-2" style={{ color: '#10b981' }}></div>
+              <div className="text-center py-2" style={{ color: 'var(--brand)' }}>
+                <div className="spinner-border spinner-border-sm me-2" style={{ color: 'var(--brand)' }}></div>
                 Fazendo upload do projeto CAD...
               </div>
             )}
@@ -1465,11 +1570,11 @@ const BibliotecaView: React.FC = () => {
           </Modal.Footer>
         </Modal>
 
-        {/* MODAL UPLOAD BIM */}
+        {/* Janela de envio de BIM */}
         <Modal show={showBimModal} onHide={() => setShowBimModal(false)} centered>
           <Modal.Header closeButton>
             <Modal.Title className="fw-bold">
-              <FaCube className="me-2" style={{ color: '#10b981' }} /> Adicionar Modelo BIM
+              <FaCube className="me-2" style={{ color: 'var(--brand)' }} /> Adicionar Modelo BIM
             </Modal.Title>
           </Modal.Header>
           <Modal.Body>
@@ -1479,12 +1584,12 @@ const BibliotecaView: React.FC = () => {
                 type="file" 
                 ref={bimInputRef}
                 multiple 
-                onChange={(e: any) => handleBimUpload(e.target.files)} 
+                onChange={e => handleBimUpload((e.target as HTMLInputElement).files)} 
               />
             </Form.Group>
             {uploadingBim && (
-              <div className="text-center py-2" style={{ color: '#10b981' }}>
-                <div className="spinner-border spinner-border-sm me-2" style={{ color: '#10b981' }}></div>
+              <div className="text-center py-2" style={{ color: 'var(--brand)' }}>
+                <div className="spinner-border spinner-border-sm me-2" style={{ color: 'var(--brand)' }}></div>
                 Fazendo upload do modelo BIM...
               </div>
             )}
@@ -1494,12 +1599,54 @@ const BibliotecaView: React.FC = () => {
           </Modal.Footer>
         </Modal>
 
-        {/* MODAL CRIAÇÃO DE LOTE FOTOGRAMÉTRICO */}
+        {/* Janela de envio de documento extra */}
+        <Modal show={showExtraModal} onHide={() => setShowExtraModal(false)} centered>
+          <Modal.Header closeButton>
+            <Modal.Title className="fw-bold">
+              <FaFileAlt className="me-2" style={{ color: 'var(--brand)' }} /> Adicionar Documento Extra
+            </Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            <Form.Group className="mb-3">
+              <Form.Label>Categoria / Tipo de Documento</Form.Label>
+              <Form.Select value={extraCategory} onChange={(e) => setExtraCategory(e.target.value)}>
+                <option value="Laudo Técnico">Laudo Técnico</option>
+                <option value="Memorial Descritivo">Memorial Descritivo</option>
+                <option value="Alvará / Licença">Alvará / Licença</option>
+                <option value="Relatório Complementar">Relatório Complementar</option>
+                <option value="Planilha Orçamentária">Planilha Orçamentária</option>
+                <option value="Especificação Técnica">Especificação Técnica</option>
+                <option value="Geral">Geral</option>
+              </Form.Select>
+            </Form.Group>
+
+            <Form.Group className="mb-3">
+              <Form.Label>Selecione os Arquivos (.PDF, .DOCX, .XLSX, etc.)</Form.Label>
+              <Form.Control 
+                type="file" 
+                ref={extraInputRef}
+                multiple 
+                onChange={e => handleExtraUpload((e.target as HTMLInputElement).files)} 
+              />
+            </Form.Group>
+            {uploadingExtra && (
+              <div className="text-center py-2" style={{ color: 'var(--brand)' }}>
+                <div className="spinner-border spinner-border-sm me-2" style={{ color: 'var(--brand)' }}></div>
+                Fazendo upload do documento...
+              </div>
+            )}
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" onClick={() => setShowExtraModal(false)}>Fechar</Button>
+          </Modal.Footer>
+        </Modal>
+
+        {/* Janela de novo lote fotogramétrico */}
         <Modal show={showCreateBatchModal} onHide={() => setShowCreateBatchModal(false)} centered>
           <Form onSubmit={handleCreateBatch}>
             <Modal.Header closeButton>
               <Modal.Title className="fw-bold">
-                <FaMapMarkedAlt className="me-2" style={{ color: '#10b981' }} /> Novo Levantamento Fotogramétrico
+                <FaMapMarkedAlt className="me-2" style={{ color: 'var(--brand)' }} /> Novo Levantamento Fotogramétrico
               </Modal.Title>
             </Modal.Header>
             <Modal.Body>
@@ -1549,7 +1696,7 @@ const BibliotecaView: React.FC = () => {
           </Form>
         </Modal>
 
-        {/* MODAIS DE EXCLUSÃO */}
+        {/* Confirmações de exclusão */}
         <Modal show={!!imageToDelete} onHide={() => setImageToDelete(null)} centered size="sm">
           <Modal.Header closeButton><Modal.Title className="fs-6">Excluir Foto</Modal.Title></Modal.Header>
           <Modal.Body>Deseja excluir esta imagem?</Modal.Body>
@@ -1586,6 +1733,15 @@ const BibliotecaView: React.FC = () => {
           </Modal.Footer>
         </Modal>
 
+        <Modal show={!!extraToDelete} onHide={() => setExtraToDelete(null)} centered size="sm">
+          <Modal.Header closeButton><Modal.Title className="fs-6">Excluir Documento Extra</Modal.Title></Modal.Header>
+          <Modal.Body>Deseja excluir {extraToDelete?.name}?</Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" size="sm" onClick={() => setExtraToDelete(null)}>Cancelar</Button>
+            <Button variant="danger" size="sm" onClick={confirmDeleteExtra}>Excluir</Button>
+          </Modal.Footer>
+        </Modal>
+
         <Modal show={!!batchToDelete} onHide={() => setBatchToDelete(null)} centered>
           <Modal.Header closeButton><Modal.Title className="fs-5">Excluir Levantamento</Modal.Title></Modal.Header>
           <Modal.Body>Deseja excluir o lote fotogramétrico e todos os seus arquivos?</Modal.Body>
@@ -1604,7 +1760,7 @@ const BibliotecaView: React.FC = () => {
           </Modal.Footer>
         </Modal>
 
-        {/* MODAL EDITAR EDIFICAÇÃO (PROJETO) */}
+        {/* Janela de edição da edificação */}
         <EditLibraryProjectModal
           show={showEditProjectModal}
           onHide={() => setShowEditProjectModal(false)}
@@ -1614,12 +1770,12 @@ const BibliotecaView: React.FC = () => {
           }}
         />
 
-        {/* MODAL EDITAR INSPEÇÃO */}
-        <Modal show={showEditInspModal} onHide={() => !savingInsp && setShowEditInspModal(false)} centered>
+        {/* Janela de edição da inspeção */}
+        <Modal show={showEditInspModal} onHide={() => !savingInsp && setShowEditInspModal(false)} centered size="lg">
           <Form onSubmit={handleSaveInspection}>
             <Modal.Header closeButton>
               <Modal.Title className="fw-bold d-flex align-items-center gap-2">
-                <FaEdit style={{ color: '#10b981' }} /> Editar Informações da Inspeção
+                <FaEdit style={{ color: 'var(--brand)' }} /> Editar Informações da Inspeção
               </Modal.Title>
             </Modal.Header>
             <Modal.Body>
@@ -1640,12 +1796,10 @@ const BibliotecaView: React.FC = () => {
                       value={editInspType} 
                       onChange={(e) => setEditInspType(e.target.value)}
                     >
-                      <option value="Visual">Visual</option>
-                      <option value="Termográfica">Termográfica</option>
-                      <option value="Estrutural">Estrutural</option>
-                      <option value="Drone / Voo">Drone / Voo</option>
-                      <option value="Rotina">Rotina</option>
-                      <option value="Outro">Outro</option>
+                      {/* Inclui o tipo já salvo, que pode ter vindo de Projetos com IA */}
+                      {[...new Set([...EDIT_INSPECTION_TYPES, activeInspection?.inspectionType || 'Visual'])].map(option => (
+                        <option key={option} value={option}>{option}</option>
+                      ))}
                     </Form.Select>
                   </Form.Group>
                 </Col>
@@ -1669,6 +1823,7 @@ const BibliotecaView: React.FC = () => {
                   onChange={(e) => setEditInspResponsible(e.target.value)} 
                 />
               </Form.Group>
+              <InspectionReportFields value={editInspReportInfo} onChange={setEditInspReportInfo} project={project} />
             </Modal.Body>
             <Modal.Footer>
               <Button variant="secondary" onClick={() => setShowEditInspModal(false)} disabled={savingInsp}>
@@ -1678,7 +1833,7 @@ const BibliotecaView: React.FC = () => {
                 variant="primary" 
                 type="submit" 
                 disabled={savingInsp}
-                style={{ backgroundColor: '#10b981', borderColor: '#10b981' }}
+                style={{ backgroundColor: 'var(--brand-solid)', borderColor: 'var(--brand-solid)' }}
               >
                 {savingInsp ? 'Salvando...' : 'Salvar Alterações'}
               </Button>
@@ -1686,12 +1841,12 @@ const BibliotecaView: React.FC = () => {
           </Form>
         </Modal>
 
-        {/* MODAL EDITAR LEVANTAMENTO FOTOGRAMÉTRICO */}
+        {/* Janela de edição do lote fotogramétrico */}
         <Modal show={showEditBatchModal} onHide={() => !savingBatch && setShowEditBatchModal(false)} centered>
           <Form onSubmit={handleSaveBatch}>
             <Modal.Header closeButton>
               <Modal.Title className="fw-bold d-flex align-items-center gap-2">
-                <FaEdit style={{ color: '#10b981' }} /> Editar Levantamento Fotogramétrico
+                <FaEdit style={{ color: 'var(--brand)' }} /> Editar Levantamento Fotogramétrico
               </Modal.Title>
             </Modal.Header>
             <Modal.Body>
@@ -1745,7 +1900,7 @@ const BibliotecaView: React.FC = () => {
                 variant="primary" 
                 type="submit" 
                 disabled={savingBatch}
-                style={{ backgroundColor: '#10b981', borderColor: '#10b981' }}
+                style={{ backgroundColor: 'var(--brand-solid)', borderColor: 'var(--brand-solid)' }}
               >
                 {savingBatch ? 'Salvando...' : 'Salvar Alterações'}
               </Button>
@@ -1753,7 +1908,7 @@ const BibliotecaView: React.FC = () => {
           </Form>
         </Modal>
 
-        {/* LIGHTBOX DE FOTOS DA INSPEÇÃO */}
+        {/* Foto ampliada */}
         {lightboxIndex !== null && filteredPhotos[lightboxIndex] && (
           <div className="bib-lightbox-overlay" onClick={() => setLightboxIndex(null)}>
             <div className="bib-lightbox-container" onClick={(e) => e.stopPropagation()}>
@@ -1763,9 +1918,9 @@ const BibliotecaView: React.FC = () => {
                 </span>
                 <div className="d-flex gap-2">
                   <button className="lightbox-btn" onClick={() => handleDownloadFile(filteredPhotos[lightboxIndex].url, filteredPhotos[lightboxIndex].originalName)}>
-                    <FaDownload style={{ color: '#10b981' }} />
+                    <FaDownload style={{ color: 'var(--brand)' }} />
                   </button>
-                  {activeInspection?.isPast && (
+                  {isAdmin && activeInspection?.isPast && (
                     <button className="lightbox-btn delete" onClick={() => setImageToDelete(filteredPhotos[lightboxIndex])}>
                       <FaTrashAlt />
                     </button>

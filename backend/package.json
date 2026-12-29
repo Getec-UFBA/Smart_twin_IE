@@ -4,7 +4,10 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
-    "test": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "tsc --noEmit && vitest run",
+    "test:unit": "vitest run",
+    "test:emulator": "vitest run --config vitest.emulator.config.mjs",
     "build": "tsc",
     "serve": "npm run build && firebase serve --only functions",
     "shell": "npm run build && firebase functions:shell",
@@ -14,7 +17,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "SEE LICENSE IN ../LICENSE",
   "description": "",
   "engines": {
     "node": "22"
@@ -25,22 +28,26 @@
     "cors": "^2.8.5",
     "dotenv": "^17.4.2",
     "express": "^4.19.2",
+    "express-rate-limit": "^8.7.6",
     "firebase-admin": "^13.9.0",
     "firebase-functions": "^7.2.5",
     "form-data": "^4.0.5",
-    "multer": "^2.0.2",
-    "puppeteer": "^24.37.2",
-    "sharp": "^0.34.5",
+    "puppeteer": "^26.3.0",
+    "sharp": "^0.35.6",
     "uuid": "^13.0.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/busboy": "^1.5.4",
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",
-    "@types/multer": "^2.1.0",
     "@types/node": "^20.14.2",
     "@types/uuid": "^10.0.0",
+    "eslint": "^9.39.5",
+    "globals": "^16.5.0",
     "ts-node-dev": "^2.0.0",
-    "typescript": "^5.4.5"
+    "typescript": "^5.4.5",
+    "typescript-eslint": "^8.79.0",
+    "vitest": "^4.1.12"
   }
 }

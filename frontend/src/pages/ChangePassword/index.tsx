@@ -1,11 +1,15 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { auth } from '../../config/firebase';
+import AuthShell from '../../components/AuthShell';
 import PasswordInput from '../../components/PasswordInput';
-import { FaKey, FaSave, FaExclamationCircle, FaCheckCircle } from 'react-icons/fa';
-import './style.css';
+import { FaExclamationCircle, FaCheckCircle } from 'react-icons/fa';
+import { errorDetails } from '../../services/errors';
 
+/** Troca de senha de quem está logado. */
 const ChangePassword: React.FC = () => {
   const { t } = useTranslation();
   const [oldPassword, setOldPassword] = useState('');
@@ -43,9 +47,10 @@ const ChangePassword: React.FC = () => {
       setOldPassword('');
       setNewPassword('');
       setConfirmPassword('');
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      if (err.code === 'auth/wrong-password') {
+      // O código depende da configuração do projeto no Firebase
+      if (['auth/wrong-password', 'auth/invalid-credential'].includes(errorDetails(err).code || '')) {
         setError("A senha atual está incorreta.");
       } else {
         setError(t('change_password.error_change'));
@@ -56,27 +61,10 @@ const ChangePassword: React.FC = () => {
   };
 
   return (
-    <div className="change-password-container">
-      <div className="change-password-box animate-fade-in">
-        <header className="change-password-header">
-          <div className="icon-circle">
-            <FaKey />
-          </div>
-          <h2>{t('change_password.title')}</h2>
-          <p>{t('change_password.subtitle')}</p>
-        </header>
-
-        <form onSubmit={handleSubmit} className="registration-form">
-          {error && (
-            <div className="status-alert error d-flex align-items-center gap-2 justify-content-center">
-              <FaExclamationCircle /> {error}
-            </div>
-          )}
-          {success && (
-            <div className="status-alert success d-flex align-items-center gap-2 justify-content-center">
-              <FaCheckCircle /> {success}
-            </div>
-          )}
+    <AuthShell title={t('change_password.title')} subtitle={t('change_password.subtitle')}>
+        <form onSubmit={handleSubmit}>
+          {error && <div className="status-alert error" role="alert"><FaExclamationCircle /> {error}</div>}
+          {success && <div className="status-alert success" role="status"><FaCheckCircle /> {success}</div>}
 
           <PasswordInput
             id="oldPassword"
@@ -105,12 +93,11 @@ const ChangePassword: React.FC = () => {
             required
           />
 
-          <button type="submit" className="btn-save-password w-100" disabled={loading}>
-            {loading ? t('change_password.changing') : <><FaSave /> {t('change_password.submit_button')}</>}
+          <button type="submit" className="form-submit" disabled={loading}>
+            {loading ? t('change_password.changing') : t('change_password.submit_button')}
           </button>
         </form>
-      </div>
-    </div>
+    </AuthShell>
   );
 };
 

@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<!-- © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE. -->
+<!-- Fonte do guia_do_usuario.pdf. Para gerar o PDF: abra no Chrome com as dependências do frontend instaladas e imprima em A4, com gráficos de segundo plano. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Guia do usuário do Smart Twin IE</title>
+<style>
+@font-face { font-family: Archivo; src: url(../../frontend/node_modules/@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2); font-weight: 100 900; }
+@page { size: A4; margin: 18mm 18mm 20mm; @bottom-left { content: "Smart Twin IE: guia do usuário"; font: 8.5pt Archivo; color: #5d6f66; } @bottom-right { content: counter(page); font: 8.5pt Archivo; color: #5d6f66; } }
+@page capa { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+* { box-sizing: border-box; }
+body { margin: 0; font: 10.5pt/1.5 Archivo, sans-serif; color: #1c2b24; -webkit-print-color-adjust: exact; }
+.capa { page: capa; height: 297mm; background: #0f3b29; color: #fff; break-after: page; display: flex; flex-direction: column; }
+.capa .foto { height: 165mm; background: url(imagens/capa.webp) center / cover; }
+.capa .texto { padding: 16mm 18mm; flex: 1; display: flex; flex-direction: column; }
+.capa h1 { font-size: 40pt; line-height: 1.05; margin: 0 0 6mm; font-weight: 750; letter-spacing: -.02em; }
+.capa p { font-size: 13pt; margin: 0; max-width: 135mm; color: #d5e8de; }
+.capa .fim { margin-top: auto; font-size: 10pt; }
+h2 { font-size: 21pt; line-height: 1.15; margin: 0 0 4mm; color: #0f3b29; letter-spacing: -.01em; }
+h3 { font-size: 13pt; margin: 7mm 0 2mm; color: #0f3b29; break-after: avoid; }
+section { break-before: page; }
+p { margin: 0 0 3mm; max-width: 165mm; }
+ol, ul { margin: 0 0 4mm; padding-left: 6mm; }
+li { margin-bottom: 1.4mm; }
+li::marker { color: #198754; font-weight: 700; }
+b { font-weight: 680; }
+figure { margin: 4mm 0 5mm; break-inside: avoid; }
+figure img { display: block; max-width: 100%; border: .3mm solid #cfdcd5; border-radius: 2mm; }
+figure img.janela { border-radius: 3.6mm; }
+figcaption { font-size: 9pt; color: #5d6f66; margin-top: 1.5mm; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm; align-items: start; break-inside: avoid; }
+.par figure { margin-top: 0; }
+.aviso { background: #fff5dc; border-radius: 2mm; padding: 3.5mm 4.5mm; margin: 4mm 0; break-inside: avoid; }
+.aviso p:last-child { margin: 0; }
+table { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; font-size: 9.8pt; }
+th { text-align: left; color: #0f3b29; border-bottom: .5mm solid #198754; padding: 2mm 3mm 2mm 0; }
+td { border-bottom: .2mm solid #d5e0da; padding: 2mm 3mm 2mm 0; vertical-align: top; }
+tr { break-inside: avoid; }
+.indice { list-style: none; padding: 0; font-size: 12pt; }
+.indice li { border-bottom: .2mm solid #d5e0da; margin: 0; }
+.indice a { display: flex; justify-content: space-between; padding: 2.6mm 0; color: #1c2b24; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="capa">
+  <div class="foto"></div>
+  <div class="texto">
+    <h1>Guia do usuário<br>Smart Twin IE</h1>
+    <p>Da criação do projeto ao laudo: como enviar as fotos do drone, conferir as anomalias e acompanhar a manutenção.</p>
+    <p class="fim">GETEC, Escola Politécnica da UFBA. Dezembro de 2026.</p>
+  </div>
+</div>
+
+<h2>Neste guia</h2>
+<ul class="indice">
+  <li><a href="#caminho">O caminho de uma inspeção<span>3</span></a></li>
+  <li><a href="#entrar">Entrar no site<span>4</span></a></li>
+  <li><a href="#projeto">Criar um projeto<span>5</span></a></li>
+  <li><a href="#inspecao">Criar uma inspeção<span>6</span></a></li>
+  <li><a href="#enviar">Enviar fotos e ortomosaicos<span>7</span></a></li>
+  <li><a href="#conferir">Conferir as anomalias<span>8</span></a></li>
+  <li><a href="#manutencao">Registrar a manutenção<span>9</span></a></li>
+  <li><a href="#laudo">Gerar o laudo<span>10</span></a></li>
+  <li><a href="#biblioteca">Guardar arquivos na Biblioteca<span>11</span></a></li>
+  <li><a href="#usuarios">Usuários e permissões<span>12</span></a></li>
+  <li><a href="#ajuda">Se algo der errado<span>13</span></a></li>
+</ul>
+<p>As telas usam edificações, pessoas e anomalias fictícias.</p>
+
+<section id="caminho">
+<h2>O caminho de uma inspeção</h2>
+<ol>
+  <li>Crie o <b>projeto</b>, que representa a edificação.</li>
+  <li>Dentro dele, crie a <b>inspeção</b>, com objetivo, data e responsável técnico.</li>
+  <li>Envie as <b>fotos</b> ou o <b>ortomosaico</b>. A IA procura as anomalias.</li>
+  <li><b>Confira</b> cada foto.</li>
+  <li>Registre os reparos em <b>Manutenção</b>.</li>
+  <li>Preencha os <b>dados do laudo</b> e baixe o PDF.</li>
+</ol>
+<h3>As duas áreas do site</h3>
+<table>
+  <tr><th>Área</th><th>Use para</th><th>Passa pela IA?</th></tr>
+  <tr><td><b>Projetos com IA</b></td><td>Detectar anomalias, acompanhar a manutenção e gerar laudos</td><td>Sim</td></tr>
+  <tr><td><b>Biblioteca</b></td><td>Guardar fotos, plantas, modelos e documentos</td><td>Não</td></tr>
+</table>
+<p>As fotos enviadas em Projetos com IA aparecem também na Biblioteca. O contrário não acontece: o que você guarda na Biblioteca nunca é analisado.</p>
+<figure><img src="imagens/inicio.jpg" style="height:108mm"><figcaption>A página Início mostra o que ainda espera manutenção e leva às duas áreas.</figcaption></figure>
+</section>
+
+<section id="entrar">
+<h2>Entrar no site</h2>
+<p>Abra <b>smart-twins-ie.web.app</b>, clique em <b>Login</b>, informe e-mail e senha e clique em <b>Entrar</b>.</p>
+<figure><img src="imagens/login.jpg" style="height:72mm"></figure>
+<h3>Primeiro acesso</h3>
+<ol>
+  <li>Na tela de login, clique em <b>Cadastre-se</b>.</li>
+  <li>Preencha nome, e-mail, empresa ou instituição e a senha, duas vezes.</li>
+  <li>Clique em <b>Criar conta</b>.</li>
+</ol>
+<h3>Esqueceu a senha?</h3>
+<p>Clique em <b>Esqueci minha senha</b>, informe o e-mail e clique em <b>Enviar link</b>. Se a mensagem não chegar, olhe a caixa de spam.</p>
+<h3>Sua conta, idioma e tema</h3>
+<p>No canto direito do cabeçalho você troca o idioma (PT ou EN) e liga o tema escuro. O círculo com a sua inicial abre <b>Perfil</b>, <b>Alterar Senha</b> e <b>Sair da conta</b>. No celular, idioma e tema ficam dentro desse menu.</p>
+<figure><img src="imagens/conta.jpg" style="height:44mm"></figure>
+</section>
+
+<section id="projeto">
+<h2>Criar um projeto</h2>
+<ol>
+  <li>No menu, abra <b>Projetos com IA</b> e clique em <b>Novo projeto</b>.</li>
+  <li>Informe o nome, o responsável e uma imagem de capa (JPG ou PNG). Os três são obrigatórios.</li>
+  <li>Se tiver, preencha endereço, ano, área e tipologia do telhado. Esses dados entram no laudo.</li>
+  <li>Se houver modelo BIM, anexe o arquivo RVT ou IFC.</li>
+  <li>Clique em <b>Criar Projeto</b>.</li>
+</ol>
+  <figure><img class="janela" src="imagens/novo_projeto.jpg" style="height:78mm"><figcaption>Janela de novo projeto.</figcaption></figure>
+  <figure><img src="imagens/projetos.jpg" style="height:78mm"><figcaption>Cada cartão mostra a última inspeção e as anomalias pendentes.</figcaption></figure>
+<p>Os <b>Módulos Ativos</b> (Progresso, Segurança e Manutenção) são etiquetas para filtrar a lista de projetos. Para corrigir os dados depois, abra o projeto e clique na engrenagem ao lado do nome.</p>
+</section>
+
+<section id="inspecao">
+<h2>Criar uma inspeção</h2>
+<ol>
+  <li>Abra o projeto e, na lateral, clique em <b>Nova</b>, ao lado de Inspeções.</li>
+  <li>Preencha objetivo, data, tipo (Preventiva ou Corretiva) e responsável técnico.</li>
+  <li>Preencha os <b>dados do laudo</b> que já souber. Dá para completar depois.</li>
+  <li>Clique em <b>Criar Agora</b>.</li>
+</ol>
+<div class="par" style="grid-template-columns: 1fr 1.05fr">
+  <figure><img class="janela" src="imagens/nova_inspecao.jpg"><figcaption>O responsável técnico pode ser diferente do piloto do drone.</figcaption></figure>
+  <div>
+    <figure><img src="imagens/visao_geral.jpg"><figcaption>A Visão Geral resume o projeto. As inspeções ficam na lateral.</figcaption></figure>
+    <figure><img src="imagens/agendada.jpg"><figcaption>Uma inspeção agendada, com o envio bloqueado.</figcaption></figure>
+  </div>
+</div>
+<div class="aviso"><p><b>Inspeção agendada.</b> Com uma data futura, a inspeção fica marcada como agendada e o envio só é liberado no dia.</p></div>
+</section>
+
+<section id="enviar">
+<h2>Enviar fotos e ortomosaicos</h2>
+<ol>
+  <li>Na lateral do projeto, escolha a inspeção e clique em <b>Processar Novos Dados</b>.</li>
+  <li>Escolha <b>Múltiplas Fotos</b> (JPG ou PNG) ou <b>Ortomosaico</b> (TIFF ou JPG, um por vez).</li>
+  <li>Clique na área tracejada e selecione os arquivos.</li>
+  <li>Clique em <b>Iniciar Processamento</b> e mantenha a janela aberta até o fim.</li>
+</ol>
+<div class="par">
+  <figure><img class="janela" src="imagens/enviar.jpg"></figure>
+  <figure><img class="janela" src="imagens/processando.jpg"></figure>
+</div>
+<ul>
+  <li><b>Foto repetida:</b> o site avisa quando um arquivo já foi enviado nesta inspeção.</li>
+  <li><b>Foto com falha:</b> as demais são salvas. As que falharam continuam selecionadas, e basta iniciar de novo.</li>
+  <li><b>Cancelar:</b> as fotos já analisadas continuam na inspeção.</li>
+  <li><b>Ortomosaico demorado:</b> o site acompanha a análise por até 10 minutos. Se passar disso, ela continua; volte à inspeção mais tarde para ver o resultado.</li>
+</ul>
+</section>
+
+<section id="conferir">
+<h2>Conferir as anomalias</h2>
+<p>Cada foto da galeria mostra quantas anomalias a IA encontrou. Clique para ampliar. Use os botões de zoom, as setas para passar as fotos e Esc para fechar.</p>
+<figure><img src="imagens/foto.jpg" style="height:90mm"><figcaption>O número ao lado do código é a confiança da IA: 0.88 significa 88%.</figcaption></figure>
+<table>
+  <tr><th style="width:22mm">Código</th><th>O que a IA procura hoje</th></tr>
+  <tr><td><b>C01</b></td><td>Danos em telha</td></tr>
+  <tr><td><b>C02</b></td><td>Deslocamento de telhas</td></tr>
+  <tr><td><b>C03</b></td><td>Fissuras na laje</td></tr>
+  <tr><td><b>C04</b></td><td>Corrosão ou deformação de calhas e rufos</td></tr>
+  <tr><td><b>C05</b></td><td>Alçapão aberto ou danificado</td></tr>
+</table>
+<div class="aviso"><p><b>A IA pode errar.</b> Ela pode marcar algo que não é defeito ou deixar passar um defeito real. O site não permite corrigir as marcações, então o responsável técnico deve conferir as fotos antes de usar o laudo. Vegetação, sujeira, detritos e outros problemas fora da tabela não são detectados.</p></div>
+<p>No ortomosaico, o botão <b>TIFF Anotado</b> baixa o arquivo completo com as marcações.</p>
+</section>
+
+<section id="manutencao">
+<h2>Registrar a manutenção</h2>
+<ol>
+  <li>Na inspeção, clique em <b>Manutenção</b>.</li>
+  <li>Encontre o tipo de anomalia que foi reparado e clique em <b>Resolver Tudo</b>.</li>
+  <li>Informe a data da correção, o responsável técnico e as notas de execução.</li>
+  <li>Clique em <b>Confirmar e Resolver Todas</b>.</li>
+</ol>
+<figure><img class="janela" src="imagens/manutencao.jpg" style="max-height:80mm"><figcaption>As anomalias aparecem agrupadas por tipo.</figcaption></figure>
+<div class="par">
+  <figure><img class="janela" src="imagens/resolver.jpg" style="max-height:88mm"></figure>
+  <div>
+    <p><b>O registro vale para o tipo inteiro.</b> Resolver C02 marca todas as ocorrências de C02 desta inspeção. Confirme só quando todas estiverem reparadas.</p>
+    <p>Marcou por engano? Clique em <b>Reabrir Classe</b> e o tipo volta a ficar pendente.</p>
+    <p>O andamento aparece na inspeção, na Visão Geral e na página Início. Ele não entra no laudo.</p>
+  </div>
+</div>
+</section>
+
+<section id="laudo">
+<h2>Gerar o laudo</h2>
+<ol>
+  <li>Na inspeção, clique em <b>Dados do laudo</b> e preencha piloto, observador, solicitante da SUMAI e responsável pela unidade.</li>
+  <li>Confira ano, área, telhado e endereço. O que ficar vazio usa o dado do projeto, quando houver.</li>
+  <li>Clique em <b>Salvar</b>.</li>
+  <li>Clique em <b>Baixar PDF</b> e aguarde.</li>
+</ol>
+<div class="par">
+  <figure><img class="janela" src="imagens/dados_laudo.jpg"><figcaption>Em cinza, os dados que virão do projeto.</figcaption></figure>
+  <figure><img src="imagens/inspecao.jpg"><figcaption>Os botões ficam no alto da inspeção.</figcaption></figure>
+</div>
+<div class="par">
+  <figure><img src="imagens/laudo_1.jpg" style="height:105mm"><figcaption>Primeira página: dados e total por tipo.</figcaption></figure>
+  <figure><img src="imagens/laudo_2.jpg" style="height:105mm"><figcaption>Depois, uma página por foto ou ortomosaico.</figcaption></figure>
+</div>
+</section>
+
+<section id="biblioteca">
+<h2>Guardar arquivos na Biblioteca</h2>
+<p>A Biblioteca reúne os arquivos de cada edificação. Para cadastrar uma que ainda não está lá, clique em <b>Nova edificação</b>. Para guardar arquivos, abra a edificação e escolha a aba:</p>
+<table>
+  <tr><th>Aba</th><th>O que guardar</th><th>Botão</th></tr>
+  <tr><td><b>Inspeções</b></td><td>Fotos separadas por data</td><td>Nova Inspeção</td></tr>
+  <tr><td><b>Projetos CAD</b></td><td>Plantas de arquitetura, estrutura e instalações</td><td>Adicionar Arquivo CAD</td></tr>
+  <tr><td><b>Projetos BIM</b></td><td>Modelos da edificação</td><td>Adicionar Modelo BIM</td></tr>
+  <tr><td><b>Produtos fotogramétricos</b></td><td>Resultados de cada levantamento</td><td>Novo Levantamento (Data)</td></tr>
+  <tr><td><b>Documentos extra</b></td><td>Laudos, memoriais, alvarás e planilhas</td><td>Adicionar Documento Extra</td></tr>
+</table>
+<figure><img src="imagens/edificacao.jpg" style="height:76mm"></figure>
+<ul>
+  <li><b>Com IA:</b> inspeção feita em Projetos com IA. Na Biblioteca, as fotos são só para consulta; use <b>Abrir projeto</b> para enviar mais.</li>
+  <li><b>Só arquivo:</b> inspeção criada na Biblioteca. Aceita novas fotos, que não são analisadas.</li>
+</ul>
+<figure><img src="imagens/documentos.jpg" style="height:40mm"><figcaption>Documentos extra, com o botão para baixar cada arquivo.</figcaption></figure>
+</section>
+
+<section id="usuarios">
+<h2>Usuários e permissões</h2>
+<p>Quem se cadastra entra como <b>Usuário</b>. Um administrador pode mudar isso.</p>
+<table>
+  <tr><th>Ação</th><th>Usuário</th><th>Administrador</th></tr>
+  <tr><td>Criar e editar projetos, edificações e inspeções</td><td>Sim</td><td>Sim</td></tr>
+  <tr><td>Enviar fotos e arquivos</td><td>Sim</td><td>Sim</td></tr>
+  <tr><td>Registrar manutenção e gerar laudos</td><td>Sim</td><td>Sim</td></tr>
+  <tr><td>Excluir projetos, inspeções e arquivos</td><td>Não</td><td>Sim</td></tr>
+  <tr><td>Promover ou remover administradores</td><td>Não</td><td>Sim</td></tr>
+</table>
+<h3>Tornar alguém administrador</h3>
+<ol>
+  <li>No menu, abra <b>Usuários</b> e clique em <b>Ver perfil</b> no cartão da pessoa.</li>
+  <li>Clique em <b>Tornar administrador</b> e confirme.</li>
+</ol>
+<p>Para desfazer, use <b>Remover administrador</b> no mesmo lugar. Ninguém pode alterar o próprio papel.</p>
+<div class="par" style="grid-template-columns: 1.75fr 1fr">
+  <figure><img src="imagens/usuarios.jpg"></figure>
+  <figure><img class="janela" src="imagens/promover.jpg"></figure>
+</div>
+<div class="aviso"><p><b>Excluir é definitivo.</b> O site não tem lixeira para recuperar um projeto, uma inspeção ou um arquivo apagado.</p></div>
+</section>
+
+<section id="ajuda">
+<h2>Se algo der errado</h2>
+<table>
+  <tr><th style="width:62mm">O que acontece</th><th>O que fazer</th></tr>
+  <tr><td>O botão Processar Novos Dados está apagado</td><td>A inspeção está agendada para uma data futura. O envio abre no dia.</td></tr>
+  <tr><td>Algumas fotos não foram processadas</td><td>Confira se são JPG ou PNG e clique em iniciar de novo. Só as que falharam serão reenviadas.</td></tr>
+  <tr><td>O ortomosaico passou de 10 minutos</td><td>Espere e reabra a inspeção. Se o resultado não aparecer, envie de novo ou avise a equipe do GETEC.</td></tr>
+  <tr><td>A foto não tem nenhuma anomalia marcada</td><td>A IA não encontrou nenhum dos cinco tipos. Isso não garante que não haja defeito: confira a imagem.</td></tr>
+  <tr><td>Faltam dados no laudo</td><td>Complete em Dados do laudo, clique em Salvar e baixe o PDF de novo.</td></tr>
+  <tr><td>Não aparece o botão de excluir</td><td>Só administradores excluem. Peça a um deles.</td></tr>
+  <tr><td>Muitos envios ou laudos seguidos começam a falhar</td><td>Há um limite por minuto: 60 envios para a IA e 10 laudos. Espere um minuto e tente de novo.</td></tr>
+  <tr><td>O link para trocar a senha não chega</td><td>Olhe o spam e confira se o e-mail é o mesmo do cadastro.</td></tr>
+</table>
+</section>
+</body>
+</html>

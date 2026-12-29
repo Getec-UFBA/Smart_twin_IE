@@ -1,22 +1,22 @@
-import axios from 'axios';
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
 
-// Detecta se estamos rodando localmente (Vite dev server) ou em produção
+import axios from 'axios';
+import { auth } from '../config/firebase';
+
 const isDevelopment = import.meta.env.MODE === 'development';
 
-// No Firebase, as requisições para /api são redirecionadas para as Functions.
-// Localmente, apontamos direto para a porta 3001 do backend standalone.
+// Em produção, o Firebase Hosting encaminha /api para as Functions.
+// Localmente, o backend responde na porta 3001.
 const API_URL = isDevelopment ? 'http://localhost:3001/api' : '/api';
 
 const api = axios.create({
   baseURL: API_URL,
 });
 
-// Interceptor para garantir que o token mais recente do localStorage seja usado,
-// caso não tenha sido injetado pelo AuthContext.
+// O token do Firebase expira em 1 hora. getIdToken() devolve o atual e o renova quando necessário.
 api.interceptors.request.use(async config => {
-  const token = localStorage.getItem('@gdp:token');
-  if (token && !config.headers.Authorization) {
-    config.headers.Authorization = `Bearer ${token}`;
+  if (auth.currentUser && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${await auth.currentUser.getIdToken()}`;
   }
   return config;
 });
