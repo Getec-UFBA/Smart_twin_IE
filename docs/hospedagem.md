@@ -29,7 +29,7 @@ A plataforma opera no modelo de microsserviços distribuídos entre o **Firebase
      | Região: southamerica-east1    |              +----------------------------+
      +-------------------------------+                            |
           |                      |                                |
-          | (Salva PDFs,         | (Chama inferência)             | (Salva metadados,
+          | (Salva imagens,      | (Chama inferência)             | (Salva metadados,
           |  Lê Inspeções)       v                                |  usuários e rotas)
           |           +-------------------------------+           v
           |           | Google Cloud Run (Python IA)  |     +---------------+
@@ -49,7 +49,7 @@ A plataforma opera no modelo de microsserviços distribuídos entre o **Firebase
 | **Banco de Dados**| — | Cloud Firestore | GCP / Firebase | Spark ou Blaze |
 | **Storage Mídia** | — | Cloud Storage | GCP / Firebase | **Blaze (Obrigatório para criar bucket)** |
 | **Autenticação** | — | Firebase Auth | GCP / Firebase | Spark ou Blaze |
-| **Serviço de IA** | `ai-service/` | FastAPI + YOLOv8 | Google Cloud Run | **Blaze / GCP Billing (Obrigatório)** |
+| **Serviço de IA** | `ai-service/` | FastAPI + YOLO11x | Google Cloud Run | **Blaze / GCP Billing (Obrigatório)** |
 
 ### Endereços Atuais em Produção
 
@@ -87,7 +87,7 @@ Acesso direto aos consoles oficiais de administração com o projeto `smart-twin
 **ATENÇÃO:** O dimensionamento de recursos de computação na nuvem **não deve ser deixado nos valores padrão de fábrica do Google**. Tanto o backend quanto a IA possuem tarefas pesadas com requisitos específicos:
 
 ### 2.1. Serviço de IA (`ai-service` no Cloud Run)
-Este serviço processa ortofotos GeoTIFF de altíssima resolução com **Rasterio/GDAL** e roda inferência com **PyTorch / YOLOv8**.
+Este serviço processa ortofotos GeoTIFF de altíssima resolução com **Rasterio/GDAL** e roda inferência com **PyTorch / YOLO11x**.
 
 * **Memória RAM:** **`4 GiB`** (mínimo indispensável) ou **`8 GiB`** (se as ortofotos ultrapassarem 1 GB de tamanho).
   * *Por que?* O fatiamento da ortofoto em blocos matriciais NumPy consome grande quantidade de RAM volátil. Com 512 MB ou 1 GB, o container sofre **OOM (Out Of Memory)** e cai imediatamente.
@@ -95,7 +95,7 @@ Este serviço processa ortofotos GeoTIFF de altíssima resolução com **Rasteri
   * *Por que?* A inferência roda em CPU; menos de 2 vCPUs causa lentidão extrema (uma única ortofoto pode demorar mais de 15 minutos).
 * **Tempo Limite (Timeout):** **`600 segundos` (10 min)** a **`900 segundos` (15 min)**.
   * *Por que?* O padrão do Cloud Run é 300s (5 min), o que interromperia inspeções longas antes do término.
-* **Concorrência Máxima por Instância:** **`1` a `2` (CONFIGURAÇÃO CRÍTICA )**.
+* **Concorrência Máxima por Instância:** **`1` a `2` (CONFIGURAÇÃO CRÍTICA)**.
   * *Por que?* O padrão do Cloud Run é 80 requisições simultâneas por máquina. Se dois usuários enviarem ortofotos simultaneamente para a mesma máquina, ela estoura a RAM e é reiniciada. Configurar concorrência em `1` força o Google Cloud a criar uma **nova instância isolada** para o segundo usuário.
 * **Alocação de CPU:** Selecionar *"Alocar CPU apenas durante o processamento de solicitações"* (economiza custos quando inativo).
 * **Instâncias Mínimas/Máximas:** Mínimo `0` (custo zero sem tráfego); Máximo `2` ou `3` (evita surpresas na fatura).
@@ -109,45 +109,20 @@ Este serviço roda o **Puppeteer (Google Chrome Headless)** para renderizar e co
 * **Tempo Limite (Timeout):** **`540 segundos` (9 minutos)** — limite máximo para funções HTTP.
 * **Região:** **`southamerica-east1`** (São Paulo) — crucial para garantir baixa latência para os clientes no Brasil.
 
-### 2.3. Como Economizar: Aumentar e Diminuir Recursos Dinamicamente
+### 2.3. Como Economizar: Aumentar e Diminuir Recursos
 
-O Google Cloud Run cobra **estritamente pelos segundos em que uma requisicao esta sendo processada**. Quando ninguem esta usando a plataforma ou enviando fotos, o servico escala automaticamente para **zero instâncias**, resultando em **custo zero**.
+O Cloud Run cobra **pelos segundos em que uma requisição está sendo processada**. Sem uso, o serviço vai a **zero instâncias**, sem custo de processamento.
 
-Alem disso, voce pode facilmente alternar a potencia da maquina entre modo economico e modo de alta performance sem precisar recompilar o codigo ou refazer o deploy:
+Também dá para trocar a potência da máquina sem refazer o deploy:
 
-#### Opcao A: Via Scripts Automatizados (1 Clique no Terminal)
+| Modo | Máquina | Script |
+| :--- | :--- | :--- |
+| Alto desempenho, para análises pesadas | 8 GiB e 4 vCPUs | `./scale_up_ai.sh` |
+| Econômico | 2 GiB e 1 vCPU | `./scale_down_ai.sh` |
 
-* **Quando for rodar inspecoes pesadas ou gerar relatorios grandes (Modo Alta Performance):**
-  Aumenta a maquina para **8 GiB de RAM** e **4 vCPUs**:
-  ```bash
-  ./scale_up_ai.sh
-  ```
+O modo econômico fica abaixo do mínimo recomendado no item 2.1: volte ao de alto desempenho antes de analisar ortomosaicos. Cada `./deploy_ai.sh` também devolve a máquina para 8 GiB e 4 vCPUs.
 
-* **Quando terminar o trabalho e quiser economizar (Modo Economico):**
-  Reduz a maquina para **2 GiB de RAM** e **1 vCPU**:
-  ```bash
-  ./scale_down_ai.sh
-  ```
-
-#### Opcao B: Via Linha de Comando Manual (gcloud CLI)
-
-* **Reduzir para economizar:**
-  ```bash
-  gcloud run services update ai-service --memory 2Gi --cpu 1 --region us-central1 --project smart-twins-ie
-  ```
-
-* **Aumentar para alta performance:**
-  ```bash
-  gcloud run services update ai-service --memory 8Gi --cpu 4 --region us-central1 --project smart-twins-ie
-  ```
-
-#### Opcao C: Pelo Console Web do Google Cloud
-
-1. Acesse o [Google Cloud Run](https://console.cloud.google.com/run).
-2. Clique no servico `ai-service`.
-3. Clique em **Editar e implantar nova revisao** no topo.
-4. Na aba **Conteiner**, altere os campos **Capacidade de memoria** (ex: `2 GiB` ou `8 GiB`) e **CPU** (ex: `1` ou `4`).
-5. Clique em **Implantar**. Em menos de 10 segundos a nova configuracao estara ativa.
+Pelo console: abra o [Cloud Run](https://console.cloud.google.com/run), entre em `ai-service`, clique em **Editar e implantar nova revisão** e mude memória e CPU na aba **Contêiner**.
 
 ---
 
@@ -194,14 +169,14 @@ Essas credenciais são **confidenciais** e nunca devem ser enviadas para o Git:
 | `FIREBASE_CLIENT_EMAIL`| E-mail da Conta de Serviço | Configurações > Contas de serviço > Gerar chave privada (JSON) |
 | `FIREBASE_PRIVATE_KEY` | Chave RSA privada completa | Campo `private_key` do arquivo JSON (manter `\n`) |
 | `FIREBASE_STORAGE_BUCKET`| Bucket do Cloud Storage | Firebase Console > Storage |
-| `JWT_SECRET` | Chave criptográfica para tokens internos | String segura aleatória |
-| `PYTHON_SERVICE_URL` | URL do microserviço de IA | Saída do comando `gcloud run deploy ai-service` |
+| `JWT_SECRET` | Não é mais usada pelo código, mas o deploy ainda exige o segredo | Texto aleatório |
+| `PYTHON_SERVICE_URL` | URL do microsserviço de IA | Saída do comando `gcloud run deploy ai-service` |
 | `AI_SERVICE_TOKEN` | Chave compartilhada entre o backend e a IA (obrigatória no deploy) | `openssl rand -hex 32` |
 
 Se o site for publicado em outro domínio que chame a API diretamente, inclua-o na variável opcional `ALLOWED_ORIGINS` (separados por vírgula). `smart-twins-ie.web.app` e `smart-twins-ie.firebaseapp.com` já são aceitos.
 
 ### 3.3. Google Cloud Secret Manager
-Em produção, as Cloud Functions não lêem o arquivo `.env` físico. O script `deploy_fix.sh` envia essas variáveis para o **Cloud Secret Manager** do Google Cloud:
+Em produção, as Cloud Functions não leem o arquivo `.env` físico. O script `deploy_fix.sh` envia essas variáveis para o **Cloud Secret Manager** do Google Cloud:
 * `PROJECT_ID_FB`, `CLIENT_EMAIL_FB`, `PRIVATE_KEY_FB`, `STORAGE_BUCKET_FB`, `JWT_SECRET_FB`, `PYTHON_SERVICE_URL`, `AI_SERVICE_TOKEN`.
 
 O serviço de IA lê o mesmo segredo `AI_SERVICE_TOKEN` e recusa requisições sem ele. Antes do primeiro `./deploy_ai.sh`, o segredo precisa existir (criado pelo `deploy_fix.sh`) e a conta de serviço do Cloud Run precisa poder lê-lo:
@@ -232,20 +207,14 @@ Se a instituição precisar recriar a infraestrutura em uma nova conta Google ou
 1. Vá em **Criação > Firestore Database > Criar banco de dados**.
 2. Selecione a edição **Standard** e o **Modo de produção**.
 3. Escolha a região (ex: `southamerica-east1`).
-4. **Regras de Segurança (Crítico):** Acesse a aba **Regras** (Rules) e publique:
-   ```javascript
-   rules_version = '2';
-   service cloud.firestore {
-     match /databases/{database}/documents {
-       match /{document=**} {
-         allow read, write: if request.auth != null;
-       }
-     }
-   }
+4. **Regras de segurança (crítico):** publique as regras do repositório, [`firestore.rules`](../firestore.rules) e [`storage.rules`](../storage.rules). O `./deploy_fix.sh` do Passo 8 já faz isso; para publicar só as regras, depois de ativar o Storage no Passo 5:
+   ```bash
+   firebase deploy --only firestore,storage --project ID-DO-NOVO-PROJETO
    ```
+   **Nunca** use `allow read, write: if request.auth != null`: o cadastro é aberto, e qualquer pessoa com conta leria e alteraria o banco inteiro.
 
 ### Passo 4: Criar o Perfil de Administrador no Firestore
-O Smart Twin exige que o usuário exista na coleção `users` com o papel de admin. No console do Firestore:
+O primeiro administrador é criado à mão; os seguintes são promovidos na página **Usuários**. No console do Firestore:
 1. Coleção: `users` -> Criar documento com o **ID sendo o UID do usuário gerado no Auth**:
    - `id`: (string) UID
    - `email`: (string) e-mail do usuário
@@ -283,18 +252,19 @@ Para que qualquer desenvolvedor futuro compreenda com exatidão o que está send
   - `g++`: Compilador C++ necessário para compilar extensões nativas do Python.
 * **Bibliotecas Python instaladas (`ai-service/requirements.txt`):**
   - `fastapi` e `uvicorn[standard]`: Servidor web assíncrono de alta performance.
-  - `ultralytics`: Framework do modelo de visão computacional **YOLOv8**.
+  - `ultralytics`: Framework do modelo de visão computacional (modelo **YOLO11x**).
   - `rasterio`: Biblioteca de manipulação de rasters GeoTIFF.
-  - `shapely`: Operações geométricas avançadas (união, interseção e desduplicação de anomalias detectadas nas bordas de tiles adjacentes).
+  - `shapely`: Operações geométricas avançadas (sobreposição entre marcações, para remover as repetidas).
   - `opencv-python-headless`: Processamento de imagem e anotação visual.
 * **Pesos dos Modelos de IA embutidos na imagem (`ai-service/models/`):**
-  - `best (3).pt` (114 MB): Pesos neurais treinados para identificação de defeitos e componentes em isoladores, postes e estruturas elétricas.
+  - `best (3).pt` (114 MB): Modelo em uso, treinado para encontrar cinco tipos de anomalia em coberturas (C01 a C05).
   - `last (2).pt` (114 MB): Checkpoint secundário de treinamento.
 * **Porta e Execução:** O contêiner inicia com o comando `uvicorn main:app --host 0.0.0.0 --port ${PORT}`, onde a variável `${PORT}` é injetada dinamicamente pelo Cloud Run (padrão local `8001`).
 * **Endpoints Principais Expostos:**
-  - `POST /predict`: Inferência rápida em fotos únicas JPG/PNG.
-  - `POST /process-ortho`: Processamento massivo de ortofotos em janelas (tiles) de 1024x1024 com sobreposição de 250px, agregação via Shapely e exportação de ortomosaico anotado.
-  - `GET /outputs/{filename}`: Download dos relatórios e imagens anotadas.
+  - `POST /process-image/`: Análise de uma foto.
+  - `POST /process-ortho/`: Análise de ortomosaicos em partes de 1024x1024, com sobreposição de 250 pixels.
+  - `POST /generate-pdf`: Conversão do laudo em PDF.
+  - `GET /outputs/{filename}`: Imagens marcadas geradas pela análise.
 
 #### 7.2. Por que este serviço PRECISA ser um Contêiner no Cloud Run e não no Cloud Functions?
 1. **Tamanho do Pacote:** O Firebase Cloud Functions possui um limite estrito de **500 MB** descompactado. A imagem da IA com PyTorch, YOLO, OpenCV e GDAL pesa aproximadamente **3 a 4 GB**.
@@ -372,8 +342,6 @@ Este método lê a pasta `ai-service/`, envia o código para o **Google Cloud Bu
    Ao concluir o deploy (por qualquer um dos dois métodos), o Cloud Run fornecerá a URL HTTPS pública do serviço (ex: `https://ai-service-xxxx-uc.a.run.app`).
    Copie essa URL e atualize a variável `PYTHON_SERVICE_URL` no arquivo `backend/.env`.
 
-
-
 ### Passo 8: Deploy do Backend e Frontend (Cloud Functions + Hosting)
 
 **PRÉ-REQUISITO OBRIGATÓRIO:** Antes de disparar o deploy, o terminal **PRECISA** estar autenticado na conta Google que tem acesso de Administrador/Proprietário ao projeto no Firebase:
@@ -402,23 +370,14 @@ Este método lê a pasta `ai-service/`, envia o código para o **Google Cloud Bu
 
 ## 5. Ciclo de Vida: Como Fazer Atualizações no Dia a Dia
 
-### 5.1. Sequencia Recomendada de Deploy Completo
+### 5.1. Sequência Recomendada de Deploy Completo
 
-Ao realizar atualizacoes que envolvem tanto a IA/Relatorios quanto o Backend/Frontend:
+Quando a mudança envolve a IA e o site:
 
-1. **Passo 1 (Primeiro): Deploy da IA e Relatorios (`./deploy_ai.sh`)**
-   Sobe a nova imagem Docker para o Cloud Run com o motor Chromium e a rota `/generate-pdf` prontos para atender requisicoes.
-   ```bash
-   ./deploy_ai.sh
-   ```
+1. `./deploy_ai.sh`: publica a IA e a conversão do laudo em PDF.
+2. `./deploy_fix.sh`: envia os segredos e publica o site, o backend e as regras do Firebase.
 
-2. **Passo 2 (Segundo): Deploy do Backend e Frontend (`./deploy_fix.sh`)**
-   Compila a interface React, envia os segredos do Firebase e sobe a Cloud Function `api`, que passara a se comunicar com a nova revisao da IA.
-   ```bash
-   ./deploy_fix.sh
-   ```
-
-### 5.2. Atualizacoes Pontuais
+### 5.2. Atualizações Pontuais
 
 Para desenvolvedores que alterarem apenas partes isoladas do projeto:
 
@@ -466,7 +425,7 @@ Para desenvolvedores que alterarem apenas partes isoladas do projeto:
 | Sintoma / Erro | Causa Provável | Ação de Correção |
 | :--- | :--- | :--- |
 | `FirebaseError: Missing or insufficient permissions` | Código do navegador acessando o Firestore diretamente, o que as regras bloqueiam de propósito. | Fazer o acesso pela API. **Não** liberar `allow read, write` para todos os usuários autenticados. |
-| Usuário faz login mas não tem acesso ou é deslogado | Falta documento do usuário na coleção `users` com `role: 'admin'`. | Criar o documento na coleção `users` com o UID do usuário no Firestore. |
+| Usuário faz login mas não tem acesso ou é deslogado | Falta o perfil na coleção `users`, ou o papel é `user`. | Um administrador muda o papel em **Usuários**. Para o primeiro administrador, crie o documento como no Passo 4. |
 | Erro 404 ao enviar fotos ou criar projeto | Cloud Storage não foi ativado no Firebase Console. | Acessar a aba Storage no Firebase Console e clicar em "Começar" (requer plano Blaze). |
 | Processamento de ortofoto trava ou falha sem erro claro | Container do Cloud Run caiu por falta de memória (OOM). | Aumentar memória da IA para **8 GiB** e garantir que concorrência esteja em **1**. |
 | Erro ao gerar relatórios PDF no Backend | Puppeteer excedeu limite de memória na Cloud Function. | Garantir que a Cloud Function `api` esteja configurada com `memory: '2GiB'` no `server.ts`. |

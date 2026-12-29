@@ -35,7 +35,7 @@
   },
   "home": {
     "feature_ia_title": "AI Inspection",
-    "feature_ia_desc": "Automated detection of pathologies with YOLOv8 models optimized for engineering.",
+    "feature_ia_desc": "Automated detection of pathologies with YOLO models optimized for engineering.",
     "feature_ortho_title": "Orthomosaics",
     "feature_ortho_desc": "Georeferenced mapping of damage on high-resolution orthophotos.",
     "feature_twins_title": "Digital Twins",

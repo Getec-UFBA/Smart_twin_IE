@@ -1,151 +1,102 @@
-# Guia de Testes Automatizados e Integração Contínua (CI/CD)
+# Testes e integração contínua
 
-> **Testes no emulador:** `npm run test:emulators`, na raiz, testa `firestore.rules` e `storage.rules` (`tests/firebase-rules.test.mjs`) e as edições simultâneas de um projeto (`backend/src/repositories/__tests__/concurrency.emulator.ts`). Não usa credenciais nem dados reais. Requer `npm install` na raiz e no backend, Java 21 e `firebase-tools`. No CI, roda no job `firebase-emulator-ci`.
+## Índice
 
-Este documento descreve a estratégia de testes unitários, validação de deploy, integridade Docker e o pipeline de CI via GitHub Actions implementado para a plataforma **Smart Twin IE**.
-
----
-
-## 1. Visão Geral da Arquitetura de Testes
-
-A suíte de testes do projeto foi projetada para cobrir as funções críticas do sistema em todas as suas camadas:
-
-```text
-Smart_twin_IE/
-├── backend/
-│   └── src/
-│       ├── middlewares/__tests__/auth.spec.ts          # Autenticação Firebase & Roles
-│       ├── services/__tests__/AuthService.spec.ts      # Validação de tokens de sessão
-│       ├── services/__tests__/ProjectService.spec.ts   # Criação, OAEs (BIM), inspeções
-│       ├── services/__tests__/ImageProcessingService.spec.ts # Comunicação com IA
-│       └── __tests__/deploy-config.spec.ts             # Validação de regras e arquivos de deploy
-│
-├── frontend/
-│   └── src/
-│       ├── services/__tests__/api.spec.ts              # Interceptor Axios e injeção Bearer
-│       ├── components/ProtectedRoute/__tests__/        # Controle de acesso e rotas privadas
-│       └── components/PasswordInput/__tests__/         # Alternância de visibilidade de senha
-│
-├── ai-service/
-│   └── tests/
-│       ├── test_ortho_processor.py                     # NMS (IoU) e anotação visual em imagens
-│       └── test_api_endpoints.py                       # Rotas FastAPI e alternância de modelo
-│
-├── scripts/
-│   └── test-deploy.sh                                  # Validação de scripts e builds de produção
-│
-├── run_tests.sh                                        # Script facilitador para execução local
-└── .github/workflows/ci.yml                            # Pipeline automatizado no GitHub Actions
-```
+1. [Rodar tudo](#1-rodar-tudo)
+2. [Rodar por parte](#2-rodar-por-parte)
+3. [O que é testado](#3-o-que-é-testado)
+4. [GitHub Actions](#4-github-actions)
 
 ---
 
-## 2. Como Executar os Testes Localmente
+## 1. Rodar tudo
 
-### Script Unificado (`run_tests.sh`)
-Para facilitar o desenvolvimento, utilize o script executável na raiz do projeto:
+Na raiz do projeto:
+
+| Comando | O que faz |
+| :--- | :--- |
+| `./run_tests.sh` | Testes do backend, do site e da IA, e validação de deploy |
+| `./run_tests.sh --lint` | Padrão do código: ESLint (backend e site) e Ruff (IA) |
+| `./run_tests.sh --backend` | Só o backend |
+| `./run_tests.sh --frontend` | Só o site |
+| `./run_tests.sh --ai` | Só a IA |
+| `./run_tests.sh --deploy` | Scripts, configuração do Firebase e compilação |
+| `./run_tests.sh --docker` | Compilação da imagem da IA |
+| `npm run test:emulators` | Regras do Firebase e edições simultâneas, no emulador |
+
+O teste no emulador não usa credenciais nem dados reais. Precisa de Java 21, `firebase-tools` e `npm install` na raiz e no backend.
+
+---
+
+## 2. Rodar por parte
 
 ```bash
-# Executa todos os testes (Backend, Frontend, AI e Deploy)
-./run_tests.sh
-
-# Executar apenas testes do Backend
-./run_tests.sh --backend
-
-# Executar apenas testes do Frontend
-./run_tests.sh --frontend
-
-# Executar apenas testes do AI Service
-./run_tests.sh --ai
-
-# Executar validação de scripts de deploy e builds
-./run_tests.sh --deploy
-
-# Testar compilação da imagem Docker do AI Service
-./run_tests.sh --docker
-
-# Visualizar todas as opções disponíveis
-./run_tests.sh --help
-```
-
----
-
-### Execução Manual por Módulo
-
-#### Backend
-O backend utiliza **Vitest** com TypeScript:
-```bash
+# Backend
 cd backend
-npm run test:unit       # Roda os testes unitários
-npm test                # Roda typecheck (tsc --noEmit) + testes unitários
-```
+npm run lint
+npm test              # tipos e testes
+npm run test:unit     # só os testes
 
-#### Frontend
-O frontend utiliza **Vitest** com `@testing-library/react` e `jsdom`:
-```bash
+# Site
 cd frontend
-npm test                # Roda os testes unitários dos componentes e serviços
-npm run lint            # Executa o ESLint
-npm run build           # Valida o build de produção do Vite
-```
+npm run lint
+npm test
+npm run build
 
-#### AI Service
-O serviço de inteligência artificial utiliza **Pytest**:
-```bash
+# IA
 cd ai-service
-pip install -r requirements-dev.txt
+pip install -r requirements.txt -r requirements-dev.txt
+ruff check . && ruff format --check .
 pytest -v
 ```
 
 ---
 
-## 3. Cobertura das Funções Críticas
+## 3. O que é testado
 
-### Backend (`backend/`)
-* **Autenticação e Permissões (`middlewares/auth.ts` / `AuthService.ts`)**:
-  * Bloqueio de requisições sem token (401).
-  * Rejeição de tokens expirados ou adulterados (403).
-  * Extração e mapeamento de perfis de usuário (`admin` / `user`) via custom claims e fallback no Firestore.
-* **Projetos e OAEs (`ProjectService.ts`)**:
-  * Criação de projetos e parsing de configurações de módulos.
-  * Validação obrigatória da URL do modelo BIM para Obras de Arte Especiais (OAE).
-  * Atualização de projetos e criação de inspeções técnicas vinculadas.
-* **Orquestração de IA (`ImageProcessingService.ts`)**:
-  * Tratamento de falhas de rede e timeouts na comunicação com o microserviço FastAPI.
-* **Integridade de Infraestrutura (`deploy-config.spec.ts`)**:
-  * Verificação da presença e versão 2 das regras de segurança (`firestore.rules` e `storage.rules`).
-  * Validação do `firebase.json` garantindo que os caminhos de build e functions apontam para diretórios corretos.
-  * Verificação das diretivas essenciais do `Dockerfile` do `ai-service`.
+### Backend (Vitest)
 
-### Frontend (`frontend/`)
-* **Cliente HTTP (`api.ts`)**:
-  * Interceptor automático que injeta o token Bearer salvo na sessão em todas as chamadas à API.
-* **Segurança de Navegação (`ProtectedRoute.tsx`)**:
-  * Exibição de estado de carregamento durante a verificação de sessão.
-  * Redirecionamento automático de usuários não logados para `/login`.
-  * Liberação de renderização para usuários autorizados.
-* **Componentes de Formulário (`PasswordInput.tsx`)**:
-  * Alternância dinâmica do tipo de campo (`password` vs `text`) e do ícone de visualização.
+| Arquivo em `backend/src/` | O que cobre |
+| :--- | :--- |
+| `middlewares/__tests__/auth.spec.ts` | Token, papéis e de onde vem o papel de cada pessoa |
+| `routes/__tests__/access-control.spec.ts` | Quem pode chamar cada rota |
+| `controllers/__tests__/duplicates.spec.ts` | Fotos repetidas |
+| `services/__tests__/` | Sessão, projetos, comunicação com a IA e laudo |
+| `__tests__/deploy-config.spec.ts` | Regras e configuração de publicação |
+| `repositories/__tests__/concurrency.emulator.ts` | Duas pessoas editando o mesmo projeto (emulador) |
 
-### AI Service (`ai-service/`)
-* **Processador de Ortomosaicos (`ortho_processor.py`)**:
-  * Algoritmo de Supressão Não-Máxima (`_apply_nms`): consolidação de detecções redundantes em áreas de overlap com base no cálculo de IoU (Intersection over Union).
-  * Renderização de marcações e bounding boxes sobre matrizes de pixels (`_draw_on_image`).
-* **API FastAPI (`main.py`)**:
-  * Alternância dinâmica de pesos neurais (`/switch-model/best`, `/switch-model/last`).
-  * Validação de campos obrigatórios nas rotas de processamento assíncrono.
+### Site (Vitest e Testing Library)
+
+| Pasta em `frontend/src/` | O que cobre |
+| :--- | :--- |
+| `services/` | Token enviado nas chamadas à API |
+| `components/` | `MainNav`, `PasswordInput` e `ProtectedRoute` |
+| `pages/` | `Home`, `Projetos`, `ProjectView`, `AdminDashboard` e `RegisterUser` |
+
+### IA (Pytest)
+
+| Arquivo em `ai-service/tests/` | O que cobre |
+| :--- | :--- |
+| `test_ortho_processor.py` | Remoção de marcações repetidas e desenho nas imagens |
+| `test_api_endpoints.py` | Rotas e troca de modelo |
+| `test_service_auth.py` | Chave entre o backend e a IA |
+
+Os testes da IA não carregam o modelo. Eles não medem a qualidade da detecção.
+
+### Regras do Firebase
+
+`tests/firebase-rules.test.mjs` confere, no emulador, o que o navegador pode ler e gravar no Firestore e no Storage.
 
 ---
 
-## 4. Pipeline de CI / GitHub Actions (`.github/workflows/ci.yml`)
+## 4. GitHub Actions
 
-O repositório possui uma esteira automatizada configurada para executar a cada `push` e `pull_request` nas branches principais e branches de feature:
+Arquivo: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). Roda em cada envio para `master`, `main`, `develop`, `feat/**` e `fix/**`, e em pull requests para as três primeiras.
 
-| Job | Ambiente | Responsabilidade |
-| :--- | :--- | :--- |
-| **`backend-ci`** | Node.js 22 | Typecheck (`tsc`), execução dos testes do backend com Vitest e build de produção. |
-| **`frontend-ci`** | Node.js 22 | ESLint, execução dos testes com Testing Library e build de produção com Vite. |
-| **`ai-service-ci`** | Python 3.11 | Instalação de dependências GDAL/OpenCV e execução dos testes com Pytest. |
-| **`deploy-and-docker-ci`** | Ubuntu + Docker | Executa validação de deploy (`./scripts/test-deploy.sh`) e compilação da imagem Docker do AI Service. |
-
-Qualquer falha em testes unitários, erros de tipagem estática, falhas de lint ou quebra no build do Docker bloqueia automaticamente a esteira do Pull Request.
+| Etapa | O que faz |
+| :--- | :--- |
+| `backend-ci` | ESLint, tipos, testes e compilação |
+| `frontend-ci` | ESLint, testes e compilação |
+| `ai-service-ci` | Ruff e testes |
+| `firebase-emulator-ci` | Regras do Firebase e edições simultâneas |
+| `deploy-and-docker-ci` | Validação de deploy e imagem da IA, depois das outras quatro |

@@ -35,7 +35,7 @@
   },
   "home": {
     "feature_ia_title": "Inspeção por IA",
-    "feature_ia_desc": "Detecção automatizada de patologias com modelos YOLOv8 otimizados para engenharia.",
+    "feature_ia_desc": "Detecção automatizada de patologias com modelos YOLO otimizados para engenharia.",
     "feature_ortho_title": "Ortomosaicos",
     "feature_ortho_desc": "Mapeamento georreferenciado de danos em ortofotos de alta resolução.",
     "feature_twins_title": "Gêmeos Digitais",

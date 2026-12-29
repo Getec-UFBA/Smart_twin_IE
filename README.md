@@ -1,20 +1,19 @@
 # Smart Twin IE Platform (Smart Inspects)
 
-Plataforma web para visualização, análise e gerenciamento de inspeções técnicas, acervo documental e gêmeos digitais de engenharia civil e infraestrutura. O sistema integra um **frontend React (Vite)**, um **backend Node.js (Express/Firebase)** e um **serviço de Inteligência Artificial (FastAPI/YOLO)** em Python para detecção de anomalias e análise geoespacial de ortofotos.
+Plataforma web do GETEC/UFBA para inspeção de edificações com drone. O site recebe fotos e ortomosaicos, encontra anomalias em coberturas com inteligência artificial, acompanha os reparos e gera o laudo em PDF.
 
-A plataforma divide-se em dois eixos operacionais principais:
-* **Projetos:** Gestão de gêmeos digitais 3D (BIM/IFC), mapas interativos de voos de drone, inferência com inteligência artificial para detecção de patologias, revisão técnica e planos de ação.
-* **Biblioteca:** Repositório técnico e documental organizado por edificação em 4 pilares (Inspeções separadas por data, Projetos CAD, Modelos BIM e Levantamentos Fotogramétricos), com suporte a inspeções históricas e sincronização segura com os projetos.
+A plataforma tem duas áreas:
+
+* **Projetos com IA:** inspeções analisadas pelo modelo de detecção, com anomalias, manutenção e laudo.
+* **Biblioteca:** arquivos de cada edificação, sem passar pela IA: inspeções por data, CAD, BIM, levantamentos fotogramétricos e documentos extras.
 
 ---
 
 ## Arquitetura do Sistema
 
-O projeto é dividido em três serviços principais dispostos no repositório:
-
-1. **`frontend/` (React + Vite)**: Interface do usuário para navegação em mapas interativos, exibição de gêmeos digitais, acervo documental na Biblioteca, relatórios e gestão de usuários. (Porta `5173`)
-2. **`backend/` (Node.js + Express + TypeScript)**: API central, autenticação com cadastro aberto, gerenciamento de relatórios (Puppeteer PDF), integração com o Firebase Firestore e Storage. (Porta `3001`)
-3. **`ai-service/` (Python + FastAPI + YOLO)**: Microserviço de visão computacional e análise geoespacial para identificação de componentes, defeitos e processamento de ortofotos GeoTIFF. (Porta `8001`)
+1. **`frontend/` (React + Vite):** o site. (Porta `5173`)
+2. **`backend/` (Node.js + Express + TypeScript):** API, permissões, laudos e acesso ao Firebase. (Porta `3001`)
+3. **`ai-service/` (Python + FastAPI + YOLO11x):** detecção de anomalias e conversão do laudo em PDF. (Porta `8001`)
 
 ---
 
@@ -45,9 +44,9 @@ Crie o arquivo em `backend/.env` com as seguintes chaves:
 - `FIREBASE_CLIENT_EMAIL`
 - `FIREBASE_PRIVATE_KEY`
 - `FIREBASE_STORAGE_BUCKET`
-- `JWT_SECRET`
+- `JWT_SECRET` (não é mais usada pelo código, mas o deploy ainda exige)
 - `PYTHON_SERVICE_URL`
-- `AI_SERVICE_TOKEN` (chave entre backend e IA; obrigatoria no deploy, opcional localmente. Gere com `openssl rand -hex 32`)
+- `AI_SERVICE_TOKEN` (chave entre backend e IA; obrigatória no deploy, opcional localmente. Gere com `openssl rand -hex 32`)
 - `PORT`
 
 ### 2. Frontend (`frontend/.env`)
@@ -75,17 +74,20 @@ Smart_twin_IE/
 │   ├── src/              # Componentes, páginas, serviços e contexto
 │   └── vite.config.ts    # Configurações do Vite e servidor local
 ├── backend/              # API REST em Node.js + Express + TypeScript (Porta 3001)
-│   ├── .env              # [OBRIGATÓRIO] Chaves secretas, Firebase Admin e JWT
+│   ├── .env              # [OBRIGATÓRIO] Credenciais do Firebase Admin e chave da IA
 │   ├── src/              # Rotas, controladores, serviços Firebase e PDF
-│   └── public/           # Arquivos estáticos e modelos de relatório
+│   └── public/           # Arquivos estáticos
 ├── ai-service/           # Microserviço de Inteligência Artificial em Python (Porta 8001)
 │   ├── main.py           # API FastAPI e rotas de inferência
 │   ├── ortho_processor.py# Processamento geoespacial de ortofotos (GDAL/Rasterio)
 │   ├── models/           # Modelos de detecção YOLO (.pt)
 │   └── requirements.txt  # Dependências Python
+├── docs/                 # Documentação técnica
+├── run_tests.sh          # Testes e verificação do padrão do código
 ├── start.sh              # Script de inicialização unificada para Linux/macOS/DevContainer
 ├── start.bat             # Script de inicialização unificada para Windows
-└── deploy_fix.sh         # Script automatizado de deploy no Firebase (Functions + Hosting)
+├── deploy_ai.sh          # Publicação da IA no Cloud Run
+└── deploy_fix.sh         # Publicação no Firebase (site, backend e regras)
 ```
 
 ---
@@ -158,6 +160,7 @@ chmod +x run_tests.sh
 ```
 
 Opções disponíveis no script:
+* `./run_tests.sh --lint` — Verifica o padrão do código (ESLint e Ruff).
 * `./run_tests.sh --backend` — Executa apenas os testes unitários da API Node.js (Vitest).
 * `./run_tests.sh --frontend` — Executa apenas os testes unitários da aplicação React (Vitest + Testing Library).
 * `./run_tests.sh --ai` — Executa os testes do serviço de visão computacional (Pytest).
@@ -169,38 +172,33 @@ Para detalhes completos da cobertura e arquitetura da esteira de CI, consulte o 
 
 ---
 
-## Sequencia de Deploy para Producao
+## Sequência de Deploy para Produção
 
-Ao atualizar a plataforma ou subir novas melhorias:
+1. **IA e laudos (Cloud Run):**
+   ```bash
+   ./deploy_ai.sh
+   ```
+2. **Site, backend e regras (Firebase):**
+   ```bash
+   ./deploy_fix.sh
+   ```
 
-### 1. Primeiro: Deploy do Servico de IA e Relatorios (Cloud Run)
-Publica o microservico de Inteligencia Artificial e o motor Chromium de geracao de relatorios PDF:
-
-```bash
-chmod +x deploy_ai.sh
-./deploy_ai.sh
-```
-
-### 2. Segundo: Deploy da Aplicacao e Backend (Firebase)
-Compila o frontend React, envia os segredos atualizados e publica a API (Cloud Functions) que chama o servico de IA:
-
-```bash
-chmod +x deploy_fix.sh
-./deploy_fix.sh
-```
+Os pré-requisitos e a primeira publicação estão em [`docs/hospedagem.md`](docs/hospedagem.md).
 
 ---
 
-## Manuais e Documentacoes Tecnicas (`docs/`)
+## Documentação
 
-A pasta [`docs/`](docs/) reune guias detalhados para administradores, desenvolvedores e pesquisadores:
-
-1. **[`docs/modulos.md`](docs/modulos.md):** Mapa arquitetural detalhado de cada modulo do sistema (`.devcontainer`, `ai-service`, `backend`, `frontend`, scripts e matriz de consulta rapida).
-2. **[`docs/hospedagem.md`](docs/hospedagem.md):** Manual de infraestrutura, provisionamento do zero, deploy no Firebase/Cloud Run, escalonamento dinamico de hardware e resolucao de problemas.
-3. **[`docs/api.md`](docs/api.md):** Contrato completo de todos os endpoints REST (Backend e IA), parametros de requisicao, cabecalhos de autenticacao e respostas JSON.
-4. **[`docs/fluxo_inspecao.md`](docs/fluxo_inspecao.md):** Ciclo de vida ponta a ponta da inspecao (upload do drone, fatiamento matricial com IA, georreferenciamento GDAL, revisao humana e relatorio PDF).
-5. **[`docs/banco_de_dados.md`](docs/banco_de_dados.md):** Dicionario de dados e modelagem NoSQL do Cloud Firestore (`projects`, `users`, `authorized_emails`), regras de seguranca e estrategia de backup.
-6. **[`docs/testes_e_ci.md`](docs/testes_e_ci.md):** Guia de testes unitários, validações pré-deploy, integridade Docker e fluxo de CI no GitHub Actions.
+| Documento | Conteúdo |
+| :--- | :--- |
+| [`docs/modulos.md`](docs/modulos.md) | O que cada parte do código faz e onde mexer |
+| [`docs/fluxo_inspecao.md`](docs/fluxo_inspecao.md) | Da criação da inspeção ao laudo |
+| [`docs/api.md`](docs/api.md) | Rotas do backend e da IA |
+| [`docs/banco_de_dados.md`](docs/banco_de_dados.md) | Coleções, campos e regras de acesso |
+| [`docs/hospedagem.md`](docs/hospedagem.md) | Nuvem, variáveis de ambiente, publicação e problemas comuns |
+| [`docs/testes_e_ci.md`](docs/testes_e_ci.md) | Testes e verificação automática |
+| [`docs/convencoes.md`](docs/convencoes.md) | Padrão de código, comentários, commits e documentação |
+| [`SECURITY.md`](SECURITY.md) | Como relatar uma falha de segurança |
 
 ---
 
@@ -233,4 +231,4 @@ A pasta [`docs/`](docs/) reune guias detalhados para administradores, desenvolve
 | :--- | :--- | :--- | :--- |
 | **Frontend Web** | `frontend/` | React 19 + Vite | `5173` |
 | **Backend API** | `backend/` | Node.js + Express + Firebase Admin | `3001` |
-| **AI Service** | `ai-service/` | Python + FastAPI + YOLOv8 + GDAL | `8001` |
+| **AI Service** | `ai-service/` | Python + FastAPI + YOLO11x + GDAL | `8001` |
