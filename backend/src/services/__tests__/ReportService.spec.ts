@@ -5,8 +5,9 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('../../config/firebase', () => ({ db: {}, storage: {}, auth: {}, admin: {} }));
 
 import ReportService from '../ReportService';
+import type { IProject } from '../../models/IProject';
 
-const html = (project: any): string => (new ReportService() as any).generateHtmlReport(project);
+const html = (project: object): string => new ReportService()['generateHtmlReport'](project as IProject);
 
 describe('ReportService (HTML do laudo)', () => {
   it('mostra "Não informado" em vez de inventar dados', () => {

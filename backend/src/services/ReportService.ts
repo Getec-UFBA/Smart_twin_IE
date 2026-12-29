@@ -9,6 +9,7 @@ import os from 'os';
 import { pathToFileURL } from 'url';
 import { aiServiceHeaders } from '../config/serviceAuth';
 import { IProject, IInspection } from '../models/IProject';
+import { errorMessage } from '../utils/errors';
 
 interface ClassInfo {
   code: string;
@@ -106,8 +107,8 @@ class ReportService {
           console.log(`[ReportService] PDF gerado com sucesso via AI Service (${response.data.byteLength} bytes).`);
           return Buffer.from(response.data);
         }
-      } catch (aiError: any) {
-        console.warn(`[ReportService] Falha ao gerar via AI Service (${aiError?.message}). Acionando Puppeteer local como fallback.`);
+      } catch (aiError) {
+        console.warn(`[ReportService] Falha ao gerar via AI Service (${errorMessage(aiError)}). Acionando Puppeteer local como fallback.`);
       }
     }
     

@@ -15,7 +15,7 @@ Vale para todo o repositório. O que dá para verificar automaticamente é cobra
 | `backend/` | ESLint | `backend/eslint.config.mjs` | `npm run lint -- --fix` |
 | `ai-service/` | Ruff | `ai-service/ruff.toml` | `ruff check --fix . && ruff format .` |
 
-Nenhum aviso é aceito: no CI, aviso reprova igual a erro.
+Nenhum aviso é aceito: no CI, aviso reprova igual a erro. Todas as regras recomendadas estão ligadas. Se uma delas reclamar, corrija o código em vez de desligá-la ou usar `eslint-disable`, `@ts-ignore` ou `# noqa`.
 
 ## Comentários
 
@@ -39,11 +39,12 @@ for (const file of files) { ... }
 - `/** ... */` (JSDoc) descreve classes, componentes de tela e funções que não são óbvias pelo nome.
 - `//` explica um trecho dentro da função.
 - Os tipos já estão no TypeScript: não use `@param` só para repeti-los.
+- Não use `any`. Para dados de tipo desconhecido, use `unknown` e confira antes de usar. Em `catch`, use as funções de `backend/src/utils/errors.ts` ou `frontend/src/services/errors.ts`.
 
 ### Python
 
 - Docstrings no padrão PEP 257: resumo em uma linha e, se preciso, uma linha em branco e os detalhes.
-- Todo módulo, classe e função pública tem docstring. Nos testes, é opcional.
+- Todo módulo, classe e função pública tem docstring, inclusive nos testes.
 - Linhas de até 120 caracteres.
 
 ## Copyright

@@ -217,7 +217,7 @@ class PdfReportRequest(BaseModel):
 
 @app.post("/generate-pdf")
 async def generate_pdf(payload: PdfReportRequest):
-    """Converte o HTML do laudo em PDF A4 com o Chromium."""
+    """Gera o PDF A4 a partir do HTML do laudo, com o Chromium."""
     if not PLAYWRIGHT_AVAILABLE:
         return JSONResponse(
             status_code=500, content={"error": "Playwright/Chromium não está instalado neste ambiente."}

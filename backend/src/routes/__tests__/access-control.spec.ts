@@ -5,9 +5,13 @@ import type { Server } from 'http';
 import type { AddressInfo } from 'net';
 
 // Firestore/Auth/Storage em memória: as rotas, middlewares e serviços são os reais.
+type Data = Record<string, unknown> & { inspections?: Array<Record<string, unknown>> };
+type FakeRef = { get: () => Promise<unknown>; update: (data: Data) => Promise<void> };
+type FakeTransaction = { get: (ref: FakeRef) => Promise<unknown>; update: (ref: FakeRef, data: Data) => Promise<void> };
+
 const fake = vi.hoisted(() => ({
-  docs: {} as Record<string, any>,
-  claims: {} as Record<string, any>,
+  docs: {} as Record<string, Data>,
+  claims: {} as Record<string, Data>,
   deletedFiles: [] as string[],
   verified: new Set<string>(),
   failReads: false,
@@ -21,14 +25,14 @@ vi.mock('../../config/firebase', () => {
       data: () => fake.docs[path],
       ref: doc(path),
     }),
-    set: async (data: any, opts?: any) => { fake.docs[path] = opts?.merge ? { ...fake.docs[path], ...data } : data; },
-    update: async (data: any) => { fake.docs[path] = { ...fake.docs[path], ...data }; },
+    set: async (data: Data, opts?: { merge?: boolean }) => { fake.docs[path] = opts?.merge ? { ...fake.docs[path], ...data } : data; },
+    update: async (data: Data) => { fake.docs[path] = { ...fake.docs[path], ...data }; },
     delete: async () => { delete fake.docs[path]; },
   });
   return {
     admin: { apps: [] },
     db: {
-      runTransaction: async (run: any) => run({ get: (ref: any) => ref.get(), update: (ref: any, data: any) => ref.update(data) }),
+      runTransaction: async (run: (transaction: FakeTransaction) => unknown) => run({ get: ref => ref.get(), update: (ref, data) => ref.update(data) }),
       collection: (name: string) => ({ doc: (id: string) => doc(`${name}/${id}`), get: async () => ({ size: 0, docs: [] }) }),
     },
     auth: {
@@ -38,7 +42,7 @@ vi.mock('../../config/firebase', () => {
         if (!(`users/${uid}` in fake.docs)) throw Object.assign(new Error('nao existe'), { code: 'auth/user-not-found' });
         return { uid, email: `${uid}@exemplo.com`, customClaims: {} };
       },
-      setCustomUserClaims: async (uid: string, claims: any) => { fake.claims[uid] = claims; },
+      setCustomUserClaims: async (uid: string, claims: Data) => { fake.claims[uid] = claims; },
     },
     storage: {
       bucket: () => ({
@@ -183,7 +187,7 @@ describe('Exclusão de arquivos da biblioteca', () => {
 });
 
 describe('Dados do laudo na inspeção', () => {
-  const saved = () => fake.docs['projects/p1'].inspections;
+  const saved = () => fake.docs['projects/p1'].inspections || [];
 
   it('salva na criação só os campos conhecidos e preenchidos', async () => {
     const res = await call('POST', '/projects/p1/inspections', 'membro', {
@@ -294,7 +298,7 @@ describe('Callbacks da IA', () => {
 
   it('aceita a assinatura da própria inspeção', async () => {
     expect((await status(createCallbackToken('p1', 'i1'))).status).toBe(200);
-    expect(fake.docs['projects/p1'].inspections[0].orthoStatus).toBe('ok');
+    expect(fake.docs['projects/p1'].inspections?.[0].orthoStatus).toBe('ok');
   });
 
   it('recusa sem assinatura, adulterada, de outra inspeção ou expirada', async () => {

@@ -16,7 +16,9 @@ export function asyncRouter(): Router {
 
   for (const method of ['get', 'post', 'put', 'patch', 'delete'] as const) {
     const register = router[method].bind(router) as (path: string, ...handlers: RequestHandler[]) => Router;
-    (router as any)[method] = (path: string, ...handlers: RequestHandler[]) => register(path, ...handlers.map(wrap));
+    Object.assign(router, {
+      [method]: (path: string, ...handlers: RequestHandler[]) => register(path, ...handlers.map(wrap)),
+    });
   }
   return router;
 }

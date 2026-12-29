@@ -1,6 +1,6 @@
 // © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
@@ -15,24 +15,13 @@ import './style.css';
 const Profile: React.FC = () => {
   const { t } = useTranslation();
   const { user, updateUser } = useAuth();
-  const [name, setName] = useState('');
-  const [company, setCompany] = useState('');
-  const [bio, setBio] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
+  const [name, setName] = useState(user?.name || '');
+  const [company, setCompany] = useState(user?.company || '');
+  const [bio, setBio] = useState(user?.bio || '');
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || '');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (user) {
-      setName(user.name || '');
-      setCompany(user.company || '');
-      setBio(user.bio || '');
-      if (user.avatarUrl) {
-        setAvatarUrl(user.avatarUrl);
-      }
-    }
-  }, [user]);
 
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0] && user) {

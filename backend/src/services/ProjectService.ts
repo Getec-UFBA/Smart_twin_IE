@@ -13,8 +13,9 @@ interface ICreateRequest {
   address: string;
   type: string;
   responsible: string;
-  modules?: any;
-  oaeData?: any;
+  // Chegam como texto JSON quando o envio é por formulário
+  modules?: IProject['modules'] | string;
+  oaeData?: Array<{ name: string }> | string;
   // O frontend envia os arquivos direto ao Storage; aqui chegam só os links
   coverImageUrl?: string;
   bimModelUrl?: string;
@@ -85,9 +86,9 @@ class ProjectService {
     onlyLibrary
   }: ICreateRequest): Promise<IProject> {
     const parsedModules = typeof modules === 'string' ? JSON.parse(modules) : (modules || { progress: true, security: true, maintenance: true });
-    const parsedOaes = oaeData ? (typeof oaeData === 'string' ? JSON.parse(oaeData) : oaeData) : [];
+    const parsedOaes: Array<{ name: string }> = oaeData ? (typeof oaeData === 'string' ? JSON.parse(oaeData) : oaeData) : [];
 
-    const oaeWithFiles: IOAE[] = parsedOaes.map((oae: any, index: number) => {
+    const oaeWithFiles: IOAE[] = parsedOaes.map((oae, index) => {
       const oaeUrl = oaeBimModelUrls ? oaeBimModelUrls[index] : '';
       if (!oaeUrl) {
         throw new Error(`URL do modelo BIM não encontrada para a OAE: ${oae.name}`);

@@ -321,7 +321,7 @@ const Projetos: React.FC = () => {
                     type="file" 
                     required 
                     accept="image/png, image/jpeg, image/jpg"
-                    onChange={e => setCoverImage((e.target as any).files ? (e.target as any).files[0] : null)} 
+                    onChange={e => setCoverImage((e.target as HTMLInputElement).files?.[0] ?? null)} 
                     disabled={isUploading} 
                   />
                   <Form.Text className="text-muted d-block mt-1">
@@ -335,7 +335,7 @@ const Projetos: React.FC = () => {
                   <Form.Control 
                     type="file" 
                     accept=".rvt,.ifc"
-                    onChange={e => setBimModel((e.target as any).files ? (e.target as any).files[0] : null)} 
+                    onChange={e => setBimModel((e.target as HTMLInputElement).files?.[0] ?? null)} 
                     disabled={isUploading} 
                   />
                   <Form.Text className="text-muted d-block mt-1">

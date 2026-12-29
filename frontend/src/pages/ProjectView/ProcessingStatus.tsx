@@ -1,6 +1,6 @@
 // © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProgressBar } from 'react-bootstrap';
 
@@ -21,14 +21,15 @@ const ORTHO_UPLOAD_LIMIT = 40;
 /** Espera do processamento: a foto em análise ou as etapas do ortomosaico, com a barra de progresso. */
 const ProcessingStatus: React.FC<ProcessingStatusProps> = ({ type, file, index, total, progress, status, onCancel }) => {
   const { t } = useTranslation();
-  const [preview, setPreview] = useState('');
+  const photoRef = useRef<HTMLImageElement>(null);
   const percent = Math.round(progress);
   const done = percent >= 100;
 
   useEffect(() => {
-    if (type !== 'images' || !file) return;
+    const photo = photoRef.current;
+    if (!photo || !file) return;
     const url = URL.createObjectURL(file);
-    setPreview(url);
+    photo.src = url;
     return () => URL.revokeObjectURL(url);
   }, [type, file]);
 
@@ -38,7 +39,7 @@ const ProcessingStatus: React.FC<ProcessingStatusProps> = ({ type, file, index, 
     <div className="processing">
       {type === 'images' ? (
         <div className={`processing-photo ${done ? 'is-done' : ''}`}>
-          {preview && <img src={preview} alt="" />}
+          {file && <img ref={photoRef} alt="" />}
           <span className="photo-count">{t('project_view.photo_position', { number: index + 1, total })}</span>
         </div>
       ) : (

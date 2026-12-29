@@ -3,6 +3,7 @@
 import { auth as firebaseAuth, db } from '../config/firebase';
 import { IUser } from '../models/IUser';
 import UserRepository from '../repositories/UserRepository';
+import { errorCode } from '../utils/errors';
 
 /** Contas e papéis, mantidos iguais no Firestore e no Firebase Auth. */
 class UserService {
@@ -77,7 +78,7 @@ class UserService {
             email: authUser.email || '',
             name: authUser.displayName || authUser.email?.split('@')[0] || 'Usuário',
             avatarUrl: authUser.photoURL || undefined,
-            role: (authUser.customClaims?.role as any) || 'user',
+            role: authUser.customClaims?.role || 'user',
             createdAt: authUser.metadata.creationTime ? new Date(authUser.metadata.creationTime) : new Date(),
           };
           userMap.set(authUser.uid, newUser);
@@ -111,7 +112,7 @@ class UserService {
           email: authUser.email || '',
           name: authUser.displayName || authUser.email?.split('@')[0] || 'Usuário',
           avatarUrl: authUser.photoURL || undefined,
-          role: (authUser.customClaims?.role as any) || 'user',
+          role: authUser.customClaims?.role || 'user',
           createdAt: authUser.metadata.creationTime ? new Date(authUser.metadata.creationTime) : new Date(),
         };
       }
@@ -127,8 +128,8 @@ class UserService {
     let authUser;
     try {
       authUser = await firebaseAuth.getUser(id);
-    } catch (error: any) {
-      if (error?.code === 'auth/user-not-found') return false;
+    } catch (error) {
+      if (errorCode(error) === 'auth/user-not-found') return false;
       throw error;
     }
 
@@ -176,7 +177,7 @@ class UserService {
     }, { merge: true });
   }
 
-  public async listAuthorizedEmails(): Promise<any[]> {
+  public async listAuthorizedEmails(): Promise<Array<{ email: string }>> {
     const snapshot = await db.collection('authorized_emails').get();
     return snapshot.docs.map(doc => ({ email: doc.id, ...doc.data() }));
   }

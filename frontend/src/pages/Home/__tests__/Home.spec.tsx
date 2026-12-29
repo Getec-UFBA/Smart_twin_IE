@@ -4,16 +4,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-const mocks = vi.hoisted(() => ({ auth: { user: null as any, loading: false }, get: vi.fn(), t: (key: string) => key }));
+const mocks = vi.hoisted(() => ({ auth: { user: null as { id: string; name?: string } | null, loading: false }, get: vi.fn(), t: (key: string) => key }));
 vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => mocks.auth }));
 vi.mock('../../../services/api', () => ({ default: { get: mocks.get } }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: mocks.t }) }));
 
 import Home from '../index';
 import { summarize } from '../summary';
+import type { IProject } from '../../../models/IProject';
 
 const inspection = (id: string, inspectionDate: string, extra = {}) => ({ id, inspectionObjective: id, inspectionDate, images: [], ...extra });
-const detections = (...statuses: any[]) => [{ url: '', detections: statuses.map(status => ({ status })) }];
+const detections = (...statuses: Array<string | undefined>) => [{ url: '', detections: statuses.map(status => ({ status })) }];
 const projects = [
   { id: 'a', name: 'Escola A', inspections: [
     inspection('antiga', '2026-01-10', { images: detections('pending', 'resolved', undefined) }),
@@ -25,7 +26,7 @@ const projects = [
     inspection('recente', '2026-04-20', { images: detections('pending'), orthoResults: detections('pending', 'pending') }),
   ] },
   { id: 'c', name: 'Só guardada', onlyLibrary: true, inspections: [inspection('x', '2026-07-01', { images: detections('pending') })] },
-] as any[];
+] as unknown as IProject[];
 
 describe('Resumo da página inicial', () => {
   const summary = summarize(projects, '2026-05-01');
@@ -43,7 +44,7 @@ describe('Resumo da página inicial', () => {
   });
 
   it('aceita projetos sem inspeções', () => {
-    expect(summarize([{ id: 'z', name: 'Z' } as any], '2026-05-01').pendingTotal).toBe(0);
+    expect(summarize([{ id: 'z', name: 'Z' } as IProject], '2026-05-01').pendingTotal).toBe(0);
   });
 });
 

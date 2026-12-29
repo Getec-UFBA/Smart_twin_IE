@@ -19,10 +19,11 @@ describe('ProtectedRoute Component', () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       user: null,
       loading: true,
-      signIn: vi.fn(),
-      signOut: vi.fn(),
+      login: vi.fn(),
+      logout: vi.fn(),
+      updateUser: vi.fn(),
       token: null,
-    } as any);
+    });
 
     render(
       <MemoryRouter>
@@ -40,10 +41,11 @@ describe('ProtectedRoute Component', () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       user: null,
       loading: false,
-      signIn: vi.fn(),
-      signOut: vi.fn(),
+      login: vi.fn(),
+      logout: vi.fn(),
+      updateUser: vi.fn(),
       token: null,
-    } as any);
+    });
 
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
@@ -67,12 +69,13 @@ describe('ProtectedRoute Component', () => {
 
   it('deve renderizar os componentes filhos quando o usuário estiver autenticado', () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
-      user: { id: 'u1', name: 'Engenheiro', role: 'admin' },
+      user: { id: 'u1', name: 'Engenheiro', email: 'eng@exemplo.com', role: 'admin' },
       loading: false,
-      signIn: vi.fn(),
-      signOut: vi.fn(),
+      login: vi.fn(),
+      logout: vi.fn(),
+      updateUser: vi.fn(),
       token: 'token',
-    } as any);
+    });
 
     render(
       <MemoryRouter initialEntries={['/dashboard']}>

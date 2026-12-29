@@ -11,7 +11,7 @@ const routes = Router();
 
 routes.get('/debug-fb', (req, res) => {
   res.json({
-    projectId: admin.apps[0]?.options.credential ? (admin.apps[0]?.options as any).projectId : 'unknown',
+    projectId: admin.apps[0]?.options.credential ? admin.apps[0]?.options.projectId : 'unknown',
     appsCount: admin.apps.length
   });
 });

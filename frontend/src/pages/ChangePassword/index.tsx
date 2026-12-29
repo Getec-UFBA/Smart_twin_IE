@@ -7,6 +7,7 @@ import { auth } from '../../config/firebase';
 import AuthShell from '../../components/AuthShell';
 import PasswordInput from '../../components/PasswordInput';
 import { FaExclamationCircle, FaCheckCircle } from 'react-icons/fa';
+import { errorDetails } from '../../services/errors';
 
 /** Troca de senha de quem está logado. */
 const ChangePassword: React.FC = () => {
@@ -46,9 +47,9 @@ const ChangePassword: React.FC = () => {
       setOldPassword('');
       setNewPassword('');
       setConfirmPassword('');
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      if (err.code === 'auth/wrong-password') {
+      if (errorDetails(err).code === 'auth/wrong-password') {
         setError("A senha atual está incorreta.");
       } else {
         setError(t('change_password.error_change'));

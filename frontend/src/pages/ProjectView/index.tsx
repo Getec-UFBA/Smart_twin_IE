@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
+import { isCanceled } from '../../services/errors';
 import { useAuth } from '../../contexts/AuthContext';
 import { Row, Col, Button, Form, Modal, Alert, Badge } from 'react-bootstrap';
 import './style.css';
@@ -11,7 +12,8 @@ import path from 'path-browserify';
 import {
   FaCog, FaChevronLeft, FaChevronRight, FaExclamationTriangle, FaMinus, FaPlus, FaSyncAlt, FaTools, FaTrash, FaUpload
 } from 'react-icons/fa';
-import type { IProject, IInspection, IInspectionReportInfo } from '../../models/IProject';
+import type { AxiosProgressEvent } from 'axios';
+import type { IProject, IInspectionReportInfo } from '../../models/IProject';
 import AnomalyTag from '../../components/AnomalyTag';
 import ResolvedRing from '../../components/ResolvedRing';
 import BuildingPhoto from '../../components/BuildingPhoto';
@@ -35,6 +37,9 @@ const isInspectionFuture = (dateStr?: string) => {
     return inspDate > today;
   }
 };
+
+/** Parte já enviada, de 0 a 100. O navegador nem sempre informa o tamanho total. */
+const uploadPercent = ({ loaded, total }: AxiosProgressEvent) => (total ? Math.round((loaded * 100) / total) : 0);
 
 /** Índice da foto seguinte (`step` 1) ou anterior (`step` -1), dando a volta no fim da lista. */
 const stepIndex = (index: number | null, step: number, count: number) =>
@@ -61,7 +66,9 @@ const ProjectView: React.FC = () => {
   const abortControllerRef = useRef<AbortController | null>(null);
 
   // Inspeção e janelas abertas
-  const [activeInspection, setActiveInspection] = useState<IInspection | null>(null);
+  const [activeInspectionId, setActiveInspectionId] = useState<string | null>(null);
+  // Sai do projeto para acompanhar fotos novas, dados do laudo e anomalias resolvidas
+  const activeInspection = project?.inspections?.find(i => i.id === activeInspectionId) ?? null;
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
 
@@ -106,12 +113,13 @@ const ProjectView: React.FC = () => {
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
   const zoomContainerRef = useRef<HTMLDivElement | null>(null);
 
-  // Volta ao tamanho original ao fechar ou trocar de foto
-  useEffect(() => {
+  /** Abre, troca ou fecha a foto ampliada, sempre no tamanho original. */
+  const showPhoto = useCallback((next: React.SetStateAction<number | null>) => {
+    setExpandedImageIndex(next);
     setZoomScale(1);
     setZoomPosition({ x: 0, y: 0 });
     setIsPanning(false);
-  }, [expandedImageIndex]);
+  }, [setZoomScale, setZoomPosition, setIsPanning]);
 
   // O onWheel do React não permite impedir a rolagem da página durante o zoom
   useEffect(() => {
@@ -158,31 +166,28 @@ const ProjectView: React.FC = () => {
     setIsPanning(false);
   };
 
-  const fetchProject = useCallback(async () => {
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    api.get<IProject>(`/projects/${id}`)
+      .then(({ data }) => { if (active) setProject(data); })
+      .catch(err => console.error(err))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [id]);
+
+  /** Busca de novo os dados, depois de uma alteração. */
+  const fetchProject = async () => {
     try {
-      const response = await api.get(`/projects/${id}`);
-      const data = response.data;
+      const { data } = await api.get<IProject>(`/projects/${id}`);
       setProject(data);
     } catch (err) {
       console.error(err);
-    } finally {
-      setLoading(false);
     }
-  }, [id]);
-
-  useEffect(() => {
-    if (id) fetchProject();
-  }, [id, fetchProject]);
-
-  // A inspeção aberta acompanha o projeto: fotos novas, dados do laudo e anomalias resolvidas
-  useEffect(() => {
-    const updated = project?.inspections?.find(i => i.id === activeInspection?.id);
-    if (updated && updated !== activeInspection) setActiveInspection(updated);
-  }, [project, activeInspection]);
+  };
 
   // No celular a lista é uma faixa: leva até a inspeção aberta
   const inspectionNavRef = useRef<HTMLElement | null>(null);
-  const activeInspectionId = activeInspection?.id;
   useEffect(() => {
     const nav = inspectionNavRef.current;
     const item = nav?.querySelector<HTMLElement>('[aria-current]');
@@ -195,13 +200,13 @@ const ProjectView: React.FC = () => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (expandedImageIndex === null) return;
-      if (e.key === 'ArrowRight') setExpandedImageIndex(i => stepIndex(i, 1, imageCount));
-      if (e.key === 'ArrowLeft') setExpandedImageIndex(i => stepIndex(i, -1, imageCount));
-      if (e.key === 'Escape') setExpandedImageIndex(null);
+      if (e.key === 'ArrowRight' && imageCount > 1) showPhoto(i => stepIndex(i, 1, imageCount));
+      if (e.key === 'ArrowLeft' && imageCount > 1) showPhoto(i => stepIndex(i, -1, imageCount));
+      if (e.key === 'Escape') showPhoto(null);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [expandedImageIndex, imageCount]);
+  }, [expandedImageIndex, imageCount, showPhoto]);
 
   const openEditModal = () => {
     if (project) {
@@ -260,7 +265,6 @@ const ProjectView: React.FC = () => {
     try {
       const { data } = await api.put<IProject>(`/projects/${project.id}/inspections/${activeInspection.id}`, { reportInfo });
       setProject(data);
-      setActiveInspection(data.inspections?.find(i => i.id === activeInspection.id) || null);
       setShowReportInfoModal(false);
     } catch {
       alert(t('report_fields.error_save'));
@@ -273,7 +277,7 @@ const ProjectView: React.FC = () => {
     if (!project || !window.confirm(t('project_view.confirm_delete_insp'))) return;
     try {
       await api.delete(`/projects/${project.id}/inspections/${inspectionId}`);
-      if (activeInspection?.id === inspectionId) setActiveInspection(null);
+      if (activeInspection?.id === inspectionId) setActiveInspectionId(null);
       fetchProject();
     } catch {
       alert(t('project_view.error_delete_insp'));
@@ -343,15 +347,15 @@ const ProjectView: React.FC = () => {
           try {
             await api.post('/projects/process-images', formData, {
               signal: controller.signal,
-              onUploadProgress: (progressEvent: any) => {
-                const filePercent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+              onUploadProgress: (progressEvent: AxiosProgressEvent) => {
+                const filePercent = uploadPercent(progressEvent);
                 const totalPercent = Math.round(((successCount + failedFiles.length) * 100 + (filePercent * 0.9)) / totalFiles);
                 setProgress(totalPercent);
               }
             });
             successCount++;
-          } catch (err: any) {
-            if (err.name === 'CanceledError' || err.name === 'AbortError' || err.code === 'ERR_CANCELED') {
+          } catch (err) {
+            if (isCanceled(err)) {
               console.log('Upload de imagens cancelado.');
               break;
             }
@@ -403,8 +407,8 @@ const ProjectView: React.FC = () => {
 
         const config = {
           signal: controller.signal,
-          onUploadProgress: (progressEvent: any) => {
-            const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          onUploadProgress: (progressEvent: AxiosProgressEvent) => {
+            const percentCompleted = uploadPercent(progressEvent);
             setProgress(percentCompleted * 0.4); 
             if (percentCompleted === 100) {
               setProgressStatus(t('project_view.progress_ai_start'));
@@ -434,9 +438,9 @@ const ProjectView: React.FC = () => {
               pollIntervalRef.current = null;
               return;
             }
-            const response = await api.get(`/projects/${project.id}`, { signal: controller.signal });
+            const response = await api.get<IProject>(`/projects/${project.id}`, { signal: controller.signal });
             const updatedProject = response.data;
-            const updatedInspection = updatedProject.inspections?.find((i: any) => i.id === activeInspection.id);
+            const updatedInspection = updatedProject.inspections?.find(i => i.id === activeInspection.id);
             
             if (updatedInspection?.orthoStatus) {
               setProgressStatus(updatedInspection.orthoStatus);
@@ -464,8 +468,8 @@ const ProjectView: React.FC = () => {
                 setShowUploadModal(false);
               }, 6000);
             }
-          } catch (err: any) {
-            if (err.name === 'CanceledError' || err.name === 'AbortError' || err.code === 'ERR_CANCELED') {
+          } catch (err) {
+            if (isCanceled(err)) {
               clearInterval(pollInterval);
               pollIntervalRef.current = null;
               return;
@@ -475,8 +479,8 @@ const ProjectView: React.FC = () => {
         }, 5000);
         pollIntervalRef.current = pollInterval;
       }
-    } catch (err: any) {
-      if (err.name === 'CanceledError' || err.name === 'AbortError' || err.code === 'ERR_CANCELED') {
+    } catch (err) {
+      if (isCanceled(err)) {
         console.log('Processamento cancelado pelo usuário.');
         return;
       }
@@ -552,7 +556,7 @@ const ProjectView: React.FC = () => {
               type="button"
               className="inspection-item"
               aria-current={!activeInspection || undefined}
-              onClick={() => setActiveInspection(null)}
+              onClick={() => setActiveInspectionId(null)}
             >
               <span className="inspection-thumb"><BuildingPhoto src={project.coverImageUrl} /></span>
               <span className="inspection-info">
@@ -566,7 +570,7 @@ const ProjectView: React.FC = () => {
                 key={insp.id}
                 className="inspection-item"
                 aria-current={activeInspection?.id === insp.id || undefined}
-                onClick={() => setActiveInspection(insp)}
+                onClick={() => setActiveInspectionId(insp.id)}
               >
                 <span className="inspection-thumb">
                   <BuildingPhoto src={insp.images[0]?.url || insp.orthoResults?.[0]?.previewUrl} />
@@ -682,7 +686,7 @@ const ProjectView: React.FC = () => {
                 <ul className="results-grid">
                   {activeInspection.images.map((img, idx) => (
                     <li key={idx}>
-                      <button type="button" className="photo-result" onClick={() => setExpandedImageIndex(idx)}>
+                      <button type="button" className="photo-result" onClick={() => showPhoto(idx)}>
                         <span className="photo-frame">
                           <img src={img.url} alt={t('project_view.photo_alt', { number: idx + 1 })} loading="lazy" />
                           {img.detections && <AnomalyTag count={img.detections.length} />}
@@ -879,7 +883,7 @@ const ProjectView: React.FC = () => {
       {/* Foto ampliada */}
       <Modal 
         show={expandedImageIndex !== null} 
-        onHide={() => setExpandedImageIndex(null)} 
+        onHide={() => showPhoto(null)} 
         size="xl" 
         centered 
         className="expanded-image-modal"
@@ -897,7 +901,7 @@ const ProjectView: React.FC = () => {
               <button 
                 className="carousel-control-prev border-0 bg-transparent" 
                 style={{ width: '10%' }}
-                onClick={(e) => { e.stopPropagation(); setExpandedImageIndex(i => stepIndex(i, -1, imageCount)); }}
+                onClick={(e) => { e.stopPropagation(); if (imageCount > 1) showPhoto(i => stepIndex(i, -1, imageCount)); }}
               >
                 <FaChevronLeft size={40} className="text-white opacity-50 hover-opacity-100" />
               </button>
@@ -978,7 +982,7 @@ const ProjectView: React.FC = () => {
               <button 
                 className="carousel-control-next border-0 bg-transparent" 
                 style={{ width: '10%' }}
-                onClick={(e) => { e.stopPropagation(); setExpandedImageIndex(i => stepIndex(i, 1, imageCount)); }}
+                onClick={(e) => { e.stopPropagation(); if (imageCount > 1) showPhoto(i => stepIndex(i, 1, imageCount)); }}
               >
                 <FaChevronRight size={40} className="text-white opacity-50 hover-opacity-100" />
               </button>

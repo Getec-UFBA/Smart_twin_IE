@@ -7,6 +7,7 @@ import { createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { getSignUpAuth } from '../../config/firebase';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../services/api';
+import { errorDetails } from '../../services/errors';
 import AuthShell from '../../components/AuthShell';
 import PasswordInput from '../../components/PasswordInput';
 import { FaUser, FaEnvelope, FaBuilding, FaExclamationCircle } from 'react-icons/fa';
@@ -58,13 +59,13 @@ const RegisterUser: React.FC = () => {
           alert('Cadastro realizado com sucesso! Faça login para acessar o sistema.');
           navigate('/login');
         }
-      } catch (backendError: any) {
+      } catch (backendError) {
         // Sem perfil, a conta ficaria pela metade: remove para a pessoa poder tentar de novo
         await user.delete();
-        setError(backendError.response?.data?.message || 'Erro ao realizar cadastro.');
+        setError(errorDetails(backendError).response?.data?.message || 'Erro ao realizar cadastro.');
       }
-    } catch (firebaseError: any) {
-      setError('Erro ao criar conta: ' + firebaseError.message);
+    } catch (firebaseError) {
+      setError('Erro ao criar conta: ' + errorDetails(firebaseError).message);
     } finally {
       setLoading(false);
     }

@@ -7,7 +7,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn() }));
 vi.mock('../../../services/api', () => ({ default: api }));
 vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u', role: 'user' } }) }));
-const t = vi.hoisted(() => (key: string, opts?: any) => (opts?.value ? `${key}:${opts.value}` : opts?.total ? `${key}:${opts.resolved}/${opts.total}` : key));
+const t = vi.hoisted(() => (key: string, opts?: { value?: string; resolved?: number; total?: number }) => (opts?.value ? `${key}:${opts.value}` : opts?.total ? `${key}:${opts.resolved}/${opts.total}` : key));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t }) }));
 
 import ProjectView from '../index';
@@ -75,5 +75,34 @@ describe('ProjectView', () => {
     fireEvent.click(screen.getByText('project_view.maintenance'));
     fireEvent.click(await screen.findByText(/btn_reopen/));
     expect(await screen.findByText('project_view.resolved_of:0/1')).toBeInTheDocument();
+  });
+
+  it('mantém a inspeção aberta, com os dados novos, depois de resolver anomalias ou editar', async () => {
+    const updated = { ...project, inspections: [{ ...project.inspections[0], inspectionResponsible: 'Carla' }] };
+    api.put.mockResolvedValue({ data: updated });
+    await openInspection();
+    expect(screen.getByText('Ana')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /report_fields.title/ }));
+    fireEvent.click(await screen.findByText('report_fields.save'));
+    expect(await screen.findByText('Carla')).toBeInTheDocument();
+    expect(screen.queryByText('Ana')).not.toBeInTheDocument();
+  });
+
+  it('trocar de foto volta ao tamanho original e Esc fecha', async () => {
+    const images = [{ url: 'a.jpg', originalName: 'a.jpg' }, { url: 'b.jpg', originalName: 'b.jpg' }];
+    api.get.mockResolvedValue({ data: { ...project, inspections: [{ ...project.inspections[0], images }] } });
+    await openInspection();
+    fireEvent.click((await screen.findByText('a.jpg')).closest('button')!);
+    const photo = () => screen.getByAltText('Fullscreen');
+    await waitFor(() => expect(photo()).toHaveAttribute('src', 'a.jpg'));
+    fireEvent.click(screen.getByTitle('project_view.zoom_in'));
+    expect(photo().style.transform).toContain('scale(1.5)');
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(photo()).toHaveAttribute('src', 'b.jpg');
+    expect(photo().style.transform).toContain('scale(1)');
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(photo()).toHaveAttribute('src', 'a.jpg');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByAltText('Fullscreen')).not.toBeInTheDocument());
   });
 });

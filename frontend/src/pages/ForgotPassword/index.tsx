@@ -8,6 +8,7 @@ import { auth } from '../../config/firebase';
 import AuthShell from '../../components/AuthShell';
 import { FaEnvelope, FaExclamationCircle } from 'react-icons/fa';
 import tiles from '../../assets/images/ortho/tiles.webp';
+import { errorDetails } from '../../services/errors';
 
 /** Pedido do link para criar uma nova senha. */
 const ForgotPassword = () => {
@@ -24,9 +25,9 @@ const ForgotPassword = () => {
     try {
       await sendPasswordResetEmail(auth, email);
       setSuccess(true);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      if (err.code === 'auth/user-not-found') {
+      if (errorDetails(err).code === 'auth/user-not-found') {
         setError(t('forgot_password.error_email_not_found'));
       } else {
         setError("Erro ao enviar e-mail de recuperação. Verifique o endereço digitado.");

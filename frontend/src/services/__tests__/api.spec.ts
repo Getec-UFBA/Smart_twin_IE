@@ -2,10 +2,13 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-const fakeAuth = vi.hoisted(() => ({ currentUser: null as any }));
+const fakeAuth = vi.hoisted(() => ({ currentUser: null as { getIdToken: () => Promise<string> } | null }));
 vi.mock('../../config/firebase', () => ({ auth: fakeAuth }));
 
 import api from '../api';
+
+type Config = { headers: Record<string, string> };
+type Interceptor = (config: Config) => Promise<Config>;
 
 describe('Frontend API Service', () => {
   beforeEach(() => {
@@ -16,8 +19,11 @@ describe('Frontend API Service', () => {
     expect(api.defaults.baseURL).toBeDefined();
   });
 
-  const runInterceptor = () =>
-    (api.interceptors.request as any).handlers[0].fulfilled({ headers: {} as Record<string, string> });
+  const interceptor = () => {
+    const { handlers } = api.interceptors.request as unknown as { handlers: Array<{ fulfilled: Interceptor }> };
+    return handlers[0].fulfilled;
+  };
+  const runInterceptor = () => interceptor()({ headers: {} });
 
   it('deve pedir ao Firebase um token válido a cada requisição', async () => {
     const getIdToken = vi.fn().mockResolvedValueOnce('token-1').mockResolvedValueOnce('token-renovado');
@@ -29,8 +35,7 @@ describe('Frontend API Service', () => {
 
   it('deve respeitar um token informado na própria requisição', async () => {
     fakeAuth.currentUser = { getIdToken: async () => 'token-do-admin' };
-    const { fulfilled } = (api.interceptors.request as any).handlers[0];
-    const config = await fulfilled({ headers: { Authorization: 'Bearer token-da-conta-nova' } });
+    const config = await interceptor()({ headers: { Authorization: 'Bearer token-da-conta-nova' } });
     expect(config.headers.Authorization).toBe('Bearer token-da-conta-nova');
   });
 

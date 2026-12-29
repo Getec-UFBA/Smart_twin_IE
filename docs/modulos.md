@@ -99,6 +99,7 @@ Node.js 22, Express, TypeScript e Firebase Admin. O caminho de uma requisição 
 
 - `src/repositories/`: leitura e gravação das coleções `projects` e `users`. As edições de projeto usam transação, para duas pessoas não apagarem a mudança uma da outra.
 - `src/models/`: tipos dos dados, detalhados em [`banco_de_dados.md`](banco_de_dados.md).
+- `src/utils/errors.ts`: leitura de mensagens e códigos de erro.
 - `src/scripts/check-firestore.ts`: verificação manual da conexão com o Firestore.
 
 ---
@@ -116,7 +117,8 @@ React 19, TypeScript, Vite, React Bootstrap, i18next e Firebase.
 | [`src/i18n.ts`](../frontend/src/i18n.ts) e `src/locales/` | Textos em português e inglês. |
 | [`src/services/api.ts`](../frontend/src/services/api.ts) | Chamadas ao backend, já com o token. |
 | [`src/config/firebase.ts`](../frontend/src/config/firebase.ts) | Conexão com o Firebase. |
-| `src/contexts/` | Usuário logado (`AuthContext`) e tema (`ThemeContext`). |
+| [`src/services/errors.ts`](../frontend/src/services/errors.ts) | Leitura de erros da API e do Firebase. |
+| `src/contexts/` | Usuário logado (`AuthContext`) e tema (`ThemeContext`). Cada um tem um `Provider`, que guarda o estado. |
 
 ### Páginas (`src/pages/`)
 

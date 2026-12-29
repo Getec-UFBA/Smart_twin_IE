@@ -7,16 +7,9 @@ extend-exclude = ["venv", "public"]
 # E/W: PEP 8, F: código sem uso, I: ordem dos imports, B: erros comuns, D: docstrings (PEP 257)
 select = ["E", "W", "F", "I", "B", "D"]
 
-# Verbo no imperativo: a regra só entende inglês
-ignore = ["D401"]
-
 [lint.pydocstyle]
 convention = "pep257"
 
 [lint.flake8-bugbear]
 # File() e Form() como valor padrão são o jeito do FastAPI de declarar parâmetros
 extend-immutable-calls = ["fastapi.File", "fastapi.Form"]
-
-[lint.per-file-ignores]
-# O nome do teste já diz o que ele verifica
-"tests/*" = ["D"]

@@ -2,6 +2,7 @@
 
 import { Request, Response } from 'express';
 import AuthService from '../services/AuthService';
+import { errorMessage } from '../utils/errors';
 
 /** Validação da sessão iniciada no frontend. */
 class AuthController {
@@ -16,8 +17,8 @@ class AuthController {
     try {
       const { user } = await authService.verifyToken({ idToken: token });
       return res.json({ token, user });
-    } catch (error: any) {
-      return res.status(401).json({ error: error.message });
+    } catch (error) {
+      return res.status(401).json({ error: errorMessage(error) });
     }
   }
 }

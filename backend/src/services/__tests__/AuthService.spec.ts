@@ -3,6 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import AuthService from '../AuthService';
 import { auth } from '../../config/firebase';
+import type { DecodedIdToken } from 'firebase-admin/auth';
 import UserRepository from '../../repositories/UserRepository';
 
 vi.mock('../../config/firebase', () => ({
@@ -34,9 +35,9 @@ describe('AuthService', () => {
 
     vi.mocked(auth.verifyIdToken).mockResolvedValueOnce({
       uid: 'uid-123',
-    } as any);
+    } as DecodedIdToken);
 
-    vi.mocked(UserRepository.prototype.findById).mockResolvedValueOnce(mockUser as any);
+    vi.mocked(UserRepository.prototype.findById).mockResolvedValueOnce(mockUser);
 
     const result = await authService.verifyToken({ idToken: 'valid-firebase-jwt' });
 
@@ -48,7 +49,7 @@ describe('AuthService', () => {
   it('deve lançar erro caso o perfil do usuário não seja encontrado no repositório', async () => {
     vi.mocked(auth.verifyIdToken).mockResolvedValueOnce({
       uid: 'uid-inexistente',
-    } as any);
+    } as DecodedIdToken);
 
     vi.mocked(UserRepository.prototype.findById).mockResolvedValueOnce(undefined);
 

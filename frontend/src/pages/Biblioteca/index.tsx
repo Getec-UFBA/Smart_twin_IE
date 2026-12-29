@@ -52,20 +52,13 @@ const Biblioteca: React.FC = () => {
   const [customRoof, setCustomRoof] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchProjects = async () => {
-    setLoading(true);
-    try {
-      const response = await api.get('/projects');
-      setProjects(response.data);
-    } catch (err) {
-      console.error('Erro ao buscar projetos para a biblioteca:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchProjects();
+    let active = true;
+    api.get<IProject[]>('/projects')
+      .then(({ data }) => { if (active) setProjects(data); })
+      .catch(err => console.error('Erro ao buscar projetos para a biblioteca:', err))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   const handleCoverFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -128,7 +121,6 @@ const Biblioteca: React.FC = () => {
       setRoofTypology('');
       setCustomFacade(false);
       setCustomRoof(false);
-      fetchProjects();
       navigate(`/biblioteca/${response.data.id}`);
     } catch (err) {
       console.error('Erro ao criar projeto:', err);
@@ -557,10 +549,7 @@ const Biblioteca: React.FC = () => {
         {/* Janela de edição */}
         <EditLibraryProjectModal
           show={showEditModal}
-          onHide={() => {
-            setShowEditModal(false);
-            setEditingProject(null);
-          }}
+          onHide={() => setShowEditModal(false)}
           project={editingProject}
           onSuccess={(updatedProject) => {
             setProjects(prev => prev.map(p => p.id === updatedProject.id ? { ...p, ...updatedProject } : p));

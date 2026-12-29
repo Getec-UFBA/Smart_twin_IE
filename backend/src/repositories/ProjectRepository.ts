@@ -51,7 +51,7 @@ class ProjectRepository {
 
   public async update(projectId: string, updatedData: Partial<IProject>): Promise<IProject | undefined> {
     const { id, ...data } = updatedData;
-    const cleanedData: Record<string, any> = {};
+    const cleanedData: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(data)) {
       if (value !== undefined) {
         cleanedData[key] = value;

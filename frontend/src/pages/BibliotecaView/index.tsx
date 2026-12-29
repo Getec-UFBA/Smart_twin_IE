@@ -29,6 +29,7 @@ import {
   FaArchive
 } from 'react-icons/fa';
 import api from '../../services/api';
+import { errorDetails } from '../../services/errors';
 import { useAuth } from '../../contexts/AuthContext';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../config/firebase';
@@ -142,69 +143,76 @@ const BibliotecaView: React.FC = () => {
   const [editBatchDescription, setEditBatchDescription] = useState('');
   const [savingBatch, setSavingBatch] = useState(false);
 
-  const fetchProject = useCallback(async () => {
-    if (!id) return;
-    try {
-      const response = await api.get(`/projects/${id}`);
-      const data: IProject = response.data;
-      setProject(data);
+  const showProject = useCallback((data: IProject) => {
+    setProject(data);
 
-      // Mantém aberta a mesma inspeção, com os dados novos
-      const allInspList = data.inspections || [];
-      if (allInspList.length > 0) {
-        setActiveInspection(prev => {
-          if (prev) {
-            const found = allInspList.find(i => i.id === prev.id);
-            return found || allInspList[0];
-          }
-          return allInspList[0];
-        });
-      } else {
-        setActiveInspection(null);
-      }
-
-      // Mantém aberto o mesmo lote. Os ortomosaicos das inspeções também contam como lotes
-      const batchList: IPhotogrammetryBatch[] = [...(data.photogrammetryProducts || [])];
-      data.inspections?.forEach(insp => {
-        if (insp.orthoResults && insp.orthoResults.length > 0) {
-          batchList.push({
-            id: `ortho-${insp.id}`,
-            title: `Ortomosaico - ${insp.inspectionObjective}`,
-            date: insp.inspectionDate || 'Sem data',
-            responsible: insp.inspectionResponsible || 'Sistema',
-            description: 'Gerado a partir do processamento fotogramétrico da inspeção',
-            files: insp.orthoResults.map((ortho, idx) => ({
-              id: `ortho-file-${insp.id}-${idx}`,
-              name: ortho.originalName || `Ortomosaico_${idx + 1}.tif`,
-              url: ortho.url,
-              uploadedAt: insp.inspectionDate || '',
-              format: 'GeoTIFF / Ortomosaico'
-            }))
-          });
+    // Mantém aberta a mesma inspeção, com os dados novos
+    const allInspList = data.inspections || [];
+    if (allInspList.length > 0) {
+      setActiveInspection(prev => {
+        if (prev) {
+          const found = allInspList.find(i => i.id === prev.id);
+          return found || allInspList[0];
         }
+        return allInspList[0];
       });
-
-      if (batchList.length > 0) {
-        setActiveBatch(prev => {
-          if (prev) {
-            const found = batchList.find(b => b.id === prev.id);
-            return found || batchList[0];
-          }
-          return batchList[0];
-        });
-      } else {
-        setActiveBatch(null);
-      }
-    } catch (err) {
-      console.error('Erro ao carregar edificação da biblioteca:', err);
-    } finally {
-      setLoading(false);
+    } else {
+      setActiveInspection(null);
     }
-  }, [id]);
+
+    // Mantém aberto o mesmo lote. Os ortomosaicos das inspeções também contam como lotes
+    const batchList: IPhotogrammetryBatch[] = [...(data.photogrammetryProducts || [])];
+    data.inspections?.forEach(insp => {
+      if (insp.orthoResults && insp.orthoResults.length > 0) {
+        batchList.push({
+          id: `ortho-${insp.id}`,
+          title: `Ortomosaico - ${insp.inspectionObjective}`,
+          date: insp.inspectionDate || 'Sem data',
+          responsible: insp.inspectionResponsible || 'Sistema',
+          description: 'Gerado a partir do processamento fotogramétrico da inspeção',
+          files: insp.orthoResults.map((ortho, idx) => ({
+            id: `ortho-file-${insp.id}-${idx}`,
+            name: ortho.originalName || `Ortomosaico_${idx + 1}.tif`,
+            url: ortho.url,
+            uploadedAt: insp.inspectionDate || '',
+            format: 'GeoTIFF / Ortomosaico'
+          }))
+        });
+      }
+    });
+
+    if (batchList.length > 0) {
+      setActiveBatch(prev => {
+        if (prev) {
+          const found = batchList.find(b => b.id === prev.id);
+          return found || batchList[0];
+        }
+        return batchList[0];
+      });
+    } else {
+      setActiveBatch(null);
+    }
+  }, []);
 
   useEffect(() => {
-    fetchProject();
-  }, [fetchProject]);
+    if (!id) return;
+    let active = true;
+    api.get<IProject>(`/projects/${id}`)
+      .then(({ data }) => { if (active) showProject(data); })
+      .catch(err => console.error('Erro ao carregar edificação da biblioteca:', err))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [id, showProject]);
+
+  /** Busca de novo os dados, depois de uma alteração. */
+  const fetchProject = async () => {
+    try {
+      const { data } = await api.get<IProject>(`/projects/${id}`);
+      showProject(data);
+    } catch (err) {
+      console.error('Erro ao carregar edificação da biblioteca:', err);
+    }
+  };
 
   // Mais recentes primeiro
   const inspectionsList = useMemo(() => {
@@ -298,9 +306,9 @@ const BibliotecaView: React.FC = () => {
       setNewInspReportInfo({});
       await fetchProject();
       setActiveInspection(created);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Erro ao criar inspeção:', err);
-      alert(err.response?.data?.error || 'Erro ao criar inspeção.');
+      alert(errorDetails(err).response?.data?.error || 'Erro ao criar inspeção.');
     } finally {
       setCreatingInsp(false);
     }
@@ -1543,7 +1551,7 @@ const BibliotecaView: React.FC = () => {
                 type="file" 
                 ref={cadInputRef}
                 multiple 
-                onChange={(e: any) => handleCadUpload(e.target.files)} 
+                onChange={e => handleCadUpload((e.target as HTMLInputElement).files)} 
               />
             </Form.Group>
             {uploadingCad && (
@@ -1572,7 +1580,7 @@ const BibliotecaView: React.FC = () => {
                 type="file" 
                 ref={bimInputRef}
                 multiple 
-                onChange={(e: any) => handleBimUpload(e.target.files)} 
+                onChange={e => handleBimUpload((e.target as HTMLInputElement).files)} 
               />
             </Form.Group>
             {uploadingBim && (
@@ -1614,7 +1622,7 @@ const BibliotecaView: React.FC = () => {
                 type="file" 
                 ref={extraInputRef}
                 multiple 
-                onChange={(e: any) => handleExtraUpload(e.target.files)} 
+                onChange={e => handleExtraUpload((e.target as HTMLInputElement).files)} 
               />
             </Form.Group>
             {uploadingExtra && (

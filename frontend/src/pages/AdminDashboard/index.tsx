@@ -32,8 +32,41 @@ interface UserProfile {
   bio?: string;
   avatarUrl?: string;
   role: 'admin' | 'user';
-  createdAt?: any;
+  /** Texto, ou a data do Firestore: `_seconds` pela API, `seconds` direto do banco. */
+  createdAt?: string | number | { _seconds?: number; seconds?: number };
 }
+
+/** Lista os usuários pela API. Se ela falhar, tenta direto no Firestore. */
+const loadUsers = async (): Promise<UserProfile[]> => {
+  try {
+    const response = await api.get('/users');
+    if (Array.isArray(response.data)) return response.data;
+  } catch (apiError) {
+    console.warn('Falha na API /users, tentando Firestore diretamente:', apiError);
+  }
+
+  const snapshot = await getDocs(collection(db, 'users'));
+  return snapshot.docs.map(doc => {
+    const data = doc.data();
+    return {
+      id: doc.id,
+      name: data.name,
+      email: data.email || '',
+      company: data.company,
+      bio: data.bio,
+      avatarUrl: data.avatarUrl,
+      role: data.role || 'user',
+      createdAt: data.createdAt
+    };
+  });
+};
+
+const formatDate = (date: UserProfile['createdAt']) => {
+  if (!date) return '---';
+  if (typeof date !== 'object') return new Date(date).toLocaleDateString();
+  const seconds = date._seconds || date.seconds;
+  return seconds ? new Date(seconds * 1000).toLocaleDateString() : '---';
+};
 
 /** Usuários da plataforma. Administradores também mudam papéis. */
 const AdminDashboard: React.FC = () => {
@@ -78,47 +111,16 @@ const AdminDashboard: React.FC = () => {
     }
   };
 
-  const fetchUsers = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await api.get('/users');
-      if (Array.isArray(response.data)) {
-        setUsers(response.data);
-        setLoading(false);
-        return;
-      }
-    } catch (apiError) {
-      console.warn('Falha na API /users, tentando Firestore diretamente:', apiError);
-    }
-
-    // Se a API falhar, tenta direto no Firestore
-    try {
-      const snapshot = await getDocs(collection(db, 'users'));
-      const firestoreUsers: UserProfile[] = snapshot.docs.map(doc => {
-        const data = doc.data();
-        return {
-          id: doc.id,
-          name: data.name,
-          email: data.email || '',
-          company: data.company,
-          bio: data.bio,
-          avatarUrl: data.avatarUrl,
-          role: data.role || 'user',
-          createdAt: data.createdAt
-        };
-      });
-      setUsers(firestoreUsers);
-    } catch (fsError) {
-      console.error('Erro ao buscar usuários do Firestore:', fsError);
-      setError('Não foi possível carregar a lista de usuários.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchUsers();
+    let active = true;
+    loadUsers()
+      .then(loaded => { if (active) setUsers(loaded); })
+      .catch(loadError => {
+        console.error('Erro ao buscar usuários do Firestore:', loadError);
+        if (active) setError('Não foi possível carregar a lista de usuários.');
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   const filteredUsers = useMemo(() => {
@@ -139,21 +141,6 @@ const AdminDashboard: React.FC = () => {
     const members = users.filter(u => u.role !== 'admin').length;
     return { total, admins, members };
   }, [users]);
-
-  const formatDate = (dateVal: any) => {
-    if (!dateVal) return '---';
-    try {
-      if (dateVal._seconds) {
-        return new Date(dateVal._seconds * 1000).toLocaleDateString();
-      }
-      if (dateVal.seconds) {
-        return new Date(dateVal.seconds * 1000).toLocaleDateString();
-      }
-      return new Date(dateVal).toLocaleDateString();
-    } catch {
-      return '---';
-    }
-  };
 
   return (
     <div>

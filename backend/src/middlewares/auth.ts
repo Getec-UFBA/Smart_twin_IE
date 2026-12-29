@@ -9,6 +9,8 @@ export interface AuthRequest extends Request {
   userEmail?: string;
   emailVerified?: boolean;
   userRole?: 'admin' | 'user';
+  /** Corpo já lido pelo Firebase Functions; localmente não existe. */
+  rawBody?: Buffer;
 }
 
 export const authenticateToken = async (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -29,7 +31,7 @@ export const authenticateToken = async (req: AuthRequest, res: Response, next: N
 
     // Sem papel no Firestore, usa o do token, que pode estar até 1 hora desatualizado
     if (!role) {
-      role = (decodedToken as any).role;
+      role = decodedToken.role;
     }
 
     // Por último, o papel reservado em authorized_emails, só se a posse do e-mail foi comprovada

@@ -1,6 +1,6 @@
 // © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
 
-import React, { createContext, useState, useContext, useEffect, type ReactNode } from 'react';
+import React, { useState, useEffect, type ReactNode } from 'react';
 import { 
   signInWithEmailAndPassword, 
   signOut as firebaseSignOut, 
@@ -10,28 +10,9 @@ import {
 import { auth, db } from '../config/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import api from '../services/api';
+import { AuthContext, type IUser, type LoginCredentials } from './AuthContext';
 
-interface IUser {
-  id: string;
-  email: string;
-  role: 'admin' | 'user';
-  name?: string;
-  company?: string;
-  bio?: string;
-  avatarUrl?: string;
-}
-
-interface AuthContextData {
-  user: IUser | null;
-  token: string | null;
-  loading: boolean;
-  login(credentials: any): Promise<void>;
-  logout(): void;
-  updateUser(data: IUser): void;
-}
-
-const AuthContext = createContext<AuthContextData>({} as AuthContextData);
-
+/** Acompanha a sessão do Firebase e carrega o perfil de quem entrou. */
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<IUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -99,7 +80,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return () => unsubscribe();
   }, []);
 
-  const login = async ({ email, password }: any) => {
+  const login = async ({ email, password }: LoginCredentials) => {
     const cleanEmail = (email || '').trim();
     const userCredential = await signInWithEmailAndPassword(auth, cleanEmail, password);
     const tokenResult = await userCredential.user.getIdTokenResult(true);
@@ -145,8 +126,3 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     </AuthContext.Provider>
   );
 };
-
-export function useAuth(): AuthContextData {
-  const context = useContext(AuthContext);
-  return context;
-}

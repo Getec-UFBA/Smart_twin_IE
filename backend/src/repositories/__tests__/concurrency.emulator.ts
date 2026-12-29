@@ -16,6 +16,7 @@ vi.mock('../../config/firebase', async () => {
 
 import { db } from '../../config/firebase';
 import ProjectService from '../../services/ProjectService';
+import type { IInspection } from '../../models/IProject';
 
 const ref = () => db.collection('projects').doc('p1');
 const people = Array.from({ length: 8 }, (_, i) => i);
@@ -29,10 +30,10 @@ describe('Edições simultâneas no mesmo projeto', () => {
     await Promise.all(people.map(i => new ProjectService().addImagesToInspection({
       projectId: 'p1',
       inspectionId: i % 2 ? 'i1' : 'i2',
-      images: [{ url: `foto-${i}`, originalName: `${i}.jpg`, hash: `${i}`, size: 1, detections: [] } as any],
+      images: [{ url: `foto-${i}`, originalName: `${i}.jpg`, hash: `${i}`, size: 1, detections: [] }],
     })));
 
-    const saved = (await ref().get()).data()!.inspections.flatMap((i: any) => i.images.map((img: any) => img.url));
+    const saved = (await ref().get()).data()!.inspections.flatMap((i: IInspection) => i.images.map(img => img.url));
     expect(saved.sort()).toEqual(people.map(i => `foto-${i}`));
   });
 

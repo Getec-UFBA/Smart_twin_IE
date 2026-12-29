@@ -3,6 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import ProjectService from '../ProjectService';
 import ProjectRepository from '../../repositories/ProjectRepository';
+import type { IProject } from '../../models/IProject';
 
 vi.mock('../../config/firebase', () => ({
   storage: {
@@ -116,11 +117,11 @@ describe('ProjectService', () => {
 
       const updatedData = { name: 'Projeto Nome Atualizado' };
 
-      vi.mocked(ProjectRepository.prototype.findById).mockResolvedValueOnce(existingProject as any);
+      vi.mocked(ProjectRepository.prototype.findById).mockResolvedValueOnce(existingProject as IProject);
       vi.mocked(ProjectRepository.prototype.update).mockResolvedValueOnce({
         ...existingProject,
         ...updatedData,
-      } as any);
+      } as IProject);
 
       const result = await projectService.update({ projectId: 'proj-123', data: updatedData });
 
@@ -150,8 +151,8 @@ describe('ProjectService', () => {
 
       vi.mocked(ProjectRepository.prototype.modify).mockImplementation(async (_id, change) => ({
         ...existingProject,
-        ...change(existingProject as any),
-      } as any));
+        ...change(existingProject as unknown as IProject),
+      } as IProject));
 
       const inspection = await projectService.createInspection({
         projectId: 'proj-123',

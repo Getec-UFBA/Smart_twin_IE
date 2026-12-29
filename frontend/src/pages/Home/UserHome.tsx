@@ -1,6 +1,6 @@
 // © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
@@ -19,19 +19,23 @@ const UserHome: React.FC<{ name?: string }> = ({ name }) => {
   const { t } = useTranslation();
   const [projects, setProjects] = useState<IProject[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
-  const load = useCallback(async () => {
+  useEffect(() => {
+    let active = true;
+    api.get<IProject[]>('/projects')
+      .then(({ data }) => { if (active) setProjects(data); })
+      .catch(err => {
+        console.error('Erro ao carregar a página inicial:', err);
+        if (active) setFailed(true);
+      });
+    return () => { active = false; };
+  }, [attempt]);
+
+  const retry = () => {
     setFailed(false);
-    try {
-      const response = await api.get<IProject[]>('/projects');
-      setProjects(response.data);
-    } catch (err) {
-      console.error('Erro ao carregar a página inicial:', err);
-      setFailed(true);
-    }
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+    setAttempt(current => current + 1);
+  };
 
   const summary = useMemo(() => projects && summarize(projects, todayISO()), [projects]);
 
@@ -100,7 +104,7 @@ const UserHome: React.FC<{ name?: string }> = ({ name }) => {
       {failed ? (
         <div className="alert alert-danger d-flex align-items-center justify-content-between gap-3" role="alert">
           {t('home.load_error')}
-          <button type="button" className="btn btn-sm btn-outline-danger" onClick={load}>{t('home.retry')}</button>
+          <button type="button" className="btn btn-sm btn-outline-danger" onClick={retry}>{t('home.retry')}</button>
         </div>
       ) : !summary ? (
         <div className="uh-panels" aria-busy="true">

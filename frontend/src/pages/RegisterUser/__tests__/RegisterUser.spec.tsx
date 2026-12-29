@@ -5,7 +5,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
-  currentUser: null as any,
+  currentUser: null as { id: string; role?: string } | null,
   signUpAuth: { name: 'cadastro' },
   create: vi.fn(),
   signOut: vi.fn(),

@@ -4,6 +4,7 @@ import { Response } from 'express';
 import UpdateProfileService from '../services/UpdateProfileService';
 import UpdateAvatarService from '../services/UpdateAvatarService';
 import UserRepository from '../repositories/UserRepository';
+import { errorMessage } from '../utils/errors';
 import { AuthRequest } from '../middlewares/auth'; 
 
 /** Perfil de quem está logado. */
@@ -41,9 +42,9 @@ class ProfileController {
       const updatedUser = await updateProfile.execute({ userId, name, company, bio });
 
       return res.json(updatedUser);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Erro ao atualizar perfil:', error);
-      return res.status(400).json({ error: error.message || 'Erro interno ao atualizar perfil.' });
+      return res.status(400).json({ error: errorMessage(error) || 'Erro interno ao atualizar perfil.' });
     }
   }
 
@@ -64,9 +65,9 @@ class ProfileController {
       });
 
       return res.json(updatedUser);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Erro ao atualizar avatar:', error);
-      return res.status(400).json({ error: error.message || 'Erro interno ao atualizar avatar.' });
+      return res.status(400).json({ error: errorMessage(error) || 'Erro interno ao atualizar avatar.' });
     }
   }
 }

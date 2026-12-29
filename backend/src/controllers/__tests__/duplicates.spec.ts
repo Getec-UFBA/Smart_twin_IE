@@ -5,7 +5,7 @@ import type { Server } from 'http';
 import type { AddressInfo } from 'net';
 import express from 'express';
 
-const fake = vi.hoisted(() => ({ images: [] as any[] }));
+const fake = vi.hoisted(() => ({ images: [] as Array<{ originalName: string; hash: string }> }));
 
 vi.mock('../../config/firebase', () => ({ db: {}, auth: {}, admin: {}, storage: {} }));
 vi.mock('../../repositories/ProjectRepository', () => ({
@@ -15,7 +15,7 @@ vi.mock('../../repositories/ProjectRepository', () => ({
 }));
 vi.mock('../../services/ProjectService', () => ({
   default: class {
-    saveReviewedImage = async (data: any) => { fake.images.push({ originalName: data.originalFileName, hash: data.originalHash }); };
+    saveReviewedImage = async (data: { originalFileName: string; originalHash: string }) => { fake.images.push({ originalName: data.originalFileName, hash: data.originalHash }); };
   },
 }));
 vi.mock('../../services/ImageProcessingService', () => ({
@@ -34,13 +34,13 @@ const upload = async (...files: Array<[name: string, content: string]>) => {
   form.append('inspectionId', 'i1');
   for (const [name, content] of files) form.append('images', new Blob([content]), name);
   const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`, { method: 'POST', body: form });
-  return res.json() as Promise<any>;
+  return res.json() as Promise<{ warnings?: string[] }>;
 };
 
 describe('Fotos duplicadas', () => {
   beforeAll(async () => {
     const app = express();
-    app.post('/', new ProjectController().processImagesForResults as any);
+    app.post('/', new ProjectController().processImagesForResults);
     await new Promise<void>(resolve => { server = app.listen(0, '127.0.0.1', resolve); });
   });
   afterAll(() => { server.close(); });

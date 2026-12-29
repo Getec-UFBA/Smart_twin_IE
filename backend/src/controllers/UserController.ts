@@ -3,6 +3,7 @@
 import { Request, Response } from 'express';
 import UserService from '../services/UserService';
 import { AuthRequest } from '../middlewares/auth';
+import { errorMessage } from '../utils/errors';
 
 /** Cadastro, listagem e papéis dos usuários. */
 class UserController {
@@ -25,8 +26,8 @@ class UserController {
       }, req.emailVerified === true);
 
       return res.status(201).json(user);
-    } catch (error: any) {
-      return res.status(400).json({ message: error.message });
+    } catch (error) {
+      return res.status(400).json({ message: errorMessage(error) });
     }
   }
 
@@ -36,8 +37,8 @@ class UserController {
     try {
       const users = await userService.listUsers();
       return res.json(users);
-    } catch (error: any) {
-      return res.status(500).json({ message: error.message });
+    } catch (error) {
+      return res.status(500).json({ message: errorMessage(error) });
     }
   }
 
@@ -51,8 +52,8 @@ class UserController {
         return res.status(404).json({ message: 'Usuário não encontrado.' });
       }
       return res.json(user);
-    } catch (error: any) {
-      return res.status(500).json({ message: error.message });
+    } catch (error) {
+      return res.status(500).json({ message: errorMessage(error) });
     }
   }
 
@@ -67,8 +68,8 @@ class UserController {
     try {
       await userService.authorizeEmail(email, role);
       return res.status(200).json({ message: 'E-mail autorizado com sucesso.' });
-    } catch (error: any) {
-      return res.status(400).json({ message: error.message });
+    } catch (error) {
+      return res.status(400).json({ message: errorMessage(error) });
     }
   }
 
@@ -97,8 +98,8 @@ class UserController {
     try {
       const emails = await userService.listAuthorizedEmails();
       return res.json(emails);
-    } catch (error: any) {
-      return res.status(400).json({ message: error.message });
+    } catch (error) {
+      return res.status(400).json({ message: errorMessage(error) });
     }
   }
 }

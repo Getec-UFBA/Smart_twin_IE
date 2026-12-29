@@ -34,7 +34,7 @@ class UserRepository {
 
   public async updateUser(updatedUser: IUser): Promise<IUser> {
     const { id, ...userData } = updatedUser;
-    await this.collection.doc(id).update(userData as any);
+    await this.collection.doc(id).update({ ...userData });
     return updatedUser;
   }
 

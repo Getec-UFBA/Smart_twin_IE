@@ -14,7 +14,7 @@ from ultralytics import YOLO
 
 
 def _to_uint8(data):
-    """Converte para 8 bits por canal, esticando o contraste; imagens que já são 8 bits não mudam."""
+    """Transforma em 8 bits por canal, esticando o contraste; imagens que já são 8 bits não mudam."""
     if data.dtype == np.uint8:
         return data
     return ((data - data.min()) / (data.max() - data.min() + 1e-5) * 255).astype(np.uint8)

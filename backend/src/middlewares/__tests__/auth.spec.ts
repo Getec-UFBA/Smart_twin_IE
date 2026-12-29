@@ -4,6 +4,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { authenticateToken, authorizeRole, AuthRequest } from '../auth';
 import { auth, db } from '../../config/firebase';
 import { Response, NextFunction } from 'express';
+import type { DecodedIdToken } from 'firebase-admin/auth';
+import type { CollectionReference } from 'firebase-admin/firestore';
 
 vi.mock('../../config/firebase', () => ({
   auth: {
@@ -55,10 +57,10 @@ describe('Auth Middleware (authenticateToken & authorizeRole)', () => {
     vi.mocked(auth.verifyIdToken).mockResolvedValueOnce({
       uid: 'user-admin-123',
       role: 'admin',
-    } as any);
+    } as unknown as DecodedIdToken);
     vi.mocked(db.collection).mockReturnValueOnce({
       doc: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValueOnce({ exists: false }) }),
-    } as any);
+    } as unknown as CollectionReference);
 
     await authenticateToken(req as AuthRequest, res as Response, next);
 
@@ -71,7 +73,7 @@ describe('Auth Middleware (authenticateToken & authorizeRole)', () => {
     req.headers = { authorization: 'Bearer valid-user-token' };
     vi.mocked(auth.verifyIdToken).mockResolvedValueOnce({
       uid: 'user-456',
-    } as any);
+    } as unknown as DecodedIdToken);
 
     const mockGetDoc = vi.fn().mockResolvedValueOnce({
       exists: true,
@@ -79,7 +81,7 @@ describe('Auth Middleware (authenticateToken & authorizeRole)', () => {
     });
     vi.mocked(db.collection).mockReturnValueOnce({
       doc: vi.fn().mockReturnValue({ get: mockGetDoc }),
-    } as any);
+    } as unknown as CollectionReference);
 
     await authenticateToken(req as AuthRequest, res as Response, next);
 
@@ -92,14 +94,14 @@ describe('Auth Middleware (authenticateToken & authorizeRole)', () => {
     req.headers = { authorization: 'Bearer standard-token' };
     vi.mocked(auth.verifyIdToken).mockResolvedValueOnce({
       uid: 'user-789',
-    } as any);
+    } as unknown as DecodedIdToken);
 
     const mockGetDoc = vi.fn().mockResolvedValueOnce({
       exists: false,
     });
     vi.mocked(db.collection).mockReturnValueOnce({
       doc: vi.fn().mockReturnValue({ get: mockGetDoc }),
-    } as any);
+    } as unknown as CollectionReference);
 
     await authenticateToken(req as AuthRequest, res as Response, next);
 
