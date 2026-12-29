@@ -30,6 +30,11 @@ def _to_uint8(data):
     return ((data - data.min()) / (data.max() - data.min() + 1e-5) * 255).astype(np.uint8)
 
 
+def _to_bgr(data):
+    """Troca a ordem das bandas de RGB para BGR, a do OpenCV e a que o modelo espera."""
+    return np.moveaxis(_to_uint8(data), 0, -1)[..., ::-1].copy()
+
+
 class OrthoProcessor:
     """Aplica o modelo de detecção a ortomosaicos grandes demais para analisar de uma vez."""
 
@@ -82,10 +87,9 @@ class OrthoProcessor:
                 x2, y2 = min(dst.width, int(pb["x2"]) + margin), min(dst.height, int(pb["y2"]) + margin)
                 win = Window(x1, y1, x2 - x1, y2 - y1)
                 img_data = dst.read([1, 2, 3], window=win)
-                img_data = _to_uint8(img_data)
-                img = np.moveaxis(img_data, 0, -1).copy()
+                img = _to_bgr(img_data)
                 self._draw_on_image(img, [d], offset_x=x1, offset_y=y1, is_full_res=True)
-                dst.write(np.moveaxis(img, -1, 0), [1, 2, 3], window=win)
+                dst.write(np.moveaxis(img[..., ::-1], -1, 0), [1, 2, 3], window=win)
                 del img_data, img
                 gc.collect()
 
@@ -98,8 +102,7 @@ class OrthoProcessor:
                 scale = 1.0
             new_w, new_h = int(src.width * scale), int(src.height * scale)
             img_data = src.read([1, 2, 3], out_shape=(3, new_h, new_w), resampling=rasterio.enums.Resampling.bilinear)
-            img_data = _to_uint8(img_data)
-            img = np.moveaxis(img_data, 0, -1).copy()
+            img = _to_bgr(img_data)
             if detections:
                 self._draw_on_image(img, detections, scale=scale)
             cv2.imwrite(output_path, img, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
@@ -151,8 +154,7 @@ class OrthoProcessor:
             img_data = src.read(
                 [1, 2, 3], out_shape=(3, global_sz, global_sz), resampling=rasterio.enums.Resampling.bilinear
             )
-            img_data = _to_uint8(img_data)
-            res = self.model(np.moveaxis(img_data, 0, -1), imgsz=global_sz, conf=0.15, verbose=False)
+            res = self.model(_to_bgr(img_data), imgsz=global_sz, conf=0.15, verbose=False)
             if res and res[0].boxes:
                 sx, sy = w / global_sz, h / global_sz
                 for b in res[0].boxes:
@@ -187,8 +189,7 @@ class OrthoProcessor:
                     img_data = src.read([1, 2, 3], window=win)
                     if _is_blank(img_data):
                         continue
-                    img_data = _to_uint8(img_data)
-                    tile_img = np.moveaxis(img_data, 0, -1)
+                    tile_img = _to_bgr(img_data)
                     if tile_img.shape[0] != self.tile_size or tile_img.shape[1] != self.tile_size:
                         pad = np.zeros((self.tile_size, self.tile_size, 3), dtype=np.uint8)
                         pad[: tile_img.shape[0], : tile_img.shape[1], :] = tile_img

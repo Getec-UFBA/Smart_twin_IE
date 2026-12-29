@@ -2,6 +2,7 @@
 
 """Teste da tarefa de ortomosaico com um Storage de mentira, por HTTP de verdade."""
 
+import asyncio
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -101,9 +102,30 @@ def test_erro_chega_ao_usuario(storage, tmp_path, monkeypatch, case, expected):
 @pytest.mark.parametrize("value,calls", [(255, 1), (0, 1), (240, 5)])
 def test_pula_so_o_fundo_liso(tmp_path, value, calls):
     """Não gasta tempo com fundo preto ou branco, mas analisa telhado claro."""
-    import asyncio
-
     tiff(tmp_path / "a.tif", value=value)
     proc = processor()
     asyncio.run(proc.process_ortho_async(str(tmp_path / "a.tif")))
     assert proc.model.call_count == calls
+
+
+def test_cores_certas_no_modelo_na_previa_e_no_arquivo(tmp_path):
+    """O modelo recebe BGR, e as imagens geradas mantêm o vermelho vermelho."""
+    source, annotated, preview = (str(tmp_path / name) for name in ("a.tif", "b.tif", "c.jpg"))
+    tiff(tmp_path / "a.tif")
+    with rasterio.open(source, "r+") as dst:
+        dst.write(np.zeros((1400, 1400), dtype=np.uint8), 2)
+        dst.write(np.zeros((1400, 1400), dtype=np.uint8), 3)
+    proc = processor([[600, 600, 700, 700]])
+    detections = asyncio.run(proc.process_ortho_async(source))
+    assert all(call.args[0][0, 0].tolist() == [0, 0, 120] for call in proc.model.call_args_list[:2])
+
+    proc.save_annotated_ortho(source, annotated, detections)
+    with rasterio.open(annotated) as src:
+        data = src.read()
+    assert data[:, 0, 0].tolist() == [120, 0, 0]
+    assert data[0].max() == 255  # marcação em vermelho
+    assert ((data[2] > 200) & (data[0] < 50)).sum() == 0  # e não em azul
+    proc.generate_preview(source, preview, detections)
+    with rasterio.open(preview) as src:
+        red, green, blue = src.read()[:, 5, 5]
+    assert red > 100 and green < 20 and blue < 20
