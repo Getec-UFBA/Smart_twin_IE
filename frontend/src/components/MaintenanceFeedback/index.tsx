@@ -1,3 +1,5 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import React, { useState } from 'react';
 import { Modal, Table, Form, Button, Badge, Row, Col } from 'react-bootstrap';
 import { FaCheck, FaTools, FaUndo, FaUser, FaCalendarAlt, FaCommentAlt, FaExclamationTriangle } from 'react-icons/fa';

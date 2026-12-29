@@ -1,3 +1,5 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import { asyncRouter } from './asyncRouter';
 import UserController from '../controllers/UserController';
 import { authenticateToken, authorizeRole } from '../middlewares/auth';

@@ -1,3 +1,5 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import crypto from 'crypto';
 
 // O processamento de um ortomosaico pode levar vários minutos; a assinatura expira depois disso.

@@ -1,3 +1,5 @@
+# © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 """Autenticação entre o backend e o serviço de IA."""
 
 import hmac

@@ -1,3 +1,5 @@
+# © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 """Análise de ortomosaicos: detecção em partes, coordenadas geográficas e imagens marcadas."""
 
 import gc

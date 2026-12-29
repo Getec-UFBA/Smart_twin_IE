@@ -1,4 +1,6 @@
 #!/bin/bash
+# © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 set -e
 
 # SMART TWIN-IE - Script de Execução de Testes Unitários e Qualidade Local

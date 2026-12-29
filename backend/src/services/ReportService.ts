@@ -1,3 +1,5 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import ProjectRepository from '../repositories/ProjectRepository';
 import puppeteer from 'puppeteer';
 import axios from 'axios';

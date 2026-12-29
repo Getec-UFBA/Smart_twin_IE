@@ -1,3 +1,5 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vitest';
 import type { Server } from 'http';
 import type { AddressInfo } from 'net';

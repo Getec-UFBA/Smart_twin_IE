@@ -1,3 +1,5 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -42,7 +44,7 @@ const SiteFooter: React.FC = () => {
       </div>
 
       <div className="site-footer-base">
-        <span>{t('footer.university')}</span>
+        <span>© 2024–{new Date().getFullYear()} GETEC, Escola Politécnica da UFBA. {t('footer.rights')}</span>
         <span>{t('footer.version', { version: '1.0.0' })}</span>
       </div>
     </footer>

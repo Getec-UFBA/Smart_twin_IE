@@ -1,3 +1,5 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';

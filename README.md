@@ -198,6 +198,7 @@ Os pré-requisitos e a primeira publicação estão em [`docs/hospedagem.md`](do
 | [`docs/hospedagem.md`](docs/hospedagem.md) | Nuvem, variáveis de ambiente, publicação e problemas comuns |
 | [`docs/testes_e_ci.md`](docs/testes_e_ci.md) | Testes e verificação automática |
 | [`docs/convencoes.md`](docs/convencoes.md) | Padrão de código, comentários, commits e documentação |
+| [`LICENSE`](LICENSE) | Direitos e condições de uso |
 | [`SECURITY.md`](SECURITY.md) | Como relatar uma falha de segurança |
 
 ---

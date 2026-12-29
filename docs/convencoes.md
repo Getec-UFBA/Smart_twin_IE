@@ -46,6 +46,16 @@ for (const file of files) { ... }
 - Todo módulo, classe e função pública tem docstring. Nos testes, é opcional.
 - Linhas de até 120 caracteres.
 
+## Copyright
+
+Todo arquivo de código começa com esta linha, no formato de comentário da linguagem (nos scripts, logo depois do `#!`):
+
+```ts
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+```
+
+O texto completo está em [`LICENSE`](../LICENSE). Na virada do ano, atualize o `LICENSE` e os arquivos; o rodapé do site muda sozinho.
+
 ## Nomes
 
 - Código em inglês (`createInspection`), textos e comentários em português.

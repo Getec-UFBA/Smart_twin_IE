@@ -1,3 +1,5 @@
+# © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 """Converte o modelo principal de PyTorch (.pt) para ONNX, que roda mais rápido em CPU."""
 
 import os

@@ -1,3 +1,5 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 // Testa firestore.rules e storage.rules no emulador. Rode com: npm run test:emulators
 import { test, before, after } from 'node:test';
 import fs from 'node:fs';

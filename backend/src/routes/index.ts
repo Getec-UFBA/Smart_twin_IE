@@ -1,3 +1,5 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import { Router } from 'express';
 import authRouter from './auth.routes';
 import userRouter from './user.routes';

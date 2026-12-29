@@ -1,3 +1,5 @@
+// © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE.
+
 import { Request, Response, NextFunction } from 'express';
 import { auth, db } from '../config/firebase';
 import { isValidCallbackToken } from '../config/serviceAuth';

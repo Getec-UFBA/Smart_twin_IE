@@ -1,3 +1,5 @@
+/* © 2024-2026 GETEC - Escola Politécnica da UFBA. Todos os direitos reservados. Veja o arquivo LICENSE. */
+
 /* Apresentação para visitantes. O painel de quem já entrou fica em userHome.css */
 .landing {
   --gutter: clamp(20px, 5vw, 80px);
