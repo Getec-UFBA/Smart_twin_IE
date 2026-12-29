@@ -65,7 +65,11 @@
     "feature_ia_alt": "Stained roof slab seen from above",
     "feature_analytics_alt": "Corrugated roof with damaged tiles, seen from above",
     "pending_title_one": "{{count}} anomaly awaits maintenance",
-    "pending_title_other": "{{count}} anomalies await maintenance"
+    "pending_title_other": "{{count}} anomalies await maintenance",
+    "pending_by_project": "Pending by project",
+    "count_projects_one": "{{count}} project",
+    "count_projects_other": "{{count}} projects",
+    "count_projects_zero": "No projects yet"
   },
   "profile": {
     "personal_info": "Personal Information",
@@ -467,6 +471,7 @@
     "edit_label": "Edit {{name}}",
     "delete_label": "Delete {{name}}",
     "count_inspections_zero": "No inspections",
-    "count_photos_zero": "No photos"
+    "count_photos_zero": "No photos",
+    "count_buildings_zero": "No buildings yet"
   }
 }

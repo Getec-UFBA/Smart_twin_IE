@@ -30,6 +30,7 @@ describe('Resumo da página inicial', () => {
 
   it('conta anomalias pendentes por projeto, inclusive em ortomosaicos, sem a Biblioteca', () => {
     expect(summary.pendingTotal).toBe(5);
+    expect(summary.anomalyTotal).toBe(6);
     expect(summary.pendingByProject.map(p => [p.id, p.pending])).toEqual([['b', 3], ['a', 2]]);
     expect([summary.projectCount, summary.libraryCount]).toEqual([2, 3]);
   });

@@ -1,4 +1,5 @@
 import type { IInspection, IProject } from '../../models/IProject';
+import { countAnomalies } from '../ProjectView/anomalies';
 
 export interface InspectionItem {
   projectId: string;
@@ -8,22 +9,18 @@ export interface InspectionItem {
 
 const LIST_SIZE = 5;
 
-// Mesma regra da tela de Manutenção: sem status definido conta como pendente
-const countPending = (inspection: IInspection) =>
-  [...(inspection.images || []), ...(inspection.orthoResults || [])]
-    .flatMap((item): { status?: string }[] => item.detections || [])
-    .filter(detection => detection.status !== 'resolved').length;
-
 /** Data de hoje em Salvador/Brasília, no formato AAAA-MM-DD. */
 export const todayISO = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 
 export const formatDate = (date?: string) => (date ? date.split('-').reverse().join('/') : '');
 
-/** Situação do projeto na IA: anomalias pendentes e data da última inspeção já feita. */
+/** Situação do projeto na IA: anomalias (total e pendentes) e data da última inspeção já feita. */
 export function projectStatus(project: IProject, today: string) {
   const inspections = (project.inspections || []).filter(inspection => !inspection.isPast);
+  const { total, pending } = countAnomalies(inspections);
   return {
-    pending: inspections.reduce((sum, inspection) => sum + countPending(inspection), 0),
+    total,
+    pending,
     lastInspection: inspections.map(inspection => inspection.inspectionDate || '').filter(date => date && date <= today).sort().pop(),
   };
 }
@@ -42,14 +39,16 @@ export function summarize(projects: IProject[], today: string) {
   const upcoming = inspections.filter(item => item.inspection.inspectionDate >= today).sort(byDate);
   const recent = inspections.filter(item => item.inspection.inspectionDate < today).sort(byDate).reverse();
 
-  const pendingByProject = aiProjects
-    .map(project => ({ id: project.id, name: project.name, pending: projectStatus(project, today).pending }))
+  const status = aiProjects.map(project => ({ project, ...projectStatus(project, today) }));
+  const pendingByProject = status
+    .map(({ project, pending }) => ({ id: project.id, name: project.name, coverImageUrl: project.coverImageUrl, pending }))
     .filter(project => project.pending > 0)
     .sort((a, b) => b.pending - a.pending);
 
   return {
     projectCount: aiProjects.length,
     libraryCount: projects.length,
+    anomalyTotal: status.reduce((sum, project) => sum + project.total, 0),
     pendingTotal: pendingByProject.reduce((sum, project) => sum + project.pending, 0),
     pendingByProject: pendingByProject.slice(0, LIST_SIZE),
     upcoming: upcoming.slice(0, LIST_SIZE),

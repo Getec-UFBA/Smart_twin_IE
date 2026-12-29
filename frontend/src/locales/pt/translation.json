@@ -65,7 +65,11 @@
     "feature_ia_alt": "Laje de cobertura com manchas, vista de cima",
     "feature_analytics_alt": "Telhado ondulado com telhas danificadas, visto de cima",
     "pending_title_one": "{{count}} anomalia aguarda manutenção",
-    "pending_title_other": "{{count}} anomalias aguardam manutenção"
+    "pending_title_other": "{{count}} anomalias aguardam manutenção",
+    "pending_by_project": "Pendentes por projeto",
+    "count_projects_one": "{{count}} projeto",
+    "count_projects_other": "{{count}} projetos",
+    "count_projects_zero": "Nenhum projeto ainda"
   },
   "profile": {
     "personal_info": "Informações Pessoais",
@@ -467,6 +471,7 @@
     "edit_label": "Editar {{name}}",
     "delete_label": "Excluir {{name}}",
     "count_inspections_zero": "Sem inspeções",
-    "count_photos_zero": "Sem fotos"
+    "count_photos_zero": "Sem fotos",
+    "count_buildings_zero": "Nenhuma edificação ainda"
   }
 }

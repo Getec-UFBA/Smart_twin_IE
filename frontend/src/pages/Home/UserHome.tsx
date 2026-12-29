@@ -5,7 +5,11 @@ import api from '../../services/api';
 import type { IProject } from '../../models/IProject';
 import { formatDate, summarize, todayISO } from './summary';
 import type { InspectionItem } from './summary';
+import BuildingPhoto from '../../components/BuildingPhoto';
+import ResolvedRing from '../../components/ResolvedRing';
 import ortho from '../../assets/images/ortho/full-1000.webp';
+import roof from '../../assets/images/ortho/roof.webp';
+import slab from '../../assets/images/ortho/slab.webp';
 import './userHome.css';
 
 const UserHome: React.FC<{ name?: string }> = ({ name }) => {
@@ -31,38 +35,64 @@ const UserHome: React.FC<{ name?: string }> = ({ name }) => {
   const inspectionList = (items: InspectionItem[], emptyText: string) =>
     items.length === 0 ? <p className="uh-empty">{emptyText}</p> : (
       <ul className="uh-agenda">
-        {items.map(({ projectId, projectName, inspection }) => (
-          <li key={inspection.id}>
-            <Link to={`/projetos/${projectId}`}>
-              <time dateTime={inspection.inspectionDate}>{formatDate(inspection.inspectionDate)}</time>
-              <strong>{inspection.inspectionObjective}</strong>
-              <span>{projectName}</span>
-            </Link>
-          </li>
-        ))}
+        {items.map(({ projectId, projectName, inspection }) => {
+          const [day, month, year] = formatDate(inspection.inspectionDate).split('/');
+          return (
+            <li key={inspection.id}>
+              <Link to={`/projetos/${projectId}`}>
+                <time dateTime={inspection.inspectionDate}><b>{day}/{month}</b>{year}</time>
+                <span>
+                  <strong>{inspection.inspectionObjective}</strong>
+                  {projectName}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     );
 
-  const maxPending = summary?.pendingByProject[0]?.pending || 1;
+  const hasPending = !!summary && summary.pendingTotal > 0;
+  const resolved = summary ? summary.anomalyTotal - summary.pendingTotal : 0;
 
   return (
     <div className="user-home">
-      <section className="uh-top">
-        <div>
+      <section className="uh-hero">
+        <div className="uh-hero-text">
           <h1>{name ? t('home.hello', { name: name.split(' ')[0] }) : t('home.hello_plain')}</h1>
-          <div className="uh-areas">
-            <Link to="/projetos" className="uh-area is-ai">
-              <strong>{t('sidebar.projects')}</strong>
-              <span>{t('home.area_ai')}</span>
-            </Link>
-            <Link to="/biblioteca" className="uh-area">
-              <strong>{t('sidebar.library')}</strong>
-              <span>{t('home.area_library')}</span>
-            </Link>
-          </div>
+          {summary && (
+            <>
+              <p>{hasPending ? t('home.pending_title', { count: summary.pendingTotal }) : t('home.pending_empty')}</p>
+              {summary.anomalyTotal > 0 && (
+                <div className="uh-hero-progress">
+                  <ResolvedRing resolved={resolved} total={summary.anomalyTotal} />
+                  <span>{t('project_view.resolved_of', { resolved, total: summary.anomalyTotal })}</span>
+                </div>
+              )}
+            </>
+          )}
         </div>
         <img src={ortho} alt="" width="1000" height="899" />
       </section>
+
+      <div className="uh-areas">
+        <Link to="/projetos" className="uh-area">
+          <img src={slab} alt="" />
+          <span>
+            <strong>{t('sidebar.projects')}</strong>
+            {t('home.area_ai')}
+            {summary && <b>{t('home.count_projects', { count: summary.projectCount })}</b>}
+          </span>
+        </Link>
+        <Link to="/biblioteca" className="uh-area">
+          <img src={roof} alt="" />
+          <span>
+            <strong>{t('sidebar.library')}</strong>
+            {t('home.area_library')}
+            {summary && <b>{t('library.count_buildings', { count: summary.libraryCount })}</b>}
+          </span>
+        </Link>
+      </div>
 
       {failed ? (
         <div className="alert alert-danger d-flex align-items-center justify-content-between gap-3" role="alert">
@@ -75,25 +105,29 @@ const UserHome: React.FC<{ name?: string }> = ({ name }) => {
         </div>
       ) : (
         <div className="uh-panels">
-          <section className="panel">
-            <h2>{summary.pendingTotal === 0 ? t('home.pending_empty') : t('home.pending_title', { count: summary.pendingTotal })}</h2>
-            <ul className="uh-pending">
-              {summary.pendingByProject.map(project => (
-                <li key={project.id}>
-                  <Link to={`/projetos/${project.id}`}>
-                    <strong>{project.name}</strong>
-                    <span>{project.pending}</span>
-                    <i aria-hidden="true"><b style={{ width: `${(project.pending / maxPending) * 100}%` }} /></i>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-
+          {hasPending && (
+            <section className="panel uh-wide">
+              <h2>{t('home.pending_by_project')}</h2>
+              <ul className="uh-pending">
+                {summary.pendingByProject.map(project => (
+                  <li key={project.id}>
+                    <Link to={`/projetos/${project.id}`}>
+                      <span className="uh-thumb"><BuildingPhoto src={project.coverImageUrl} /></span>
+                      <strong>{project.name}</strong>
+                      <span>{project.pending}</span>
+                      <i aria-hidden="true"><b style={{ width: `${(project.pending / summary.pendingByProject[0].pending) * 100}%` }} /></i>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="panel">
             <h2>{t('home.upcoming_title')}</h2>
             {inspectionList(summary.upcoming, t('home.upcoming_empty'))}
-            <h2 className="uh-second">{t('home.recent_title')}</h2>
+          </section>
+          <section className="panel">
+            <h2>{t('home.recent_title')}</h2>
             {inspectionList(summary.recent, t('home.recent_empty'))}
           </section>
         </div>
