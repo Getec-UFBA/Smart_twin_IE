@@ -69,7 +69,12 @@
     "pending_by_project": "Pendentes por projeto",
     "count_projects_one": "{{count}} projeto",
     "count_projects_other": "{{count}} projetos",
-    "count_projects_zero": "Nenhum projeto ainda"
+    "count_projects_zero": "Nenhum projeto ainda",
+    "mark_hatch": "Alçapão aberto",
+    "mark_loose_tiles": "Telhas soltas",
+    "mark_debris": "Detritos",
+    "mark_plants": "Vegetação",
+    "mark_tile_gap": "Abertura no telhado"
   },
   "profile": {
     "personal_info": "Informações Pessoais",

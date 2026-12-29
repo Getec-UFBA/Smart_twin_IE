@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import UserHome from './UserHome';
+import OrthoMarks from '../../components/OrthoMarks';
 import full1000 from '../../assets/images/ortho/full-1000.webp';
 import full2000 from '../../assets/images/ortho/full-2000.webp';
 import slab from '../../assets/images/ortho/slab.webp';
@@ -21,11 +22,11 @@ const BUILDINGS = [
   'M203 768 325 668 425 783 1010 762 1132 880Q980 1010 800 1048 690 1062 570 1048L570 1005 510 1022Q310 950 203 768Z',
 ];
 
-type Feature = { key: string; crop?: string; area?: [number, number, number, number]; outline?: boolean };
+type Feature = { key: string; crop?: string; area?: [number, number, number, number]; outline?: boolean; marks?: boolean };
 
 const FEATURES: Feature[] = [
   { key: 'ia', crop: slab, area: [250, 320, 240, 180] },
-  { key: 'ortho' },
+  { key: 'ortho', marks: true },
   { key: 'twins', outline: true },
   { key: 'analytics', crop: tiles, area: [215, 690, 240, 180] },
 ];
@@ -84,6 +85,7 @@ const Home: React.FC = () => {
                 {selected.outline && BUILDINGS.map(path => <path key={path} d={path} pathLength={1} />)}
                 {selected.area && <rect x={selected.area[0]} y={selected.area[1]} width={selected.area[2]} height={selected.area[3]} />}
               </svg>
+              {selected.marks && <OrthoMarks />}
             </div>
           </div>
         </div>

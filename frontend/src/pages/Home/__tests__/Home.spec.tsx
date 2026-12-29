@@ -72,12 +72,21 @@ describe('Home', () => {
     expect(screen.queryByAltText('home.feature_ia_alt')).not.toBeInTheDocument();
   });
 
+  it('o recurso de ortomosaicos mostra as anomalias com nome', () => {
+    open();
+    expect(screen.queryByText('home.mark_hatch')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('home.feature_ortho_title'));
+    expect(screen.getByText('home.mark_hatch')).toBeInTheDocument();
+  });
+
   it('quem entrou vê o painel com link para o projeto', async () => {
     mocks.auth = { user: { id: 'u', name: 'Ana Souza' }, loading: false };
     mocks.get.mockResolvedValue({ data: projects });
     open();
     expect((await screen.findByText('antiga')).closest('a')).toHaveAttribute('href', '/projetos/a');
     expect(screen.queryByText('home.cta_button_guest')).not.toBeInTheDocument();
+    // As marcações são de um prédio de exemplo: aqui pareceriam dos projetos da pessoa
+    expect(document.querySelector('.ortho-marks')).toBeNull();
   });
 
   it('se a API falhar, avisa e permite tentar de novo', async () => {

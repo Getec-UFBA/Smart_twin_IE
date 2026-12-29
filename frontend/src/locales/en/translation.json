@@ -69,7 +69,12 @@
     "pending_by_project": "Pending by project",
     "count_projects_one": "{{count}} project",
     "count_projects_other": "{{count}} projects",
-    "count_projects_zero": "No projects yet"
+    "count_projects_zero": "No projects yet",
+    "mark_hatch": "Open hatch",
+    "mark_loose_tiles": "Loose tiles",
+    "mark_debris": "Debris",
+    "mark_plants": "Vegetation",
+    "mark_tile_gap": "Gap in the roof"
   },
   "profile": {
     "personal_info": "Personal Information",
